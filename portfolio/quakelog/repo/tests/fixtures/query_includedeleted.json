@@ -1,0 +1,261 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "generated": 1791921082000,
+  "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-01&endtime=2026-10-08&includedeleted=true",
+  "title": "USGS Earthquakes",
+  "status": 200,
+  "api": "2.8.1",
+  "count": 6
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 0.4,
+    "place": null,
+    "time": 1791410998956,
+    "updated": 1791912645518,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026txaltd",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=aka2026txaltd&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "deleted",
+    "tsunami": 0,
+    "sig": 0,
+    "net": "ak",
+    "code": "a2026txaltd",
+    "ids": ",aka2026txaltd,",
+    "sources": ",ak,",
+    "types": null,
+    "nst": null,
+    "dmin": null,
+    "rms": null,
+    "gap": null,
+    "magType": null,
+    "type": "earthquake",
+    "title": "M 0.4 - "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -155.404,
+     58.17,
+     5
+    ]
+   },
+   "id": "aka2026txaltd"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 2.24,
+    "place": null,
+    "time": 1791383404450,
+    "updated": 1791386184210,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci41344535",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=ci41344535&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "deleted",
+    "tsunami": 0,
+    "sig": 0,
+    "net": "ci",
+    "code": "41344535",
+    "ids": ",ci41344535,",
+    "sources": ",ci,",
+    "types": ",nearby-cities,scitech-link,",
+    "nst": null,
+    "dmin": null,
+    "rms": null,
+    "gap": null,
+    "magType": null,
+    "type": "earthquake",
+    "title": "M 2.2 - "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -119.349166666667,
+     34.2041666666667,
+     18.83
+    ]
+   },
+   "id": "ci41344535"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 1.2,
+    "place": null,
+    "time": 1791314313306,
+    "updated": 1791483134542,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026tuysns",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=aka2026tuysns&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "deleted",
+    "tsunami": 0,
+    "sig": 0,
+    "net": "ak",
+    "code": "a2026tuysns",
+    "ids": ",aka2026tuysns,",
+    "sources": ",ak,",
+    "types": null,
+    "nst": null,
+    "dmin": null,
+    "rms": null,
+    "gap": null,
+    "magType": null,
+    "type": "earthquake",
+    "title": "M 1.2 - "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -154.305,
+     58.536,
+     5
+    ]
+   },
+   "id": "aka2026tuysns"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": -0.81,
+    "place": "63 km ENE of Pedro Bay, Alaska",
+    "time": 1791417239950,
+    "updated": 1791492032570,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/av94464641",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=av94464641&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 0,
+    "net": "av",
+    "code": "94464641",
+    "ids": ",av94464641,",
+    "sources": ",av,",
+    "types": ",origin,phase-data,",
+    "nst": 5,
+    "dmin": 0.02599,
+    "rms": 0.19,
+    "gap": 108,
+    "magType": "ml",
+    "type": "earthquake",
+    "title": "M -0.8 - 63 km ENE of Pedro Bay, Alaska"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -153.067,
+     60.0253333333333,
+     3.88
+    ]
+   },
+   "id": "av94464641"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 0.33,
+    "place": "11 km ENE of North Tustin, CA",
+    "time": 1791416322790,
+    "updated": 1791491424724,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/ci41344751",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=ci41344751&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "reviewed",
+    "tsunami": 0,
+    "sig": 2,
+    "net": "ci",
+    "code": "41344751",
+    "ids": ",ci41344751,",
+    "sources": ",ci,",
+    "types": ",nearby-cities,origin,phase-data,scitech-link,",
+    "nst": 7,
+    "dmin": 0.07439,
+    "rms": 0.34,
+    "gap": 135,
+    "magType": "ml",
+    "type": "earthquake",
+    "title": "M 0.3 - 11 km ENE of North Tustin, CA"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -117.695333333333,
+     33.8146666666667,
+     -0.48
+    ]
+   },
+   "id": "ci41344751"
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "mag": 2.6,
+    "place": "51 km SW of Manley Hot Springs, Alaska",
+    "time": 1791416114019,
+    "updated": 1791418002040,
+    "tz": null,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026txdhrc",
+    "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=aka2026txdhrc&format=geojson",
+    "felt": null,
+    "cdi": null,
+    "mmi": null,
+    "alert": null,
+    "status": "automatic",
+    "tsunami": 0,
+    "sig": 104,
+    "net": "ak",
+    "code": "a2026txdhrc",
+    "ids": ",us6000u0va,aka2026txdhrc,",
+    "sources": ",us,ak,",
+    "types": ",origin,phase-data,",
+    "nst": 40,
+    "dmin": 0.5,
+    "rms": 0.8,
+    "gap": 35,
+    "magType": "ml",
+    "type": "earthquake",
+    "title": "M 2.6 - 51 km SW of Manley Hot Springs, Alaska"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -151.319,
+     64.64,
+     14.1
+    ]
+   },
+   "id": "aka2026txdhrc"
+  }
+ ],
+ "bbox": [
+  -179.9819,
+  -58.1594,
+  -3.19,
+  179.8762,
+  69.618,
+  637.906
+ ]
+}

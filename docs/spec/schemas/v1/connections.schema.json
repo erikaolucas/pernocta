@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:connections",
+  "title": "pernocta model file connections.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "connection": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a C- ID",
+          "pattern": "^(?:C-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a P- ID",
+          "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a P- ID",
+          "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "protocol": {
+          "type": "object",
+          "description": "an interval of protocols",
+          "properties": {
+            "exact": {
+              "type": "string",
+              "minLength": 1,
+              "description": "protocols"
+            },
+            "must": {
+              "type": "string",
+              "minLength": 1,
+              "description": "protocols"
+            },
+            "may": {
+              "type": "string",
+              "minLength": 1,
+              "description": "protocols"
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
+        },
+        "phase": {
+          "enum": [
+            "build",
+            "load",
+            "run"
+          ]
+        },
+        "carries": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "description": "an interval of types",
+            "properties": {
+              "exact": {
+                "type": "string",
+                "minLength": 1,
+                "description": "types"
+              },
+              "must": {
+                "type": "string",
+                "minLength": 1,
+                "description": "types"
+              },
+              "may": {
+                "type": "string",
+                "minLength": 1,
+                "description": "types"
+              },
+              "basis": {
+                "enum": [
+                  "open",
+                  "external"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "exact",
+                    "must"
+                  ]
+                },
+                {
+                  "required": [
+                    "exact",
+                    "may"
+                  ]
+                }
+              ]
+            }
+          },
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          }
+        },
+        "attrs": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "description": "an interval of a value",
+                "properties": {
+                  "exact": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "must": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "may": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "basis": {
+                    "enum": [
+                      "open",
+                      "external"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "exact",
+                        "must"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "exact",
+                        "may"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

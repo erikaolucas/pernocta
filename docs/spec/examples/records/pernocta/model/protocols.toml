@@ -1,0 +1,20 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[protocol]]
+name = "custom.usgs_fdsn_event@2"
+refines = "call"
+over = "http@1.1"
+version_scheme = "semver"
+compatibility = "semver"
+roles = [
+  "client",
+  "server",
+]
+messages = [
+  { name = "query", from = "client", to = "server", sync = true, type = "request" },
+  { name = "result", from = "server", to = "client", sync = false, type = "custom.usgs_events_documented" },
+  { name = "bad_request", from = "server", to = "client", sync = false, type = "error" },
+  { name = "unavailable", from = "server", to = "client", sync = false, type = "error" },
+]
+sequence = "query . (result | bad_request | unavailable)"

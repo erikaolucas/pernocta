@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "usgs_events.schema.json",
+  "$defs": {
+    "documented": {
+      "type": "object",
+      "required": ["type", "features"],
+      "properties": {
+        "type": { "const": "FeatureCollection" },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "properties", "geometry"],
+            "properties": {
+              "id": { "type": "string" },
+              "properties": {
+                "type": "object",
+                "properties": {
+                  "mag": { "type": ["number", "null"] },
+                  "type": { "type": "string" },
+                  "status": { "type": "string" },
+                  "alert": { "enum": ["green", "yellow", "orange", "red", null] },
+                  "felt": { "type": ["integer", "null"] }
+                }
+              },
+              "geometry": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "observed": {
+      "$comment": "Narrower than documented: what 274 events on 2026-10-13 actually showed.",
+      "allOf": [{ "$ref": "#/$defs/documented" }],
+      "properties": {
+        "features": {
+          "items": {
+            "properties": {
+              "properties": {
+                "properties": {
+                  "mag": { "type": "number" },
+                  "type": { "enum": ["earthquake", "explosion", "quarry blast"] },
+                  "status": { "enum": ["automatic", "reviewed"] }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

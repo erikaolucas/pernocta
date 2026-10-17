@@ -1,0 +1,10 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[type]]
+name = "custom.usgs_events_documented"
+definition = "json:@pernocta/types/usgs_events.schema.json#/$defs/documented"
+
+[[type]]
+name = "custom.usgs_events_observed"
+definition = "json:@pernocta/types/usgs_events.schema.json#/$defs/observed"

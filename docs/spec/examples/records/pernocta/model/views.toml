@@ -1,0 +1,22 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[view]]
+id = "V-ZGK2HC7T"
+name = "context"
+elements = [
+  "E-4V92381F",
+  "E-5F97P994",
+  "E-646PRKZ5",
+  "E-85SYEMAH",
+  "E-8JRH24SB",
+  "E-C1T3GKQ2",
+  "E-D70BVZM8",
+  "E-TD37C3JM",
+  "E-X83MCHW3",
+  "E-Z8H0AMQJ",
+]
+positions = [
+  { element = "E-646PRKZ5", x = 0, y = 0 },
+  { element = "E-85SYEMAH", x = 640, y = 0 },
+]

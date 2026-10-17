@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:protocols",
+  "title": "pernocta model file protocols.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a protocol name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
+        },
+        "refines": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name, optionally with @version",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
+        },
+        "over": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name, optionally with @version",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
+        },
+        "version_scheme": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "compatibility": {
+          "enum": [
+            "exact",
+            "semver",
+            "range"
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a registry name",
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          },
+          "uniqueItems": true
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "a protocol message",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "sync": {
+                "type": "boolean"
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a type expression"
+              }
+            },
+            "required": [
+              "name",
+              "from",
+              "to",
+              "sync",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sequence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a message sequence"
+        }
+      },
+      "required": [
+        "name",
+        "refines",
+        "roles",
+        "messages"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

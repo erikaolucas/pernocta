@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:elements",
+  "title": "pernocta model file elements.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "element": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a E- ID",
+          "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a snake_case name",
+          "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+        },
+        "parent": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a E- ID",
+          "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "language_version": {
+          "type": "object",
+          "description": "an interval of versions",
+          "properties": {
+            "exact": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "must": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "may": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
+        },
+        "version": {
+          "type": "object",
+          "description": "an interval of versions",
+          "properties": {
+            "exact": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "must": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "may": {
+              "type": "string",
+              "minLength": 1,
+              "description": "versions"
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
+        },
+        "phases": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "build",
+              "load",
+              "run"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "binds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a binding"
+          },
+          "uniqueItems": true
+        },
+        "satisfies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a requirement reference",
+            "pattern": "^(?:R-[0-9A-HJKMNP-TV-Z]{8}(#[^\\s#]+)?)$"
+          },
+          "uniqueItems": true
+        },
+        "attrs": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object",
+                "description": "an interval of a value",
+                "properties": {
+                  "exact": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "must": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "may": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "a value"
+                  },
+                  "basis": {
+                    "enum": [
+                      "open",
+                      "external"
+                    ]
+                  }
+                },
+                "additionalProperties": false,
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "exact",
+                        "must"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "exact",
+                        "may"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

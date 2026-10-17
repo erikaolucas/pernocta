@@ -1,0 +1,325 @@
+# Partial knowledge: declarations denote sets
+
+> **Status: the principle is accepted** as FOUNDING P14
+> ([ADR 0008](../decisions/0008-declarations-denote-sets.md), 2026-10-13). The
+> representation below (intervals, domains, propagation, grades) is the working design,
+> still draft. It can change without a new ADR as long as ADR 0008's rules hold.
+>
+> Examples I, J and K in [`examples/structure-profile/`](examples/structure-profile/)
+> illustrate it. They are written in LikeC4, which is now historical syntax
+> ([ADR 0002](../decisions/0002-structure-format.md)); the semantics are unaffected.
+
+## 1. The principle
+
+Every declaration in the structure layer chooses a **set of possible things**, not one
+thing:
+
+- Creating an element chooses a set of possible programs (or people, devices, services).
+- Declaring a port chooses a set of possible endpoints: protocols, roles, payload types.
+- Declaring a connection chooses a set of possible protocol instances.
+
+Rules:
+
+- **K1. Legitimacy is satisfiability.** A model is legitimate as long as at least one
+  concrete system satisfies every declaration in it.
+- **K2. Defaults are the top set (⊤).** Saying nothing means "anything". An element with no
+  kind is a `unit`; a port with no protocol speaks `*`. This is what makes "never
+  shoehorn" (S3) precise: under-specifying is always legitimate.
+- **K3. Knowledge narrows sets.** Binding an element to real code, or to a documented
+  external service, narrows its sets to what that implementation actually offers. Those
+  narrowed sets then constrain every connection the element takes part in.
+- **K4. Perfect knowledge is singletons.** A fully known system has exactly one member in
+  every set. During development, or when external parties are involved, some sets stay
+  broad, and the tools still work with what is known.
+
+The principle also gives existing pernocta ideas a precise meaning:
+
+| Idea | Meaning under K1–K4 |
+|---|---|
+| Planned element (P9) | An element with no binding; its sets are only what has been declared |
+| Implementation conforms to structure (P1) | The bound code's actual interface is a member of the declared set |
+| Drift (P2) | The bound code's actual interface is *outside* the declared set |
+| `unspecified` protocol, `unit` kind | ⊤ in their domains |
+
+## 2. Two levels of "set"
+
+These are easy to conflate, and they need different handling:
+
+| Level | Question | Example | Breadth means |
+|---|---|---|---|
+| **Value level** (ordinary types) | Which values can flow at run time? | A port's payload type `int \| null` | The system *really varies*: both kinds of value will occur |
+| **Model level** (knowledge) | Which type, element or protocol *is* it? | "The parser accepts some language over strings, not decided yet" | *We don't know* (or haven't decided); the real system is one member |
+
+So a port's payload is a set of possible *types* (model level), each of which is a set of
+*values* (value level). When everything is known, the model-level set is a singleton, but
+that one type can still contain many values.
+
+## 3. Representation: intervals of known lower and upper bounds
+
+Arbitrary sets can't be represented: the set of all programs, or all types, has no finite
+description, and most questions about them are undecidable. The proposal: never represent
+sets of programs or types directly. Represent every model-level set as an **interval
+between two descriptions** in a well-behaved domain:
+
+```
+[ must , may ]      with  must ⊆ may
+```
+
+- **may** (upper bound): everything it could be or produce. Nothing outside it is possible.
+- **must** (lower bound): what it definitely is or produces, because it was documented,
+  observed, or required.
+- **Exact knowledge** is `must = may`. **No knowledge** is `[⊥, ⊤]`.
+
+This construction is the "may/must" (modal) idea from partial models and modal transition
+systems (§9). It works for any domain that provides:
+
+| Operation | Purpose |
+|---|---|
+| `⊤`, `⊥` | Default, contradiction |
+| `meet` (∩), `join` (∪) | Combine constraints |
+| `leq` (⊆), **three-valued**: yes / no / unknown | Inclusion checks |
+| `is_empty`, three-valued | Satisfiability |
+| `witness(a, b)` | A member of `a` not in `b`, for explanations |
+| `atoms(a)` (optional) | Split a value into single members, so unions can be decided member by member |
+| `implements(a, name)` | Whether a value belongs to an abstract type (types.md §3) |
+
+Domains are **plugins** (P11, [ADR 0009](../decisions/0009-core-is-format-agnostic.md)). The
+core ships only generic ones: finite posets, and intervals over any totally ordered key.
+Every domain tied to a technology (JSON, regular languages, a language's type system, a
+version scheme) is a plugin. A domain answers `unknown` when a question is undecidable for
+it, and the checker treats `unknown` like "possible" (§5), giving the reason.
+
+### 3.1 Initial domains
+
+All rows except the first are plugins.
+
+| Domain | Representation | Inclusion decidable? |
+|---|---|---|
+| Element kinds | The kind registry's refinement order | yes (finite) |
+| Protocols | Registry names ordered by `refines`, then version ranges: `any` ⊐ `data` ⊐ `call` ⊐ `python.call` ⊐ `python.call@>=3.10` ⊐ `python.call@3.12` | yes |
+| Roles | Finite set per protocol, plus `*` | yes |
+| JSON payloads | A JSON Schema subset: types, `null`, unions, enums, numeric ranges, records (required/optional, open/closed), arrays | yes for the subset; full JSON Schema needs a tool such as `jsonsubschema` |
+| Strings | Regular languages (from regexes) | yes |
+| Strings | Context-free grammars (EBNF) | **no**: membership yes, inclusion no, so the answer is `unknown` |
+| Numbers | Intervals | yes |
+| Versions | Intervals over the order a version-scheme plugin defines (SemVer, PEP 440, CalVer) | yes |
+| Language-native types (Python, C) | Delegated to the language's type checker, or mapped to the JSON domain | depends |
+
+### 3.2 Versions are sets
+
+A version range is the plainest example of knowledge ambiguity, so it gets no special
+mechanism, just a domain:
+
+- **An element's implementation language:** `python>=3.10` means "some Python from 3.10
+  on". Binding to code whose `pyproject.toml` says `requires-python = ">=3.12"` narrows it.
+- **A protocol:** `http@1.x`, or `python.call@>=3.8` for positional-only parameters.
+- **An external API:** "USGS FDSN event service 2.x". The service reports `2.8.1` today, so
+  that is the observed lower bound (`must`).
+
+Checks then follow the four grades. For example, a port that needs a feature from Python
+3.12 connected to an element declared `python>=3.10` is a **possible mismatch**: 3.10 and
+3.11 are in the set and lack the feature. Binding to a `>=3.12` project makes it safe.
+
+A version-scheme plugin parses versions, orders them, and says which ranges are
+expressible. The core only handles intervals over that order.
+
+### 3.3 What each concept denotes
+
+| Concept | Denotes | Narrowed by |
+|---|---|---|
+| Element | Kind interval × set of ports × bindings. Programs are never represented, only constraints on what pernocta can observe of them (an abstraction, as in abstract interpretation) | Binding: extracted ports become exact |
+| Port | Protocol interval × role interval × one payload interval per message direction | Declarations; the binding's extracted signature; documentation or observation (external) |
+| Connection | Protocol interval; the ports at each end | Its endpoints (§4) |
+
+### 3.4 Why breadth exists: `basis`
+
+The same interval can mean different things for the user, so each broad declaration says
+why it is broad:
+
+| `basis` | Meaning | How a gap is reported |
+|---|---|---|
+| `open` | A design decision **we** haven't made yet; we will narrow it | Info, plus an *obligation* on whoever decides (§5) |
+| `external` | Determined by someone outside our control; it may change without notice | Warning (risk) |
+| *(none)* | Exact, or plain value-level variability | Per the grade (§5) |
+
+For `external`, the bounds also record their source: `documented` (from a spec) and
+`observed` (from recorded responses). Real APIs often differ from their docs, as the
+quakelog samples show (§7.4).
+
+## 4. Propagation
+
+Connections create two kinds of constraint, and they propagate differently. Mixing them up
+is the main way this design could go wrong.
+
+**Equality constraints: protocol and role.** Both ends must speak the same protocol in
+complementary roles. Propagation is symmetric: both ends' `may` bounds narrow to their
+meet, and their `must` bounds widen to their join. If the result has `must ⊄ may`, or an
+empty `may`, the model is **contradictory** (K1 fails), and the checker reports the
+smallest set of declarations that conflict.
+
+**Flow constraints: payloads.** Values flow from producer to consumer. This is
+subset-compatibility, not equality, so it is **checked, not unified** (§5). It doesn't
+narrow either side. It can produce **obligations**: derived bounds that a pending `open`
+decision has to respect.
+
+Rules:
+
+- **PR1. Derived bounds are never written back** into the model files (P2). They are shown
+  as inferred, with the declarations they came from.
+- **PR2. Propagation is monotone.** It only narrows `may` and widens `must`, so on
+  finite-height domains it reaches a fixed point. Infinite domains need widening or an
+  iteration cap, as in abstract interpretation.
+- **PR3. Flow through an element is not assumed.** A set arriving at one port of an element
+  says nothing about what leaves another port, unless the element declares a transfer
+  (for example a validator, whose output is narrower than its input). The default is ⊤.
+  Since [ADR 0013](../decisions/0013-ports-parents-isolation.md), which inputs *may affect*
+  an output is declared in the output port's `affected_by` list; the default is every
+  input plus `unmodelled`. Declaring how *types* transform through an element is still
+  future work.
+
+## 5. Checking a flow: four grades
+
+Since the 2026-10-14 review, a connection states what it actually carries
+([types.md](types.md)). The grades below are applied between the connection's `carries`
+type and each of its ports (types.md §4). When `carries` is absent, they are applied
+between the two ports directly, as written here. For a producer port P and consumer port
+C on one message:
+
+| Grade | Condition | Meaning | Default report |
+|---|---|---|---|
+| **Safe** | `may(P) ⊆ must(C)` | Everything P could send, C definitely accepts | none |
+| **Possible mismatch** | otherwise, and `must(P) ⊆ may(C)` | Some *possible* values may be rejected | info if the gap is due to `basis open` (an obligation), warning if `external`; with witnesses |
+| **Known mismatch** | `must(P) ⊄ may(C)`, but `may(P) ∩ may(C) ≠ ∅` | Values that P *definitely* sends will be rejected, but some runs work | warning or error (configurable); with witnesses |
+| **Impossible** | `may(P) ∩ may(C) = ∅` | No value can ever pass. The model is illegitimate (K1) | error |
+
+`unknown` from a domain is graded as **possible mismatch**, with the reason "undecidable
+in domain X".
+
+**Handled rejection.** If the protocol contains an explicit rejection message (an error
+response, an exception, a validation failure), values outside C's accepted set go there.
+That is a legitimate protocol outcome, so the grade drops to info. Validation at a
+boundary (for example pydantic) is the standard real-world way to narrow a set on purpose.
+
+## 6. Ports are always explicit
+
+- **PT1.** Every connection attaches to ports. There are no implicit ports.
+- **PT2. The most general port** has protocol `*`, role `*` and payload ⊤. It accepts any
+  connection.
+- **PT3. Fresh per connection, written out.** If a user connects two elements without
+  naming ports, pernocta creates a *new* general port at each end and writes it into the
+  files. There is no shorthand: the loader only accepts fully written-out ports
+  ([ADR 0010](../decisions/0010-tool-written-model-files.md)). Two connections sharing one
+  general port would assert that they use the same endpoint, which is a real constraint.
+  Merging ports is an explicit act, like unifying two type variables.
+- **PT4. Binding narrows ports.** When an element is bound, its ports are matched to the
+  extracted interface. A general port that matches nothing real becomes a finding (the
+  connection names an endpoint the code doesn't have).
+
+Example K is the unconstrained case: two units, two general ports, and a `*` connection.
+It is legitimate, and says as little as possible.
+
+## 7. Worked examples
+
+### 7.1 Calculator: an open decision (example I)
+
+| Stage | UI sends | Parser accepts | Grade |
+|---|---|---|---|
+| 1. Grammar undecided | `str` (exact) | `basis open`: `[⊥, str]` | **Possible mismatch, info.** Obligation: the grammar you choose must accept every string the UI can send, or the UI must narrow its output, or the protocol needs a rejection path |
+| 2. Grammar chosen as a regex R | `str` | `R` (exact) | **Known mismatch.** Witness: `"hello"`. Either add input validation in the UI (narrow its port to R) or add a `ParseError` message to the protocol (handled rejection, info) |
+| 2b. Rejection added | `str` | `R`, with `ParseError` in the protocol | **Info** (handled rejection) |
+| 3. Grammar becomes context-free (EBNF) and the UI validates with regex R′ | `R′` | `L(G)` | **Possible mismatch, "undecidable"**: inclusion of a regular language in a context-free one is undecidable. The checker can sample R′ and test membership in G |
+
+### 7.2 External service, partly known (example J)
+
+The service returns `{result: …}`. Its docs say `number | string | null`; recorded
+responses show numbers (some non-integral) and nulls. The handler expects `{result: int}`.
+
+- `may(P) = {result: number | string | null}`, `must(P) = {result: number | null}`.
+- `may(C) = must(C) = {result: int}`.
+- `must(P) ⊄ may(C)`: null and 2.5 are observed and are not `int`. Integers do overlap, so
+  the grade is **known mismatch**, not impossible. The diagram is legitimate and flagged:
+  - known witnesses: `null`, `2.5` (observed)
+  - possible witness: `"N/A"` (documented only)
+  - `basis external`: the service may change, so even a safe grade today would carry a
+    "re-check when its type source changes" note.
+
+### 7.3 Crossing domains
+
+The service speaks JSON; the handler is Python. Sets have to be compared in one domain,
+and the **decoder defines the mapping**. JSON `number` decodes to Python `int | float`. A
+handler annotated `float` accepts `int` under Python's typing rules, but
+`isinstance(x, float)` rejects it. The protocol or type source must name the decoding (for
+example "stdlib `json`", "pydantic model X") for the check to be meaningful.
+
+### 7.4 Real data: USGS earthquakes (the quakelog project)
+
+From 274 events fetched on 2026-10-13:
+
+| Field | Observed |
+|---|---|
+| `mag` | always numeric, JSON int or float |
+| depth (`coordinates[2]`) | int or float; can be negative |
+| `felt`, `cdi`, `mmi`, `alert` | null in most events |
+| `tz` | always null |
+| `type` | open set: `earthquake`, `explosion`, `quarry blast`, … |
+
+Each of these becomes a payload declaration with documented and observed bounds. For
+example, `type` is an *open* enum: `must` holds the observed values, `may` is `str`.
+
+## 8. Rationale and costs
+
+**Value.** It lets pernocta be useful while knowledge is partial, which is the normal state
+during development (P9), and it gives drift, planned and incomplete precise meanings
+instead of ad hoc rules. Uncertainty becomes visible and graded instead of being either
+hidden or treated as an error.
+
+**Costs and risks.**
+
+- Complexity, both for the checker and in explanations. Mitigations: users never write
+  intervals or sets explicitly; they write ordinary declarations, and the defaults are ⊤.
+  Every finding carries witnesses and the conflicting declarations.
+- Decidability limits: handled by three-valued answers.
+- Ceremony (P12): only `basis` and the occasional `_must` bound are new syntax.
+
+**Cost of adding it later.** The *semantics* are cheap to adopt now and expensive to
+retrofit:
+
+- What a missing attribute means (⊤ or "error")
+- Whether checks are two-valued or graded
+- Whether ports are explicit
+- Whether protocol IDs are flat names or a lattice
+
+These choices are baked into every check, every finding severity, CI gates, and models
+already sitting in users' repositories. Changing them later changes the meaning of existing
+files. The *domains*, by contrast, are easy to add later if the plugin interface (§3)
+exists from the start.
+
+**Recommendation:** adopt K1–K4, PT1–PT4, intervals and the four grades now. Ship the MVP
+with the finite domains (kinds, protocols, roles) and the JSON subset; add regular
+languages, grammars and language-native type domains later.
+
+## 9. Prior art
+
+| Work | Relevance |
+|---|---|
+| Partial models (Famelis, Salay and Chechik, ICSE 2012) | Models standing for sets of concrete models; may/must reasoning about uncertainty |
+| Modal transition systems (Larsen and Thomsen, 1988) | may/must as lower and upper bounds |
+| Abstract interpretation (Cousot and Cousot, 1977) | Abstract domains, ⊤/⊥, meet/join, widening |
+| Gradual typing (Siek and Taha, 2006); TypeScript `unknown` vs `any` | ⊤ as the default, consistency vs subtyping |
+| Refinement calculus | A specification as the set of implementations that refine it |
+| Alloy | Models as constraints, checked by finding instances |
+| `jsonsubschema` (Habib et al., ISSTA 2021) | Inclusion checking for JSON Schema |
+| Constraint propagation (arc consistency) | Narrowing domains to a fixed point |
+
+## 10. Open questions
+
+1. **Syntax for payload sets.** A small inline type notation in metadata
+   (`'{result: number | null}'`, used provisionally in the examples), references to
+   schemas in the protocol registry, or both?
+2. ~~Shorthand~~ **Decided: no shorthand** (ADR 0010).
+3. **Transfers through elements (PR3).** Should elements be able to declare how input sets
+   map to output sets (validators, decoders, pass-throughs)? That would extend payload
+   checks across chains such as service → client → handler.
+4. **Severity of known mismatch.** Warning or error by default?
+5. **Observed bounds.** Where do recorded samples live (test fixtures?), and how does pernocta
+   learn `must` bounds from them?

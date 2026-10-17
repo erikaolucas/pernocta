@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:types",
+  "title": "pernocta model file types.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a type name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "refines": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a type expression"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "refines"
+          ]
+        },
+        {
+          "required": [
+            "definition"
+          ]
+        }
+      ]
+    }
+  }
+}

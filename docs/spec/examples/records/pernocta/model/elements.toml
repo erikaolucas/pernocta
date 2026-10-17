@@ -1,0 +1,97 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[element]]
+id = "E-4V92381F"
+kind = "component"
+name = "sync"
+parent = "E-8JRH24SB"
+binds = [
+  "python:quakelog.sync",
+]
+satisfies = [
+  "R-EY9YGQ5V",
+]
+
+[[element]]
+id = "E-5F97P994"
+kind = "component"
+name = "decoder"
+parent = "E-8JRH24SB"
+binds = [
+  "python:quakelog.decoder",
+]
+satisfies = [
+  "R-38JSYHRG",
+]
+
+[[element]]
+id = "E-646PRKZ5"
+kind = "actor"
+name = "operator"
+
+[[element]]
+id = "E-85SYEMAH"
+kind = "external"
+name = "usgs_event_service"
+version = { must = "semver:2.8.1", may = "semver:>=2.0.0 <3.0.0", basis = "external" }
+
+[[element]]
+id = "E-8JRH24SB"
+kind = "system"
+name = "quakelog"
+language = "python"
+language_version = { may = "pep440:>=3.12" }
+phases = [
+  "run",
+]
+binds = [
+  "path:src/quakelog/**",
+]
+
+[[element]]
+id = "E-C1T3GKQ2"
+kind = "component"
+name = "cli"
+parent = "E-8JRH24SB"
+binds = [
+  "python:quakelog.cli",
+]
+
+[[element]]
+id = "E-D70BVZM8"
+kind = "custom.repository"
+name = "event_store"
+parent = "E-8JRH24SB"
+binds = [
+  "python:quakelog.store:EventStore",
+]
+satisfies = [
+  "R-3FC8JVSW#options",
+  "R-SXTTFEN4",
+]
+
+[[element]]
+id = "E-TD37C3JM"
+kind = "external"
+name = "pydantic"
+language = "python"
+version = { may = "pep440:>=2.7", basis = "external" }
+
+[[element]]
+id = "E-X83MCHW3"
+kind = "store"
+name = "database"
+parent = "E-8JRH24SB"
+
+[[element]]
+id = "E-Z8H0AMQJ"
+kind = "component"
+name = "fetcher"
+parent = "E-8JRH24SB"
+binds = [
+  "python:quakelog.fetcher",
+]
+satisfies = [
+  "R-EY9YGQ5V",
+]

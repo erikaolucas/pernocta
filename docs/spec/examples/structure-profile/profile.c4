@@ -1,0 +1,105 @@
+// pernocta base profile (draft 0). Shipped by pernocta, not edited per project.
+
+specification {
+  // ---- least stringent
+  element unit
+
+  // ---- organisational
+  element system
+  element component
+
+  // ---- participants
+  element actor {
+    style {
+      shape person
+    }
+  }
+  element external {
+    style {
+      color muted
+    }
+  }
+  element interface
+  element type
+  element state-machine
+  element store {
+    style {
+      shape storage
+    }
+  }
+  element resource
+  element context {
+    style {
+      color amber
+    }
+  }
+  element port {
+    style {
+      size xs
+      color secondary
+    }
+  }
+  element connector {
+    style {
+      shape queue
+      color amber
+    }
+  }
+  element contract {
+    style {
+      shape document
+      color indigo
+    }
+  }
+
+  // ---- building blocks (library; each refines a base kind, declared in pernocta's kind registry)
+  element mutex
+  element queue {
+    style {
+      shape queue
+    }
+  }
+  element mvc
+
+  // ---- interaction relations (protocol-typed, run time unless phase says otherwise)
+  relationship invokes
+  relationship sends
+  relationship streams
+  relationship accesses
+  relationship signals
+
+  // ---- static relations
+  relationship depends-on {
+    line dotted
+  }
+  relationship realizes
+  relationship conforms-to
+  relationship specializes
+  relationship instantiates
+  relationship produces
+  relationship derives-from
+  relationship owns
+  relationship allocated-to {
+    line dotted
+  }
+  relationship plays-role {
+    line dotted
+  }
+  relationship replaces
+
+  // ---- constraint relations (contribute no edges; evaluated against the graphs)
+  relationship forbids {
+    color red
+    line dotted
+    head odiamond
+  }
+  relationship only-via {
+    color red
+    line dotted
+    head odiamond
+  }
+  relationship ordered-before {
+    color amber
+    line dotted
+  }
+}

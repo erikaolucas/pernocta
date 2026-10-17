@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:views",
+  "title": "pernocta model file views.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "view": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a V- ID",
+          "pattern": "^(?:V-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a snake_case name",
+          "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a E- ID",
+            "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+          },
+          "uniqueItems": true
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "a view position",
+            "properties": {
+              "element": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a E- ID",
+                "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "element",
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

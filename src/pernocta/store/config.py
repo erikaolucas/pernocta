@@ -1,0 +1,105 @@
+"""`pernocta.toml` (record-format §8). Only the keys the store needs are interpreted here."""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+from pernocta.store.problems import LoadError, Location, Problem
+from pernocta.store.specs import SPECS_BY_TYPE
+
+FORMAT = 1
+MAX_SHARD_KEY_LENGTH = 8
+
+
+@dataclass(frozen=True)
+class Config:
+    format: int
+    name: str | None
+    root: Path  # the project root, absolute
+    shards: Mapping[str, int]  # record type → shard key length
+    raw: Mapping[str, Any]
+
+
+def _table(
+    value: object, where: str, problems: list[Problem], location: Location
+) -> dict[str, object]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        problems.append(Problem(location, f"`{where}` must be a table"))
+        return {}
+    return cast(dict[str, object], value)
+
+
+def load_config(pernocta_dir: Path) -> Config:
+    path = pernocta_dir / "pernocta.toml"
+    location = Location(file=Path("pernocta.toml"))
+    if not path.is_file():
+        raise LoadError([Problem(location, f"no pernocta.toml in {pernocta_dir}")])
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+        raise LoadError([Problem(location, f"cannot read: {error}")]) from error
+
+    problems: list[Problem] = []
+    format_version = data.get("format")
+    if isinstance(format_version, bool) or not isinstance(format_version, int):
+        problems.append(Problem(location, "`format` must be an integer"))
+        format_version = FORMAT
+    elif format_version > FORMAT:
+        problems.append(
+            Problem(
+                location, f"format {format_version} is newer than this pernocta supports ({FORMAT})"
+            )
+        )
+    elif format_version < 1:
+        problems.append(Problem(location, f"unknown format {format_version}"))
+
+    project = _table(data.get("project"), "project", problems, location)
+    root = project.get("root", "..")
+    if not isinstance(root, str):
+        problems.append(Problem(location, "`project.root` must be a string"))
+        root = ".."
+    name = project.get("name")
+    if name is not None and not isinstance(name, str):
+        problems.append(Problem(location, "`project.name` must be a string"))
+        name = None
+
+    model = _table(data.get("model"), "model", problems, location)
+    shards: dict[str, int] = {}
+    for record_type, length in _table(
+        model.get("shards"), "model.shards", problems, location
+    ).items():
+        spec = SPECS_BY_TYPE.get(record_type)
+        if spec is None or spec.id_prefix is None:
+            problems.append(
+                Problem(location, f"`model.shards`: {record_type!r} is not an ID-keyed record type")
+            )
+        elif (
+            isinstance(length, bool)
+            or not isinstance(length, int)
+            or not 0 <= length <= MAX_SHARD_KEY_LENGTH
+        ):
+            problems.append(
+                Problem(
+                    location,
+                    f"`model.shards.{record_type}` must be an integer "
+                    f"from 0 to {MAX_SHARD_KEY_LENGTH}",
+                )
+            )
+        elif length:
+            shards[record_type] = length
+
+    if problems:
+        raise LoadError(problems)
+    return Config(
+        format=format_version,
+        name=name,
+        root=(pernocta_dir / root).resolve(),
+        shards=shards,
+        raw=data,
+    )

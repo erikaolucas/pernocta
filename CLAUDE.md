@@ -1,0 +1,73 @@
+# CLAUDE.md
+
+## Project
+
+**pernocta** (working name) is an LLM-assisted development tool that lets developers and
+agents work on a codebase through three linked layers: **requirements** (intent),
+**structure** (architecture elements and relations), and **code**. The primary
+interface is an MCP server; a CLI and a VS Code extension are clients of it.
+
+Status: core implementation, slice 1 steps 1–2 done (data model and TOML store; type
+expressions and set domains); see
+[docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
+
+Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
+`uv run ruff check`. After changing record specifications, regenerate the schemas with
+`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`.
+
+## Read first
+
+**[docs/FOUNDING.md](docs/FOUNDING.md) defines the project's principles. Follow it.**
+If a request conflicts with a principle (for example, generating code wholesale from
+structure, making a database the source of truth, rebuilding something an existing tool
+already does, or adding an integration without the detect → propose → apply → verify →
+remove flow), say so before proceeding. Principles change only through an ADR.
+
+## Documents
+
+- [docs/FOUNDING.md](docs/FOUNDING.md): purpose, the three layers, principles, non-goals
+- [docs/phases/phase-1-format-design.md](docs/phases/phase-1-format-design.md): file formats, ADRs, hand modelling
+- [docs/phases/phase-2-engine-cli-mcp.md](docs/phases/phase-2-engine-cli-mcp.md): core engine, CLI, MCP server, guided integration
+- [docs/test-repos.md](docs/test-repos.md): how test repositories are chosen and used
+- `docs/decisions/`: ADRs, named `NNNN-short-title.md`
+- `docs/spec/`: format specification and JSON Schemas (Phase 1 output):
+  [structure-format.md](docs/spec/structure-format.md) (the structure model: elements, ports,
+  relations, protocols), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
+  [types.md](docs/spec/types.md) (type expressions, what connections carry) and
+  [record-format.md](docs/spec/record-format.md) (the v1 file formats: model records,
+  bindings, requirements, `pernocta.toml`, integration manifests)
+- [docs/design/core-architecture.md](docs/design/core-architecture.md): preparation for the
+  Python core
+- `portfolio/`: test projects (`mtbf` extracted from an existing repo; `quakelog` built
+  forward)
+
+## Conventions
+
+- Record significant decisions as ADRs before or alongside implementation.
+- The core engine is deterministic: no LLM calls in parsing, indexing, linking, drift
+  detection or export.
+- Writes to model files must preserve formatting and produce minimal diffs.
+- The core is written in Python ([ADR 0006](docs/decisions/0006-engine-language-python.md))
+  and knows no modelled language, data format, protocol or version scheme: those are
+  plugins ([ADR 0009](docs/decisions/0009-core-is-format-agnostic.md)).
+- Declarations denote sets (P14, [ADR 0008](docs/decisions/0008-declarations-denote-sets.md)):
+  defaults are non-restrictive and checks are graded, not pass/fail.
+- Structure files are written by pernocta in one canonical, fully explicit form; there is
+  no shorthand ([ADR 0010](docs/decisions/0010-tool-written-model-files.md)). The format is
+  pernocta's own TOML records, one file per record type, sorted by ID
+  ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
+- Files in the repo are the source of truth; SQLite is a disposable working store, and
+  provenance lives in git commit trailers ([ADR 0001](docs/decisions/0001-source-of-truth.md)).
+- IDs are `E-`/`P-`/`C-`/`R-`/`V-` plus 8 Crockford base32 characters
+  ([ADR 0003](docs/decisions/0003-ids.md)). Bindings are `path:<glob>` or
+  `<language-plugin>:<symbol>` ([ADR 0004](docs/decisions/0004-bindings.md)). Everything
+  lives under `pernocta/` ([ADR 0005](docs/decisions/0005-directory-layout.md)).
+- Connections carry types; boundary artifacts are type sources that types reference, not
+  elements ([ADR 0011](docs/decisions/0011-type-sources.md)). Registry names put the owner
+  first (`python.call`).
+- Ports are one-way and single-typed; connections have a kind (`trigger`, `data`,
+  `unknown`); an output's `affected_by` lists the inputs that may affect it; parents wrap
+  their children, expose their ports and don't bind to code; isolation constraints are
+  checked over paths ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)).
+- Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, Mermaid,
+  SARIF, Agent Trace, SPDX) over building new ones.

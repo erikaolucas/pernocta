@@ -1,0 +1,18 @@
+# pernocta project configuration. Format: docs/spec/record-format.md, version 1.
+format = 1
+
+[project]
+name = "quakelog"
+root = ".."
+
+[plugins]
+enabled = ["git", "http", "json", "mermaid", "python", "semver", "sql"]
+
+[plugin.python]
+include = ["src/**/*.py"]
+
+[unmapped]
+exclude = ["tests/fixtures/**"]
+
+[exports]
+dir = "exports"

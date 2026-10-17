@@ -1,0 +1,14 @@
+Error 400: Bad Request
+
+Bad limit value "20001". Valid values are 0 <= limit <= 20000
+
+Usage details are available from https://earthquake.usgs.gov/fdsnws/event/1
+
+Request:
+/fdsnws/event/1/query?format=geojson&amp;starttime=2026-10-01&amp;limit=20001
+
+Request Submitted:
+2026-10-13T19:51:31+00:00
+
+Service version:
+2.8.1

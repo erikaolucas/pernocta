@@ -1,0 +1,624 @@
+model {
+
+  // ===================================================== Example A: wasm host call (mtbf)
+  exA = system 'A: wasm host call' {
+    script = unit 'bracket.zig' {
+      metadata {
+        id 'E-A001'
+        binds 'path:workspaces/geometry/bracket.zig'
+      }
+    }
+    geoLib = component 'geo.zig' {
+      metadata {
+        id 'E-A002'
+      }
+    }
+    manifest = contract 'geometry_functions.def' {
+      metadata {
+        id 'E-A003'
+        contract_format 'cxx.x-macro'
+      }
+    }
+    bridge = component 'hostapi_geometry' {
+      metadata {
+        id 'E-A004'
+      }
+    }
+  }
+  exA.script -[depends-on]-> exA.geoLib {
+    metadata {
+      id 'L-A001'
+      mechanism 'import'
+      phase 'build'
+    }
+  }
+  exA.geoLib -[invokes]-> exA.bridge {
+    technology 'call.wasm32.host-import@1'
+    metadata {
+      id 'L-A002'
+      protocol 'call.wasm32.host-import@1'
+      contract 'E-A003'
+      phase 'run'
+    }
+  }
+  exA.bridge -[realizes]-> exA.manifest {
+    metadata {
+      id 'L-A003'
+      role 'callee'
+    }
+  }
+  exA.geoLib -[conforms-to]-> exA.manifest {
+    metadata {
+      id 'L-A004'
+      role 'caller'
+      copy 'hand'
+    }
+  }
+
+  // ===================================================== Example B: web service
+  exB = system 'B: web service' {
+    user = actor 'Customer' {
+      metadata {
+        id 'E-B001'
+      }
+    }
+    web = component 'Web frontend' {
+      metadata {
+        id 'E-B002'
+      }
+    }
+    api = component 'Orders API' {
+      metadata {
+        id 'E-B003'
+      }
+    }
+    billing = component 'Billing service' {
+      metadata {
+        id 'E-B004'
+      }
+    }
+    db = store 'Orders DB' {
+      metadata {
+        id 'E-B005'
+      }
+    }
+    openapi = contract 'openapi.yaml' {
+      metadata {
+        id 'E-B006'
+        contract_format 'openapi@3.1'
+      }
+    }
+    proto = contract 'billing.proto' {
+      metadata {
+        id 'E-B007'
+        contract_format 'protobuf@3'
+      }
+    }
+    ddl = contract 'schema.sql' {
+      metadata {
+        id 'E-B008'
+        contract_format 'sql.ddl.postgres@16'
+      }
+    }
+  }
+  exB.user -[invokes]-> exB.web {
+    technology 'ui.web'
+    metadata {
+      id 'L-B001'
+      protocol 'ui.web'
+    }
+  }
+  exB.web -[invokes]-> exB.api {
+    technology 'https+json'
+    metadata {
+      id 'L-B002'
+      protocol 'http@1.1/tls@1.3'
+      contract 'E-B006'
+    }
+  }
+  exB.api -[invokes]-> exB.billing {
+    technology 'grpc'
+    metadata {
+      id 'L-B003'
+      protocol 'grpc@1'
+      contract 'E-B007'
+      timeout_ms '2000'
+    }
+  }
+  exB.api -[accesses]-> exB.db {
+    technology 'sql'
+    metadata {
+      id 'L-B004'
+      protocol 'sql.postgres@16'
+      contract 'E-B008'
+      access 'read-write'
+    }
+  }
+
+  // ===================================================== Example C: threads, queue, mutex
+  exC = system 'C: producer/consumer' {
+    proc = context 'Process' {
+      metadata {
+        id 'E-C001'
+        context_kind 'process'
+      }
+      ioThread = context 'IO thread' {
+        metadata {
+          id 'E-C002'
+          context_kind 'thread'
+          preemptive 'true'
+        }
+      }
+      workers = context 'Worker pool (4)' {
+        metadata {
+          id 'E-C003'
+          context_kind 'thread'
+          multiplicity '4'
+        }
+      }
+    }
+    reader = component 'Socket reader' {
+      metadata {
+        id 'E-C004'
+      }
+    }
+    worker = component 'Job worker' {
+      metadata {
+        id 'E-C005'
+      }
+    }
+    jobs = queue 'Job queue' {
+      metadata {
+        id 'E-C006'
+        capacity '64'
+        arbitration 'fifo'
+        overflow 'block'
+      }
+    }
+    cache = store 'Result cache' {
+      metadata {
+        id 'E-C007'
+      }
+    }
+    cacheLock = mutex 'cache_mutex' {
+      metadata {
+        id 'E-C008'
+        capacity '1'
+        arbitration 'none'
+        guards 'E-C007'
+      }
+    }
+  }
+  exC.reader -[allocated-to]-> exC.proc.ioThread {
+    metadata {
+      id 'L-C001'
+    }
+  }
+  exC.worker -[allocated-to]-> exC.proc.workers {
+    metadata {
+      id 'L-C002'
+    }
+  }
+  exC.reader -[sends]-> exC.jobs {
+    metadata {
+      id 'L-C003'
+      protocol 'mem.channel'
+      blocking 'block'
+    }
+  }
+  exC.worker -[accesses]-> exC.jobs {
+    metadata {
+      id 'L-C004'
+      access 'take'
+    }
+  }
+  exC.worker -[accesses]-> exC.cache {
+    metadata {
+      id 'L-C005'
+      access 'read-write'
+      via 'E-C008'
+    }
+  }
+
+  // ===================================================== Example D: embedded sensor
+  exD = system 'D: MCU firmware' {
+    isr = context 'GPIO interrupt' {
+      metadata {
+        id 'E-D001'
+        context_kind 'interrupt'
+        priority '2'
+      }
+    }
+    mainLoop = context 'Main loop' {
+      metadata {
+        id 'E-D002'
+        context_kind 'thread'
+      }
+    }
+    driver = component 'IMU driver' {
+      metadata {
+        id 'E-D003'
+      }
+    }
+    bus = resource 'I2C1 bus' {
+      metadata {
+        id 'E-D004'
+        capacity '1'
+        arbitration 'priority-ceiling'
+      }
+    }
+    regmap = contract 'imu-registers.yaml' {
+      metadata {
+        id 'E-D005'
+        contract_format 'register-map'
+      }
+    }
+  }
+  imu = external 'IMU chip' {
+    metadata {
+      id 'E-D006'
+    }
+  }
+  imu -[signals]-> exD.isr {
+    metadata {
+      id 'L-D001'
+      protocol 'gpio.edge-rising'
+    }
+  }
+  exD.driver -[accesses]-> exD.bus {
+    metadata {
+      id 'L-D002'
+      access 'exclusive'
+      max_hold_us '400'
+    }
+  }
+  exD.driver -[invokes]-> imu {
+    technology 'i2c'
+    metadata {
+      id 'L-D003'
+      protocol 'i2c@400k'
+      contract 'E-D005'
+      over 'E-D004'
+    }
+  }
+
+  // ===================================================== Example E: MVC building block
+  exE = system 'E: MVC' {
+    ui = mvc 'Settings screen (MVC)' {
+      metadata {
+        id 'E-E001'
+      }
+    }
+    settingsModel = component 'SettingsModel' {
+      metadata {
+        id 'E-E002'
+      }
+    }
+    settingsView = component 'SettingsView' {
+      metadata {
+        id 'E-E003'
+      }
+    }
+    settingsController = component 'SettingsController' {
+      metadata {
+        id 'E-E004'
+      }
+    }
+  }
+  exE.settingsModel -[plays-role]-> exE.ui {
+    metadata {
+      id 'L-E001'
+      role 'model'
+    }
+  }
+  exE.settingsView -[plays-role]-> exE.ui {
+    metadata {
+      id 'L-E002'
+      role 'view'
+    }
+  }
+  exE.settingsController -[plays-role]-> exE.ui {
+    metadata {
+      id 'L-E003'
+      role 'controller'
+    }
+  }
+
+  // ===================================================== Example F: authoring / runtime separation
+  exF = system 'F: build-time vs play-time' {
+    authoring = system 'Authoring' {
+      metadata {
+        id 'E-F001'
+        phases 'build'
+      }
+    }
+    runtime = system 'Runtime' {
+      metadata {
+        id 'E-F002'
+        phases 'run'
+      }
+    }
+    vault = store 'Vault' {
+      metadata {
+        id 'E-F003'
+      }
+    }
+  }
+  exF.authoring -[produces]-> exF.vault {
+    metadata {
+      id 'L-F001'
+      phase 'build'
+    }
+  }
+  exF.runtime -[accesses]-> exF.vault {
+    metadata {
+      id 'L-F002'
+      access 'read'
+      phase 'run'
+    }
+  }
+  exF.runtime -[forbids]-> exF.authoring {
+    metadata {
+      id 'L-F003'
+      graph 'dep'
+      scope 'direct'
+      direction 'both'
+      rule 'R-E1FS'
+    }
+  }
+  exF.authoring -[only-via]-> exF.runtime {
+    metadata {
+      id 'L-F004'
+      graph 'data'
+      via 'E-F003'
+      rule 'R-E1FS'
+    }
+  }
+  // ===================================================== Example G: ports (named protocol endpoints)
+  exG = system 'G: ports' {
+    web = component 'Web frontend' {
+      metadata {
+        id 'E-G001'
+      }
+    }
+    ordersApi = component 'Orders API' {
+      metadata {
+        id 'E-G002'
+      }
+      public = port 'public' {
+        metadata {
+          id 'E-G003'
+          protocol 'http@1.1/tls@1.3'
+          role 'server'
+          contract 'E-G006'
+        }
+      }
+      admin = port 'admin' {
+        metadata {
+          id 'E-G004'
+          protocol 'http@1.1/tls@1.3'
+          role 'server'
+          contract 'E-G007'
+        }
+      }
+      billingOut = port 'billing' {
+        metadata {
+          id 'E-G005'
+          protocol 'grpc@1'
+          role 'client'
+          contract 'E-B007'
+        }
+      }
+    }
+    publicSpec = contract 'openapi.yaml' {
+      metadata {
+        id 'E-G006'
+        contract_format 'openapi@3.1'
+      }
+    }
+    adminSpec = contract 'admin-openapi.yaml' {
+      metadata {
+        id 'E-G007'
+        contract_format 'openapi@3.1'
+      }
+    }
+  }
+  exG.web -[invokes]-> exG.ordersApi.public {
+    technology 'https'
+    metadata {
+      id 'L-G001'
+      protocol 'http@1.1/tls@1.3'
+    }
+  }
+
+  // ===================================================== Example H: n-ary protocol via a connector element
+  // Request goes from the client to a worker; the reply is delivered to a *different*
+  // element (a reply handler). A binary relation can't say this, so the protocol
+  // instance is reified as a connector and each participant plays a role in it.
+  exH = system 'H: request/reply over a queue' {
+    client = component 'Checkout' {
+      metadata {
+        id 'E-H001'
+      }
+    }
+    worker = component 'Fraud scorer' {
+      metadata {
+        id 'E-H002'
+      }
+    }
+    replyHandler = component 'Score listener' {
+      metadata {
+        id 'E-H003'
+      }
+    }
+    scoring = connector 'score request (amqp)' {
+      metadata {
+        id 'E-H004'
+        protocol 'amqp@0.9.1.request-reply'
+        contract 'E-H005'
+      }
+    }
+    schema = contract 'score.avsc' {
+      metadata {
+        id 'E-H005'
+        contract_format 'avro@1.11'
+      }
+    }
+  }
+  exH.client -[plays-role]-> exH.scoring {
+    metadata {
+      id 'L-H001'
+      role 'requester'
+    }
+  }
+  exH.worker -[plays-role]-> exH.scoring {
+    metadata {
+      id 'L-H002'
+      role 'responder'
+    }
+  }
+  exH.replyHandler -[plays-role]-> exH.scoring {
+    metadata {
+      id 'L-H003'
+      role 'reply-consumer'
+    }
+  }
+  // ===================================================== Example I: an open decision (calculator)
+  // The parser's input language is not decided yet: "some set of strings". The diagram is
+  // legitimate (the producer's strings can be accepted), and the checker records an
+  // obligation for whoever decides the grammar.
+  exI = system 'I: calculator, grammar undecided' {
+    ui = component 'Input line' {
+      metadata {
+        id 'E-I001'
+      }
+      out = port 'expression out' {
+        metadata {
+          id 'E-I002'
+          protocol 'call.python@>=3.10'
+          role 'caller'
+          sends 'str'
+        }
+      }
+    }
+    parser = component 'Expression parser' {
+      metadata {
+        id 'E-I003'
+      }
+      input = port 'parse' {
+        metadata {
+          id 'E-I004'
+          protocol 'call.python@>=3.10'
+          role 'callee'
+          accepts 'str'
+          basis 'open'
+        }
+      }
+    }
+  }
+  exI.ui.out -[invokes]-> exI.parser.input {
+    metadata {
+      id 'L-I001'
+      protocol 'call.python@>=3.10'
+    }
+  }
+
+  // ===================================================== Example J: an external producer, partly known
+  // The service's `result` field is documented loosely and observed as number or null.
+  // The handler wants an int: the sets overlap (some responses work), so the diagram is
+  // legitimate, but the checker flags a possible mismatch with witnesses.
+  ratesApi = external 'Rates service' {
+    metadata {
+      id 'E-J001'
+    }
+    quote = port 'GET /quote' {
+      metadata {
+        id 'E-J002'
+        protocol 'http@1.1/tls@1.3'
+        role 'server'
+        sends '{result: number | string | null}'
+        sends_must '{result: number | null}'
+        basis 'external'
+      }
+    }
+  }
+  exJ = system 'J: handler expecting int' {
+    handler = component 'Quote handler' {
+      metadata {
+        id 'E-J003'
+      }
+      fetch = port 'quote client' {
+        metadata {
+          id 'E-J004'
+          protocol 'http@1.1/tls@1.3'
+          role 'client'
+          accepts '{result: int}'
+        }
+      }
+    }
+  }
+  exJ.handler.fetch -[invokes]-> ratesApi.quote {
+    metadata {
+      id 'L-J001'
+      protocol 'http@1.1/tls@1.3'
+    }
+  }
+
+  // ===================================================== Example K: the most general port
+  // Connected without saying how: each end gets its own fresh general port (any protocol,
+  // any role, any payload). Legitimate, and as unconstrained as possible.
+  exK = system 'K: unconstrained connection' {
+    a = unit 'A' {
+      metadata {
+        id 'E-K001'
+      }
+      p1 = port '*' {
+        metadata {
+          id 'E-K002'
+          protocol '*'
+          role '*'
+        }
+      }
+    }
+    b = unit 'B' {
+      metadata {
+        id 'E-K003'
+      }
+      p1 = port '*' {
+        metadata {
+          id 'E-K004'
+          protocol '*'
+          role '*'
+        }
+      }
+    }
+  }
+  exK.a.p1 -> exK.b.p1 {
+    metadata {
+      id 'L-K001'
+      protocol '*'
+    }
+  }
+}
+
+views {
+  view examples {
+    include *
+    exclude * -> * where kind is forbids
+    exclude * -> * where kind is only-via
+  }
+  view rules {
+    include * -> * where kind is forbids
+    include * -> * where kind is only-via
+  }
+  view ports {
+    include exG, exG.**
+  }
+  view sets {
+    include exI, exI.**, exJ, exJ.**, ratesApi, ratesApi.**, exK, exK.**
+  }
+  view sharedResources {
+    include element.kind = queue, element.kind = mutex, element.kind = resource
+    include * where metadata.capacity is '1'
+  }
+}

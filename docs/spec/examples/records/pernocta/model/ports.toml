@@ -1,0 +1,104 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[port]]
+id = "P-19JQ1FRH"
+element = "E-C1T3GKQ2"
+name = "run"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "caller" }
+
+[[port]]
+id = "P-1NZVXZE8"
+element = "E-C1T3GKQ2"
+name = "commands"
+protocol = { exact = "ui.cli" }
+role = { exact = "program" }
+
+[[port]]
+id = "P-4XWX1WD3"
+element = "E-Z8H0AMQJ"
+name = "query"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "callee" }
+
+[[port]]
+id = "P-7FN4CQSA"
+element = "E-5F97P994"
+name = "imports_pydantic"
+protocol = { exact = "python.import@>=3.12" }
+role = { exact = "importer" }
+
+[[port]]
+id = "P-CMXG6N28"
+element = "E-D70BVZM8"
+name = "upsert"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "callee" }
+accepts = { may = "python.type:quakelog.decoder:Event", basis = "open" }
+
+[[port]]
+id = "P-FV6830FG"
+element = "E-TD37C3JM"
+name = "exports"
+protocol = { exact = "python.import@>=3.12" }
+role = { exact = "exporter" }
+sends = { may = "(python.class | python.function | python.module | python.variable)*", basis = "external" }
+
+[[port]]
+id = "P-GB6TXYMQ"
+element = "E-X83MCHW3"
+name = "sql"
+protocol = { exact = "sql.sqlite@3" }
+role = { exact = "server" }
+
+[[port]]
+id = "P-KPNN8NSW"
+element = "E-4V92381F"
+name = "fetch"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "caller" }
+
+[[port]]
+id = "P-NEK30SMB"
+element = "E-D70BVZM8"
+name = "db"
+protocol = { exact = "sql.sqlite@3" }
+role = { exact = "client" }
+
+[[port]]
+id = "P-R6BVS9QM"
+element = "E-646PRKZ5"
+name = "shell"
+protocol = { exact = "ui.cli" }
+role = { exact = "user" }
+
+[[port]]
+id = "P-RWHRNVST"
+element = "E-4V92381F"
+name = "run_fetch"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "callee" }
+
+[[port]]
+id = "P-VJ1KW5V5"
+element = "E-Z8H0AMQJ"
+name = "api"
+protocol = { exact = "custom.usgs_fdsn_event@2" }
+role = { exact = "client" }
+accepts = { exact = "custom.usgs_events_documented" }
+
+[[port]]
+id = "P-W4C2CD3J"
+element = "E-85SYEMAH"
+name = "get_query"
+protocol = { exact = "custom.usgs_fdsn_event@2" }
+role = { exact = "server" }
+sends = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
+
+[[port]]
+id = "P-Y8PM16W5"
+element = "E-4V92381F"
+name = "write"
+protocol = { exact = "python.call@>=3.12" }
+role = { exact = "caller" }
