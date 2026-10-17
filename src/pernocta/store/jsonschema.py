@@ -15,27 +15,32 @@ from pathlib import Path
 from typing import Any
 
 from pernocta.model import names
+from pernocta.store import manifest
+from pernocta.store.codecs import DottedSpec, FieldSpec
 from pernocta.store.specs import RECORD_SPECS, RecordSpec
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 
-def record_schema(spec: RecordSpec) -> dict[str, Any]:
-    properties: dict[str, Any] = {f.key: f.codec.json_schema() for f in spec.fields}
-    for dotted in spec.dotted:
-        table: dict[str, Any] = {
-            "type": "object",
-            "additionalProperties": dotted.codec.json_schema(),
-        }
-        if dotted.key_check is not None:
-            table["propertyNames"] = {"pattern": f"^(?:{names.REGISTRY_NAME})$"}
-        properties[dotted.key] = table
-    schema: dict[str, Any] = {
+def table_schema(
+    fields: tuple[FieldSpec, ...], dotted: tuple[DottedSpec, ...], key_pattern: str
+) -> dict[str, Any]:
+    properties: dict[str, Any] = {f.key: f.codec.json_schema() for f in fields}
+    for spec in dotted:
+        table: dict[str, Any] = {"type": "object", "additionalProperties": spec.codec.json_schema()}
+        if spec.key_check is not None:
+            table["propertyNames"] = {"pattern": f"^(?:{key_pattern})$"}
+        properties[spec.key] = table
+    return {
         "type": "object",
         "properties": properties,
-        "required": [f.key for f in spec.fields if f.required],
+        "required": [f.key for f in fields if f.required],
         "additionalProperties": False,
     }
+
+
+def record_schema(spec: RecordSpec) -> dict[str, Any]:
+    schema = table_schema(spec.fields, spec.dotted, names.REGISTRY_NAME)
     if spec.type == "type":
         schema["oneOf"] = [{"required": ["refines"]}, {"required": ["definition"]}]
     return schema
@@ -53,12 +58,22 @@ def file_schema(spec: RecordSpec) -> dict[str, Any]:
     }
 
 
+def manifest_schema() -> dict[str, Any]:
+    return {
+        "$schema": DRAFT,
+        "$id": "urn:pernocta:schema:v1:pack",
+        "title": f"pernocta pack manifest {manifest.MANIFEST} (format 1)",
+        **table_schema(manifest.FIELDS, manifest.DOTTED, names.SNAKE_NAME),
+    }
+
+
 def render_schemas() -> dict[str, str]:
     """File name → JSON text, deterministic."""
+    schemas = {f"{spec.stem}.schema.json": file_schema(spec) for spec in RECORD_SPECS}
+    schemas["pack.schema.json"] = manifest_schema()
     return {
-        f"{spec.stem}.schema.json": json.dumps(file_schema(spec), indent=2, ensure_ascii=False)
-        + "\n"
-        for spec in RECORD_SPECS
+        name: json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+        for name, schema in schemas.items()
     }
 
 

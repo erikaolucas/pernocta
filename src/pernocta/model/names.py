@@ -18,8 +18,6 @@ _SNAKE = re.compile(SNAKE_NAME)
 _REGISTRY = re.compile(REGISTRY_NAME)
 _VERSIONED = re.compile(VERSIONED_REGISTRY_NAME)
 
-CUSTOM_PREFIX = "custom."
-
 
 def is_snake_name(text: str) -> bool:
     return _SNAKE.fullmatch(text) is not None
@@ -31,6 +29,11 @@ def is_registry_name(text: str) -> bool:
 
 def is_versioned_registry_name(text: str) -> bool:
     return _VERSIONED.fullmatch(text) is not None
+
+
+def owner_of(name: str) -> str:
+    """The owner of a registry name: its first segment (`python.call@>=3.12` → `python`)."""
+    return split_version(name)[0].split(".", 1)[0]
 
 
 def split_version(text: str) -> tuple[str, str | None]:

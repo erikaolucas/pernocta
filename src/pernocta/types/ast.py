@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from pernocta.vocabulary import ANY_TYPE, NOTHING_TYPE, PROJECT
+
 
 @dataclass(frozen=True, slots=True)
 class Top:
@@ -33,7 +35,7 @@ class Named:
 
 @dataclass(frozen=True, slots=True)
 class DomainValue:
-    """`<domain>:<text>`; the domain plugin interprets the text."""
+    """`<domain>:<text>`; the domain's pack interprets the text."""
 
     domain: str
     text: str
@@ -41,11 +43,17 @@ class DomainValue:
 
 @dataclass(frozen=True, slots=True)
 class DomainRef:
-    """`<domain>:@<path>#<fragment>`: a definition inside a type source."""
+    """`<domain>:@<path>#<fragment>`: a definition inside a type source.
+
+    `path` is relative to the root of `owner`, the project or pack whose file holds the
+    expression (ADR 0014 §1). The owner is part of the reference's identity, since two
+    packs' `types/x.json` are different files, but not of its text.
+    """
 
     domain: str
     path: str
     fragment: str
+    owner: str = PROJECT
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,9 +146,9 @@ def render(expr: TypeExpr) -> str:
 def _render(expr: TypeExpr, context: int) -> str:
     match expr:
         case Top():
-            return "any"
+            return ANY_TYPE
         case Bottom():
-            return "nothing"
+            return NOTHING_TYPE
         case Named(name):
             return name
         case DomainValue(domain, text):

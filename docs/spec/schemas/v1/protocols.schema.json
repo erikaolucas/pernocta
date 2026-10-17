@@ -81,6 +81,13 @@
                 "description": "a registry name",
                 "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
               },
+              "kind": {
+                "enum": [
+                  "trigger",
+                  "data",
+                  "unknown"
+                ]
+              },
               "sync": {
                 "type": "boolean"
               },
@@ -108,7 +115,6 @@
       },
       "required": [
         "name",
-        "refines",
         "roles",
         "messages"
       ],

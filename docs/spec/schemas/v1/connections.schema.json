@@ -34,6 +34,13 @@
           "description": "a P- ID",
           "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
         },
+        "kind": {
+          "enum": [
+            "trigger",
+            "data",
+            "unknown"
+          ]
+        },
         "protocol": {
           "type": "object",
           "description": "an interval of protocols",
@@ -41,17 +48,20 @@
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "basis": {
               "enum": [
@@ -94,17 +104,17 @@
               "exact": {
                 "type": "string",
                 "minLength": 1,
-                "description": "types"
+                "description": "a type expression"
               },
               "must": {
                 "type": "string",
                 "minLength": 1,
-                "description": "types"
+                "description": "a type expression"
               },
               "may": {
                 "type": "string",
                 "minLength": 1,
-                "description": "types"
+                "description": "a type expression"
               },
               "basis": {
                 "enum": [

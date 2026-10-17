@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:domains",
+  "title": "pernocta model file domains.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a domain name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "set",
+              "version_scheme",
+              "type_source",
+              "binding"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a description"
+        }
+      },
+      "required": [
+        "name",
+        "capabilities"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

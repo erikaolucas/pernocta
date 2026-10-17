@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:pack",
+  "title": "pernocta pack manifest pack.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "format": {
+      "type": "integer"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a pack ID",
+      "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a semver version",
+      "pattern": "^(?:(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?)$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a title"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "a description"
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "description": "an SPDX license expression"
+    },
+    "code": {
+      "type": "object",
+      "description": "the code table",
+      "properties": {
+        "entry": {
+          "type": "string",
+          "minLength": 1,
+          "description": "`<module>:<function>`",
+          "pattern": "^(?:[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*)$"
+        }
+      },
+      "required": [
+        "entry"
+      ],
+      "additionalProperties": false
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "description": "a version range"
+      },
+      "propertyNames": {
+        "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "id",
+    "version",
+    "title",
+    "license"
+  ],
+  "additionalProperties": false
+}

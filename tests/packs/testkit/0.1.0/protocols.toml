@@ -1,0 +1,25 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[protocol]]
+name = "testkit.call@1"
+version_scheme = "testkit.version"
+roles = [
+  "callee",
+  "caller",
+]
+messages = [
+  { name = "call", from = "caller", to = "callee", kind = "trigger", sync = true, type = "testkit.request" },
+  { name = "result", from = "callee", to = "caller", kind = "data", sync = false, type = "testkit.response" },
+]
+sequence = "call . result"
+
+[[protocol]]
+name = "testkit.feed@1"
+version_scheme = "testkit.version"
+roles = [
+  "sink",
+  "source",
+]
+messages = [
+  { name = "item", from = "source", to = "sink", kind = "data", sync = false, type = "testkit.message" },
+]

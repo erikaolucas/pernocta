@@ -1,4 +1,8 @@
-"""An immutable snapshot of the whole structure model, with navigation indexes."""
+"""An immutable snapshot of the whole structure model, with navigation indexes.
+
+Besides navigation, the snapshot derives what is never stored (record-format §3.9): which
+elements expose each port, and each element's input-to-output relation.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
-from pernocta.model.records import Connection, Element, Kind, Port, Protocol, TypeDef, View
+from pernocta.model.records import (
+    Connection,
+    Element,
+    Isolation,
+    Kind,
+    Port,
+    Protocol,
+    TypeDef,
+    View,
+)
+from pernocta.vocabulary import UNMODELLED
 
 
 @dataclass(frozen=True)
@@ -25,6 +39,7 @@ class Model:
     protocols: Mapping[str, Protocol] = field(default_factory=dict[str, Protocol])
     kinds: Mapping[str, Kind] = field(default_factory=dict[str, Kind])
     types: Mapping[str, TypeDef] = field(default_factory=dict[str, TypeDef])
+    isolations: Mapping[str, Isolation] = field(default_factory=dict[str, Isolation])
 
     # ---- containment
 
@@ -108,3 +123,137 @@ class Model:
             return None
         element_path = self.path(port.element)
         return None if element_path is None else f"{element_path}:{port.name}"
+
+    # ---- derived structure (record-format §3.9)
+
+    def descendants(self, element_id: str) -> tuple[str, ...]:
+        """Children, grandchildren, …, sorted by ID. Excludes the element itself."""
+        found: set[str] = set()
+        pending = list(self.children(element_id))
+        while pending:
+            child = pending.pop()
+            if child not in found and child != element_id:
+                found.add(child)
+                pending.extend(self.children(child))
+        return tuple(sorted(found))
+
+    def common_ancestor(self, a: str, b: str) -> str | None:
+        """The lowest element that is `a` or contains it, and is `b` or contains it."""
+        b_chain = {b, *self.ancestors(b)}
+        for candidate in (a, *self.ancestors(a)):
+            if candidate in b_chain:
+                return candidate
+        return None
+
+    @cached_property
+    def _exposure(self) -> Mapping[str, frozenset[str]]:
+        """Port → the elements other than its owner that expose it (the LCA rule)."""
+        exposing: defaultdict[str, set[str]] = defaultdict(set)
+        for connection in self.connections.values():
+            source = self.ports.get(connection.from_port)
+            target = self.ports.get(connection.to_port)
+            if source is None or target is None:
+                continue
+            meet = self.common_ancestor(source.element, target.element)
+            for port in (source, target):
+                for ancestor in self.ancestors(port.element):
+                    if ancestor == meet:
+                        break
+                    exposing[port.id].add(ancestor)
+        return {port: frozenset(elements) for port, elements in exposing.items()}
+
+    def exposed_by(self, port_id: str) -> tuple[str, ...]:
+        """The ancestors of a port's owner that expose it, innermost first.
+
+        A connection between ports owned by A and B, with lowest common ancestor L, exposes
+        the port on A in every ancestor of A strictly below L (likewise for B). Unconnected
+        ports, and connections inside an element, expose nothing.
+        """
+        port = self.ports.get(port_id)
+        exposing = self._exposure.get(port_id, frozenset())
+        if port is None or not exposing:
+            return ()
+        return tuple(a for a in self.ancestors(port.element) if a in exposing)
+
+    @cached_property
+    def _boundaries(self) -> Mapping[str, tuple[str, ...]]:
+        boundary: defaultdict[str, set[str]] = defaultdict(set)
+        for port in self.ports.values():
+            boundary[port.element].add(port.id)
+        for port_id, elements in self._exposure.items():
+            for element in elements:
+                boundary[element].add(port_id)
+        return {element: tuple(sorted(ports)) for element, ports in boundary.items()}
+
+    def boundary(self, element_id: str) -> tuple[str, ...]:
+        """The ports on an element's boundary, sorted by ID: those it owns and those it exposes."""
+        return self._boundaries.get(element_id, ())
+
+    @cached_property
+    def _relations(self) -> dict[str, Mapping[str, frozenset[str]]]:
+        return {}
+
+    def affects(self, element_id: str) -> Mapping[str, frozenset[str]]:
+        """Each producing port on the boundary → what on the boundary may affect it.
+
+        Values are consuming ports on the boundary, and UNMODELLED. All are upper bounds
+        ("may affect"). For a leaf they are its `affected_by` lists, an absent list meaning
+        every input plus UNMODELLED. For a parent they are composed from its descendants'
+        lists along the connections inside it. A port owned by a parent may have a list too,
+        naming consuming ports of the parent or of elements inside it. An input owned by a
+        parent may affect every output of the parent that its children provide.
+        """
+        cached = self._relations.get(element_id)
+        if cached is None:
+            cached = self._compose(element_id)
+            self._relations[element_id] = cached
+        return cached
+
+    def _compose(self, element_id: str) -> Mapping[str, frozenset[str]]:
+        scope = {element_id, *self.descendants(element_id)}
+        inward: defaultdict[str, set[str]] = defaultdict(set)  # port → its direct influences
+        for connection in self.connections.values():
+            source = self.ports.get(connection.from_port)
+            target = self.ports.get(connection.to_port)
+            if source and target and source.element in scope and target.element in scope:
+                inward[target.id].add(source.id)
+        for owner in scope:
+            inputs, outputs = self._inputs_outputs(self.boundary(owner))
+            owned = set(self.ports_of(owner))
+            for port_id in outputs & owned:
+                listed = self.ports[port_id].affected_by
+                if listed is None:
+                    inward[port_id] |= inputs | {UNMODELLED}
+                else:
+                    inward[port_id] |= listed & (self.inputs_within(owner) | {UNMODELLED})
+            if self.children(owner):
+                # An input the parent owns hasn't been delegated, so it may reach any of the
+                # parent's outputs whose relation comes from its children.
+                for port_id in inputs & owned:
+                    for output in outputs - owned:
+                        inward[output].add(port_id)
+        inputs, outputs = self._inputs_outputs(self.boundary(element_id))
+        relation: dict[str, frozenset[str]] = {}
+        for output in sorted(outputs):
+            reached: set[str] = set()
+            pending = [output]
+            while pending:
+                for influence in inward.get(pending.pop(), ()):
+                    if influence not in reached:
+                        reached.add(influence)
+                        pending.append(influence)
+            relation[output] = frozenset(reached & (inputs | {UNMODELLED}))
+        return relation
+
+    def inputs_within(self, element_id: str) -> set[str]:
+        """Consuming ports owned by an element or its descendants: what its lists may name."""
+        return {
+            port_id
+            for owner in (element_id, *self.descendants(element_id))
+            for port_id in self.ports_of(owner)
+            if self.ports[port_id].direction == "consumes"
+        }
+
+    def _inputs_outputs(self, port_ids: tuple[str, ...]) -> tuple[set[str], set[str]]:
+        inputs = {p for p in port_ids if self.ports[p].direction == "consumes"}
+        return inputs, set(port_ids) - inputs

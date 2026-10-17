@@ -1,4 +1,4 @@
-"""The domain interface (partial-knowledge §3). Plugins implement it; the core ships two."""
+"""The domain interface (partial-knowledge §3). Packs implement it; the core ships two."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class Domain[T](ABC):
     def implements(self, value: T, name: str) -> Answer:
         """Whether every member of `value` belongs to the abstract type `name`.
 
-        Plugins declare this (the JSON domain: values implement `request` and `response`).
+        Packs declare this (the JSON domain: values implement `request` and `response`).
         The default is a plain NO: a domain implements nothing it hasn't declared.
         """
         return Answer.NO

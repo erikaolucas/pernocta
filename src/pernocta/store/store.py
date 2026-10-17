@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import os
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from pernocta.model.model import Model
 from pernocta.store.config import Config, load_config
-from pernocta.store.files import ParsedRecord, emit_file, parse_file, record_key
+from pernocta.store.files import ParsedRecord, emit_file, index_records, parse_file, record_key
+from pernocta.store.icons import icon_findings
 from pernocta.store.integrity import integrity_findings
 from pernocta.store.problems import Finding, LoadError, Location, Problem, Severity
-from pernocta.store.specs import RECORD_SPECS, SPECS_BY_STEM, RecordSpec
+from pernocta.store.specs import KIND, MODEL_SPECS, SPECS_BY_STEM, RecordSpec
+
+MODEL_STEMS = {spec.stem: spec for spec in MODEL_SPECS}
 
 MODEL_DIR = Path("model")
 
@@ -23,6 +27,10 @@ class LoadResult:
     model: Model
     findings: tuple[Finding, ...]
     config: Config
+    locations: Mapping[tuple[str, str], Location]  # (record type, key) → location
+
+    def locate(self, record_type: str, key: str) -> Location:
+        return self.locations.get((record_type, key), Location(record=key))
 
 
 class ModelStore:
@@ -47,33 +55,24 @@ class ModelStore:
             parsed[spec.type].extend(records)
             problems.extend(file_problems)
 
-        locations: dict[str, Location] = {}
-        collections: dict[str, dict[str, Any]] = {}
-        for spec in RECORD_SPECS:
-            collection: dict[str, Any] = {}
-            for item in parsed[spec.type]:
-                key = record_key(spec, item.record)
-                if key in collection:
-                    problems.append(
-                        Problem(
-                            item.location, f"duplicate {spec.key} {key}, also at {locations[key]}"
-                        )
-                    )
-                    continue
-                collection[key] = item.record
-                locations[key] = item.location
-            collections[spec.stem] = collection
+        indexed = index_records(MODEL_SPECS, parsed, problems)
         if problems:
             raise LoadError(problems)
 
-        model = Model(**collections)
-        findings = integrity_findings(model, lambda key: locations.get(key, Location(record=key)))
+        model = Model(**indexed.collections)
+        by_id = {key: location for (_, key), location in indexed.locations.items()}
+        findings = integrity_findings(model, lambda key: by_id.get(key, Location(record=key)))
+        findings += icon_findings(
+            model.kinds.values(), config.root, lambda name: indexed.locate(KIND.type, name)
+        )
         findings += self._canonical_findings(model, config, texts)
-        return LoadResult(model=model, findings=tuple(findings), config=config)
+        return LoadResult(
+            model=model, findings=tuple(findings), config=config, locations=indexed.locations
+        )
 
     def _spec_for(self, relative: Path) -> RecordSpec:
         stem = relative.parent.name if relative.parent != MODEL_DIR else relative.stem
-        return SPECS_BY_STEM[stem]
+        return MODEL_STEMS[stem]
 
     def _read_model_files(self, problems: list[Problem]) -> dict[Path, str]:
         """Every model file, keyed by its path relative to `pernocta/`."""
@@ -82,11 +81,17 @@ class ModelStore:
             return texts
         for entry in sorted(self.model_dir.iterdir()):
             relative = MODEL_DIR / entry.name
-            if entry.is_file() and entry.suffix == ".toml" and entry.stem not in SPECS_BY_STEM:
+            stem = entry.stem if entry.is_file() else entry.name
+            if stem in SPECS_BY_STEM and stem not in MODEL_STEMS:
+                what = SPECS_BY_STEM[stem].type
+                problems.append(
+                    Problem(Location(file=relative), f"{what} records belong in packs (ADR 0014)")
+                )
+            elif entry.is_file() and entry.suffix == ".toml" and stem not in MODEL_STEMS:
                 problems.append(Problem(Location(file=relative), "unknown model file"))
-            elif entry.is_dir() and entry.name not in SPECS_BY_STEM:
+            elif entry.is_dir() and stem not in MODEL_STEMS:
                 problems.append(Problem(Location(file=relative), "unknown model directory"))
-        for spec in RECORD_SPECS:
+        for spec in MODEL_SPECS:
             single = self.model_dir / f"{spec.stem}.toml"
             shards = self.model_dir / spec.stem
             if single.is_file() and shards.is_dir():
@@ -137,7 +142,7 @@ class ModelStore:
         """The canonical file set for `model`, keyed by path relative to `pernocta/`."""
         config = config or load_config(self.dir)
         files: dict[Path, str] = {}
-        for spec in RECORD_SPECS:
+        for spec in MODEL_SPECS:
             records: list[Any] = list(getattr(model, spec.stem).values())
             if not records:
                 continue
@@ -170,7 +175,7 @@ class ModelStore:
         for relative in sorted(existing - desired.keys()):
             (self.dir / relative).unlink()
             changed.append(relative)
-        for spec in RECORD_SPECS:
+        for spec in MODEL_SPECS:
             shard_dir = self.model_dir / spec.stem
             if shard_dir.is_dir() and not any(shard_dir.iterdir()):
                 shard_dir.rmdir()
@@ -178,7 +183,7 @@ class ModelStore:
 
     def _existing_model_files(self) -> set[Path]:
         found: set[Path] = set()
-        for spec in RECORD_SPECS:
+        for spec in MODEL_SPECS:
             single = self.model_dir / f"{spec.stem}.toml"
             if single.is_file():
                 found.add(single.relative_to(self.dir))

@@ -29,7 +29,7 @@ No product code is written in this phase beyond throwaway validation scripts.
 | 0001 | Source-of-truth model | **Decided** ([ADR 0001](../decisions/0001-source-of-truth.md)): files in the repo; SQLite as a disposable working store; provenance in commit trailers |
 | 0002 | Structure format: adopt LikeC4 or define our own | **Decided** ([ADR 0002](../decisions/0002-structure-format.md)): pernocta's own canonical TOML records; LikeC4 dropped |
 | 0003 | ID scheme for requirements and elements | **Decided** ([ADR 0003](../decisions/0003-ids.md)): `E-`/`P-`/`C-`/`R-`/`V-` + 8 Crockford base32 characters |
-| 0004 | Symbol identity for bindings | **Decided** ([ADR 0004](../decisions/0004-bindings.md)): `path:` globs, or `<language-plugin>:<canonical symbol>` chosen by selection; SCIP deferred |
+| 0004 | Symbol identity for bindings | **Decided** ([ADR 0004](../decisions/0004-bindings.md)): `path:` globs, or `<domain>:<canonical symbol>` chosen by selection; SCIP deferred |
 | 0005 | Directory layout | **Decided** ([ADR 0005](../decisions/0005-directory-layout.md)): visible `pernocta/` with `requirements/`, `model/`, git-ignored `.cache/` |
 | 0006 | Engine implementation language | **Decided: Python** ([ADR 0006](../decisions/0006-engine-language-python.md)) |
 
@@ -126,7 +126,7 @@ Sessions expire after 30 minutes without activity.
 
 | Field | Notes |
 |---|---|
-| `id`, `name`, `kind`, `description` | `kind` comes from the base set below or from a plugin |
+| `id`, `name`, `kind`, `description` | `kind` comes from the base set below or from a pack |
 | `parent` | Nesting (system → component → module) |
 | `status` | `planned` \| `active` \| `deprecated`. Bound, orphaned and unmapped are *derived* states, never stored |
 | `provides`, `requires` | Interface elements |
@@ -145,7 +145,7 @@ onto C4 levels for export.
 
 ### Integration manifest
 
-Every integration, built-in or plugin, ships a manifest that drives the
+Every integration, built-in or from a pack, ships a manifest that drives the
 detect → propose → apply → verify → remove flow:
 
 ```toml

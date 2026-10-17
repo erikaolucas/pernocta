@@ -1,6 +1,7 @@
 # ADR 0006: The core is written in Python
 
-**Status:** accepted (2026-10-13, project owner)
+**Status:** accepted (2026-10-13, project owner). Amended by [ADR 0014](0014-packs.md): pack
+code is loaded from pack directories, not discovered through Python entry points.
 **Supersedes:** the "TypeScript" starting position in
 [phase-1-format-design.md](../phases/phase-1-format-design.md#decisions-to-make-one-adr-each).
 

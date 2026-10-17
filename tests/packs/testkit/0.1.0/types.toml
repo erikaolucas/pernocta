@@ -1,0 +1,25 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[type]]
+name = "testkit.count"
+definition = "testkit.int:0..65535"
+
+[[type]]
+name = "testkit.flag"
+definition = "testkit.int:0..1"
+
+[[type]]
+name = "testkit.message"
+refines = "any"
+
+[[type]]
+name = "testkit.record"
+definition = "testkit.schema:@types/record.json#/item"
+
+[[type]]
+name = "testkit.request"
+refines = "testkit.message"
+
+[[type]]
+name = "testkit.response"
+refines = "testkit.message"

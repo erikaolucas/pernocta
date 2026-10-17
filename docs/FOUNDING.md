@@ -117,21 +117,22 @@ errors.
 
 ### P10. Language-, format- and protocol-agnostic core
 
-*(Amended by [ADR 0009](decisions/0009-core-is-format-agnostic.md).)* The core has no
-built-in knowledge of any programming language, data format, protocol, type-source format
-or version scheme. All of them are plugins: language adapters map code onto
-language-neutral element kinds; protocol and type-source plugins describe how elements
-connect; cross-language connections are modelled explicitly through boundary artifacts
+*(Amended by [ADR 0009](decisions/0009-core-is-format-agnostic.md) and
+[ADR 0014](decisions/0014-packs.md).)* The core has no built-in knowledge of any
+programming language, data format, protocol, type-source format or version scheme. All of
+them come from packs: language packs map code onto language-neutral element kinds;
+protocol and type-source packs describe how elements connect; cross-language connections are modelled explicitly through boundary artifacts
 (API schemas, protobuf, SQL schemas, queue topics, FFI declarations), which are
 first-class type sources: the types that connections carry are defined in them
 ([ADR 0011](decisions/0011-type-sources.md)).
 
 ### P11. Structure kinds are extensible
 
-A structure kind is defined by an **interface**, a **verification method**, and
-optionally a **binding to an external tool**. New kinds (optimisable slots, delegated
-services, model calls, invariants, migrations, …) are added as plugins without
-changing the core.
+*(Amended by [ADR 0014](decisions/0014-packs.md).)* A structure kind is defined by an
+**interface**, a **verification method**, and optionally a **binding to an external
+tool**. New kinds (optimisable slots, delegated services, model calls, invariants,
+migrations, …) are added in packs without changing the core: their definitions are data,
+and any verification that data can't express is the pack's code.
 
 ### P12. Low ceremony or nothing
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta.store.manifest import check_pack_id
 from pernocta.store.problems import LoadError, Location, Problem
 from pernocta.store.specs import SPECS_BY_TYPE
 
@@ -21,6 +22,8 @@ class Config:
     name: str | None
     root: Path  # the project root, absolute
     shards: Mapping[str, int]  # record type → shard key length
+    packs: Mapping[str, str]  # pack ID → version range (ADR 0014 §6)
+    pack_config: Mapping[str, Mapping[str, Any]]  # `[pack.<id>]`, validated by each pack
     raw: Mapping[str, Any]
 
 
@@ -94,6 +97,8 @@ def load_config(pernocta_dir: Path) -> Config:
         elif length:
             shards[record_type] = length
 
+    packs, pack_config = _packs(data, problems, location)
+
     if problems:
         raise LoadError(problems)
     return Config(
@@ -101,5 +106,39 @@ def load_config(pernocta_dir: Path) -> Config:
         name=name,
         root=(pernocta_dir / root).resolve(),
         shards=shards,
+        packs=packs,
+        pack_config=pack_config,
         raw=data,
     )
+
+
+def _packs(
+    data: Mapping[str, object], problems: list[Problem], location: Location
+) -> tuple[dict[str, str], dict[str, Mapping[str, Any]]]:
+    """`[packs]`: the packs the project uses directly; `[pack.<id>]`: their configuration."""
+    for retired in ("plugins", "plugin"):
+        if retired in data:
+            problems.append(
+                Problem(
+                    location, f"`[{retired}]` is replaced by `[packs]` and `[pack.<id>]` (ADR 0014)"
+                )
+            )
+    packs: dict[str, str] = {}
+    for pack_id, version_range in _table(data.get("packs"), "packs", problems, location).items():
+        if (message := check_pack_id(pack_id)) is not None:
+            problems.append(Problem(location, f"`packs`: {message}"))
+        elif not isinstance(version_range, str) or not version_range.strip():
+            problems.append(Problem(location, f"`packs.{pack_id}` must be a version range string"))
+        else:
+            packs[pack_id] = version_range
+    pack_config: dict[str, Mapping[str, Any]] = {}
+    for pack_id, table in _table(data.get("pack"), "pack", problems, location).items():
+        if pack_id not in packs:
+            problems.append(
+                Problem(location, f"`[pack.{pack_id}]` configures a pack not in `[packs]`")
+            )
+        elif not isinstance(table, dict):
+            problems.append(Problem(location, f"`pack.{pack_id}` must be a table"))
+        else:
+            pack_config[pack_id] = cast(dict[str, Any], table)
+    return packs, pack_config

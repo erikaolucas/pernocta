@@ -3,7 +3,6 @@
 
 [[protocol]]
 name = "custom.usgs_fdsn_event@2"
-refines = "call"
 over = "http@1.1"
 version_scheme = "semver"
 compatibility = "semver"
@@ -12,9 +11,9 @@ roles = [
   "server",
 ]
 messages = [
-  { name = "query", from = "client", to = "server", sync = true, type = "request" },
-  { name = "result", from = "server", to = "client", sync = false, type = "custom.usgs_events_documented" },
-  { name = "bad_request", from = "server", to = "client", sync = false, type = "error" },
-  { name = "unavailable", from = "server", to = "client", sync = false, type = "error" },
+  { name = "query", from = "client", to = "server", kind = "trigger", sync = true, type = "messaging.request" },
+  { name = "result", from = "server", to = "client", kind = "data", sync = false, type = "custom.usgs_events_documented" },
+  { name = "bad_request", from = "server", to = "client", kind = "data", sync = false, type = "messaging.error" },
+  { name = "unavailable", from = "server", to = "client", kind = "data", sync = false, type = "messaging.error" },
 ]
 sequence = "query . (result | bad_request | unavailable)"

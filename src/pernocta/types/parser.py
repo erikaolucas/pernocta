@@ -23,6 +23,7 @@ from pernocta.types.ast import (
     star,
     union,
 )
+from pernocta.vocabulary import ANY_TYPE, NOTHING_TYPE, PROJECT
 
 _NAME = re.compile(REGISTRY_NAME)
 _STOPS = frozenset("|&,")
@@ -36,8 +37,9 @@ class TypeSyntaxError(ValueError):
         self.position = position
 
 
-def parse_type(text: str) -> TypeExpr:
-    parser = _Parser(text)
+def parse_type(text: str, owner: str = PROJECT) -> TypeExpr:
+    """Parse a type expression. `owner` is the project or pack whose file holds it."""
+    parser = _Parser(text, owner)
     expr = parser.alternative()
     parser.skip_space()
     if parser.position != len(text):
@@ -46,7 +48,8 @@ def parse_type(text: str) -> TypeExpr:
 
 
 class _Parser:
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, owner: str = PROJECT) -> None:
+        self.owner = owner
         self.text = text
         self.position = 0
 
@@ -110,9 +113,9 @@ class _Parser:
         if self.position < len(self.text) and self.text[self.position] == ":":
             self.position += 1
             return self.domain_atom(name)
-        if name == "any":
+        if name == ANY_TYPE:
             return ANY
-        if name == "nothing":
+        if name == NOTHING_TYPE:
             return NOTHING
         return Named(name)
 
@@ -147,5 +150,5 @@ class _Parser:
             path, separator, fragment = text[1:].partition("#")
             if not separator or not path:
                 raise self.error("a type reference needs `@<path>#<fragment>`")
-            return DomainRef(domain, path, fragment)
+            return DomainRef(domain, path, fragment, self.owner)
         return DomainValue(domain, text)

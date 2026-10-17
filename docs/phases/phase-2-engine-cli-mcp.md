@@ -214,7 +214,7 @@ after they edit (P4).
 ## Out of scope
 
 GUI (Phase 4); LLM-assisted import and requirement inference (Phase 3); provenance and
-commit structuring; project-management sync; structure plugins beyond the base kinds.
+commit structuring; project-management sync; structure packs beyond the base kinds.
 
 ## Risks
 

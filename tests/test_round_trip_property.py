@@ -9,11 +9,23 @@ from typing import cast
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from pernocta.model import Basis, Connection, Element, Interval, Port
+from pernocta.model import (
+    CAPABILITIES,
+    AttrDecl,
+    Basis,
+    Connection,
+    DomainDef,
+    Element,
+    Interval,
+    Isolation,
+    Kind,
+    Port,
+)
 from pernocta.model.ids import ALPHABET
 from pernocta.model.names import REGISTRY_NAME, SNAKE_NAME
 from pernocta.store.files import emit_file, parse_file
-from pernocta.store.specs import CONNECTION, ELEMENT, PORT, RecordSpec
+from pernocta.store.specs import CONNECTION, DOMAIN, ELEMENT, ISOLATION, KIND, PORT, RecordSpec
+from pernocta.vocabulary import PROJECT
 
 text = st.text(alphabet=st.characters(exclude_categories=["Cs"]), min_size=1, max_size=30)
 snake = st.from_regex(SNAKE_NAME, fullmatch=True)
@@ -28,10 +40,22 @@ def ids(prefix: str) -> st.SearchStrategy[str]:
 
 
 @st.composite
-def intervals(draw: st.DrawFn) -> Interval:
-    must = draw(st.none() | text)
-    may = draw(st.none() | text | st.just(must))
+def intervals(draw: st.DrawFn, bound: st.SearchStrategy[str] = text) -> Interval:
+    must = draw(st.none() | bound)
+    may = draw(st.none() | bound | st.just(must))
     return Interval(must=must, may=may, basis=draw(basis))
+
+
+# Bounds as each interval field accepts them (record-format §2.3).
+versioned = st.tuples(registry, st.none() | st.from_regex(r"[^\s@]+", fullmatch=True)).map(
+    lambda p: p[0] if p[1] is None else f"{p[0]}@{p[1]}"
+)
+version_values = st.tuples(registry, st.from_regex(r"\S[^\n]*", fullmatch=True)).map(
+    lambda p: f"{p[0]}:{p[1]}"
+)
+type_exprs = st.sampled_from(
+    ["any", "nothing", "custom.t", "a | b", "a & b", "custom.t*", "{a, b}", "x:@p.json#/y"]
+)
 
 
 non_top = intervals().filter(lambda i: not i.is_top)
@@ -60,8 +84,8 @@ elements = st.builds(
     kind=registry,
     parent=st.none() | ids("E"),
     language=st.none() | registry,
-    language_version=intervals(),
-    version=intervals(),
+    language_version=intervals(version_values),
+    version=intervals(version_values),
     phases=st.frozensets(st.sampled_from(["build", "load", "run"])),
     binds=st.frozensets(bindings, max_size=3),
     satisfies=st.frozensets(requirement_refs, max_size=3),
@@ -72,10 +96,12 @@ ports = st.builds(
     id=ids("P"),
     element=ids("E"),
     name=snake,
-    protocol=intervals(),
-    role=intervals(),
-    sends=intervals(),
-    accepts=intervals(),
+    protocol=intervals(versioned),
+    role=intervals(registry),
+    direction=st.sampled_from(["produces", "consumes"]),
+    kind=st.sampled_from(["trigger", "data", "unknown"]),
+    type=intervals(type_exprs),
+    affected_by=st.none() | st.frozensets(ids("P") | st.just("unmodelled"), max_size=3),
     attrs=attrs,
 )
 connections = st.builds(
@@ -83,10 +109,40 @@ connections = st.builds(
     id=ids("C"),
     from_port=ids("P"),
     to_port=ids("P"),
-    protocol=intervals(),
+    protocol=intervals(versioned),
+    kind=st.sampled_from(["trigger", "data", "unknown"]),
     phase=st.none() | st.sampled_from(["build", "load", "run"]),
-    carries=st.dictionaries(registry, non_top, max_size=3),
+    carries=st.dictionaries(
+        registry, intervals(type_exprs).filter(lambda i: not i.is_top), max_size=3
+    ),
     attrs=attrs,
+)
+isolations = st.builds(
+    Isolation,
+    id=ids("I"),
+    from_ref=ids("E") | ids("P"),
+    to_ref=ids("E") | ids("P"),
+    kind=st.sampled_from(["trigger", "data"]),
+    satisfies=st.frozensets(requirement_refs, max_size=3),
+)
+
+kinds = st.builds(
+    Kind,
+    name=registry.map(lambda name: f"{PROJECT}.{name}"),
+    refines=registry,
+    icon=st.none() | snake.map(lambda name: f"icons/{name}.svg"),
+    description=st.none() | text,
+    attrs=st.dictionaries(
+        registry,
+        st.builds(AttrDecl, type=type_exprs, default=st.none() | attr_values),
+        max_size=3,
+    ),
+)
+domains = st.builds(
+    DomainDef,
+    name=st.just("pk") | registry.map(lambda name: f"pk.{name}"),
+    capabilities=st.frozensets(st.sampled_from(CAPABILITIES), min_size=1),
+    description=st.none() | text,
 )
 
 
@@ -97,10 +153,10 @@ def _canonical(record: object) -> object:
     return record
 
 
-def _round_trip(spec: RecordSpec, records: list[object]) -> None:
+def _round_trip(spec: RecordSpec, records: list[object], owner: str = PROJECT) -> None:
     unique = list({getattr(r, spec.key): r for r in records}.values())
     first = emit_file(spec, unique)
-    parsed, problems = parse_file(spec, first, Path("model") / f"{spec.stem}.toml")
+    parsed, problems = parse_file(spec, first, Path("model") / f"{spec.stem}.toml", owner)
     assert problems == []
     assert {getattr(p.record, spec.key): p.record for p in parsed} == {
         getattr(r, spec.key): _canonical(r) for r in unique
@@ -124,3 +180,32 @@ def test_ports_round_trip(records: list[object]) -> None:
 @given(st.lists(connections, max_size=4))
 def test_connections_round_trip(records: list[object]) -> None:
     _round_trip(CONNECTION, records)
+
+
+@settings(max_examples=200)
+@given(st.lists(isolations, max_size=4))
+def test_isolations_round_trip(records: list[object]) -> None:
+    _round_trip(ISOLATION, records)
+
+
+def test_empty_affected_by_is_kept_and_differs_from_absent() -> None:
+    constant = Port("P-AAAAAAAA", "E-AAAAAAAA", "out", "produces", affected_by=frozenset())
+    unknown = Port("P-BBBBBBBB", "E-AAAAAAAA", "other", "produces")
+    text = emit_file(PORT, [constant, unknown])
+    assert text.count("affected_by") == 1
+    assert "affected_by = []\n" in text
+    parsed, problems = parse_file(PORT, text, Path("model") / "ports.toml")
+    assert problems == []
+    assert [p.record for p in parsed] == [constant, unknown]
+
+
+@settings(max_examples=200)
+@given(st.lists(kinds, max_size=4))
+def test_kinds_round_trip(records: list[object]) -> None:
+    _round_trip(KIND, records)
+
+
+@settings(max_examples=200)
+@given(st.lists(domains, max_size=4))
+def test_domains_round_trip(records: list[object]) -> None:
+    _round_trip(DOMAIN, records, owner="pk")

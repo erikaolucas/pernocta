@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from pernocta.model.records import Basis, Interval
 from pernocta.sets.domain import Domain
 from pernocta.sets.logic import Verdict
+
+if TYPE_CHECKING:  # annotations only: sets sits below the model at runtime
+    from pernocta.model.records import Basis, Interval
 
 
 class SetOps[T](Protocol):

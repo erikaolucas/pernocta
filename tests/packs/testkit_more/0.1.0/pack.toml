@@ -1,0 +1,10 @@
+# A second test pack, building on testkit.
+format = 1
+id = "testkit_more"
+version = "0.1.0"
+title = "Test kit, more"
+description = "Builds on testkit, for testing how packs depend on each other."
+license = "MIT"
+
+[requires]
+testkit = ">=0.1.0 <1.0.0"

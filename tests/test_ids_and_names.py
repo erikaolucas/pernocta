@@ -9,7 +9,7 @@ from pernocta.model.ids import IdError, is_id, new_id, normalize_id
 
 
 def test_new_id_format_and_prefix() -> None:
-    for prefix in ("E", "P", "C", "R", "V"):
+    for prefix in ("E", "P", "C", "R", "V", "I"):
         value = new_id(prefix)
         assert is_id(value, prefix)
         assert not is_id(value, "E" if prefix != "E" else "P")

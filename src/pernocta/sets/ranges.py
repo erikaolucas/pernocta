@@ -1,10 +1,10 @@
 """Ranges over a totally ordered key: the generic domain behind version sets.
 
-A version-scheme plugin supplies the key (how to parse, render and order a version); this
+A pack's version scheme supplies the key (how to parse, render and order a version); this
 module supplies the set algebra. The order is treated as dense: between any two different
 keys there may be others (3.10 < 3.10.1 < 3.11), so an open span like (3, 4) is not empty.
 
-Text syntax (plugins may accept more and normalise to this):
+Text syntax (packs may accept more and normalise to this):
 - a clause is comparators separated by spaces, all of which must hold: `>=2.0.0 <3.0.0`
 - clauses are joined by ` || `: `>=3.10 <3.12 || ==3.13`
 - comparators: `>=` `>` `<=` `<` `==` `!=`; a bare key means `==`

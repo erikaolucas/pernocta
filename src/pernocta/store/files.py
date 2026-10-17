@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta.model.names import owner_of
 from pernocta.store.codecs import describe, emit_field_lines, parse_fields
 from pernocta.store.problems import Location, Problem
 from pernocta.store.specs import RecordSpec
+from pernocta.vocabulary import PROJECT
 
 HEADER = (
     "# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).\n"
     "# Format: docs/spec/record-format.md, version 1.\n"
 )
+PACK_HEADER = "# pernocta pack file. Format: docs/spec/record-format.md, version 1.\n"
 
 
 @dataclass(frozen=True)
@@ -33,16 +36,20 @@ def emit_record(spec: RecordSpec, record: object) -> str:
     return "\n".join(lines) + "\n"
 
 
-def emit_file(spec: RecordSpec, records: Iterable[object]) -> str:
+def emit_file(spec: RecordSpec, records: Iterable[object], header: str = HEADER) -> str:
     """C2 and C3: the header, then records sorted by key, one blank line apart."""
     ordered = sorted(records, key=lambda record: record_key(spec, record))
-    return HEADER + "\n" + "\n".join(emit_record(spec, record) for record in ordered)
+    return header + "\n" + "\n".join(emit_record(spec, record) for record in ordered)
 
 
 def parse_file(
-    spec: RecordSpec, text: str, display: Path
+    spec: RecordSpec, text: str, display: Path, owner: str = PROJECT
 ) -> tuple[list[ParsedRecord], list[Problem]]:
-    """Parse one file of `spec` records. `display` is the path used in messages."""
+    """Parse one file of `spec` records. `display` is the path used in messages.
+
+    `owner` is whoever the file belongs to: the project, or a pack's ID. Definitions in a
+    registry namespace must belong to it (ADR 0014 §3).
+    """
     file_location = Location(file=display)
     if text.startswith("\ufeff"):
         return [], [Problem(file_location, "starts with a byte-order mark (rule C1)")]
@@ -89,8 +96,52 @@ def parse_file(
         if errors:
             continue
         record = spec.cls(**kwargs)
+        if spec.owned and owner_of(name := record_key(spec, record)) != owner:
+            problems.append(
+                Problem(
+                    replace(location, field=spec.key),
+                    f"{name!r} is outside the namespace of {owner!r}: names defined here are "
+                    f"{owner!r} or start with '{owner}.'",
+                )
+            )
+            continue
         if spec.validate is not None and (message := spec.validate(record)) is not None:
             problems.append(Problem(location, message))
             continue
         records.append(ParsedRecord(record, location))
     return records, problems
+
+
+@dataclass(frozen=True)
+class Indexed:
+    """Parsed records gathered by type: `collections[stem][key]`, with their locations."""
+
+    collections: dict[str, dict[str, Any]]
+    locations: dict[tuple[str, str], Location]  # (record type, key) → location
+
+    def locate(self, record_type: str, key: str) -> Location:
+        return self.locations.get((record_type, key), Location(record=key))
+
+
+def index_records(
+    specs: Iterable[RecordSpec], parsed: Mapping[str, list[ParsedRecord]], problems: list[Problem]
+) -> Indexed:
+    """Key each record type's records; a repeated key is a problem."""
+    collections: dict[str, dict[str, Any]] = {}
+    locations: dict[tuple[str, str], Location] = {}
+    for spec in specs:
+        collection: dict[str, Any] = {}
+        for item in parsed.get(spec.type, []):
+            key = record_key(spec, item.record)
+            if key in collection:
+                problems.append(
+                    Problem(
+                        item.location,
+                        f"duplicate {spec.key} {key}, also at {locations[spec.type, key]}",
+                    )
+                )
+                continue
+            collection[key] = item.record
+            locations[spec.type, key] = item.location
+        collections[spec.stem] = collection
+    return Indexed(collections, locations)

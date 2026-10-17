@@ -12,9 +12,9 @@
 | P3 | Plain-text files in the repo are the source of truth. The index is a disposable cache |
 | P6 | Everything the CLI or GUI can do goes through one core API, also exposed over MCP |
 | P7 | Deterministic: no LLM, no network, no wall-clock in parsing, indexing, linking, checking or export. Stable ordering everywhere |
-| P10, [ADR 0009](../decisions/0009-core-is-format-agnostic.md), [ADR 0011](../decisions/0011-type-sources.md) | No built-in language, data format, protocol, type-source format or version scheme. All are plugins |
-| P11 | Element kinds and building blocks come from registries that plugins extend |
-| P14, [ADR 0008](../decisions/0008-declarations-denote-sets.md) | Declarations are sets: defaults are ⊤, checks are graded, domains are pluggable |
+| P10, [ADR 0009](../decisions/0009-core-is-format-agnostic.md), [ADR 0011](../decisions/0011-type-sources.md) | No built-in language, data format, protocol, type-source format or version scheme. All come from packs ([ADR 0014](../decisions/0014-packs.md)) |
+| P11 | Element kinds and building blocks come from a registry that packs extend |
+| P14, [ADR 0008](../decisions/0008-declarations-denote-sets.md) | Declarations are sets: defaults are ⊤, checks are graded, domains come from packs |
 | [ADR 0010](../decisions/0010-tool-written-model-files.md) | pernocta writes structure files itself, in one canonical, fully explicit form |
 | [ADR 0007](../decisions/0007-browser-first-frontend.md) (proposed) | Thin clients: layout and state live in the core; the GUI talks a UI protocol |
 
@@ -42,19 +42,22 @@ Decided by [ADR 0001](../decisions/0001-source-of-truth.md) and
 
 ## 3. Repository and package layout
 
-The core and its first plugins live in one uv workspace at the pernocta repository root.
-Each plugin is its own distribution, built against the same public plugin API that
-third-party plugins would use (ADR 0009).
+The core is one distribution. First-party packs live beside it in the pernocta repository
+as pack directories, written against the same pack format and pack API third parties use
+([ADR 0014](../decisions/0014-packs.md)). Packs are used from the user-global packs
+directory; how they get there is deferred.
 
 ```
-pyproject.toml                   # uv workspace root
-src/pernocta/                    # the core distribution
+pyproject.toml                   # the core distribution
+src/pernocta/
   model/        # Element, Port, Connection, IDs, kinds: pure data, no I/O. Elements hold
                 #   parent and children links in memory, though files store only `parent`
   types/        # type expressions: parsing, canonical text, three-valued subtyping (types.md)
   sets/         # Domain protocol, generic finite-poset and interval domains, grades, propagation
-  plugins/      # plugin host: entry-point discovery, registries
-  store/        # model files: TOML load, validation, canonical emitter, shards, file hashes (§2)
+  vocabulary.py # the core vocabulary (ADR 0013 §6)
+  store/        # model and pack files: TOML load, validation, canonical emitter, shards,
+                #   pack manifests, icons (§2)
+  registry/     # the assembled vocabulary: core, packs and project; resolution and the lock
   journal/      # change journal → commit trailers (provenance, ADR 0001)
   requirements/ # Markdown requirements: front matter, link resolution, reverse-link blocks
   index/        # SQLite cache (derived, rebuildable)
@@ -63,21 +66,22 @@ src/pernocta/                    # the core distribution
   api.py        # the one core API used by cli/ and mcp/
   cli/          # `pernocta …`
   mcp/          # MCP server (official Python SDK)
-plugins/
-  # Topic plugins, one idea each (ADR 0013), for example:
-  #   pernocta-messaging  request, response, event, error; message and stream protocols
-  #   pernocta-deps       build, test and development requirements
-  #   pernocta-patterns   MVC, client-server, layered
-  #   pernocta-concurrency  queues, locks, threads
-  pernocta-testkit/   # synthetic language, protocols and domains for testing the core
-  pernocta-mermaid/   # exporter: views → Mermaid (renders on GitHub/GitLab without tools, P13)
-  pernocta-git/       # integration: record-level merge driver, prepare-commit-msg trailer hook
-  pernocta-python/    # language adapter (Tree-sitter, scip-python); python.call and python.import
-                      #   protocols; python.type and python.symbol domains; PEP 440 versions
-  pernocta-json/      # JSON payload domain (a JSON Schema subset)
-  pernocta-http/      # http protocol; OpenAPI type sources
-  pernocta-sql/       # sql.* protocols; DDL type sources
-tests/                           # core tests: only pernocta-testkit installed
+packs/
+  # Topic packs, one idea each (ADR 0013), for example:
+  #   messaging/   request, response, event, error; message and stream protocols
+  #   deps/        build, test and development requirements
+  #   patterns/    MVC, client-server, layered
+  #   concurrency/ queues, locks, threads
+  mermaid/      # exporter: views → Mermaid (renders on GitHub/GitLab without tools, P13)
+  git/          # integration: record-level merge driver, prepare-commit-msg trailer hook
+  python/       # python.call and python.import protocols; python.type and python.symbol
+                #   domains; the python binding; PEP 440 versions. Its Tree-sitter adapter
+                #   waits for the ADR on dependencies of pack code
+  json/         # JSON payload domain (a JSON Schema subset)
+  http/         # http protocol; OpenAPI type sources
+  sql/          # sql.* protocols; DDL type sources
+tests/
+  packs/testkit/<version>/  # synthetic kinds, protocols and domains for testing the core
 ```
 
 ## 4. Core abstractions (sketch)
@@ -110,28 +114,29 @@ class Grade(Enum):
     SAFE = "safe"; POSSIBLE = "possible-mismatch"; KNOWN = "known-mismatch"; IMPOSSIBLE = "impossible"
 ```
 
-| Plugin type (entry-point group) | Provides |
-|---|---|
-| `pernocta.domains` | `Domain` implementations |
-| `pernocta.version_schemes` | `parse(str) → key`, a total order, range syntax. The core wraps it in an interval domain |
-| `pernocta.protocols` | Protocol definitions: roles, messages with their types, sequence, `over`, and an attribute schema (JSON Schema) for `attrs.*` on ports and connections, plus optional Python hooks |
-| `pernocta.type_sources` | Resolve `<domain>:@<path>#<fragment>` references: parse a type-source file and turn a fragment into a type in the plugin's domain |
-| `pernocta.languages` | Per [ADR 0004](../decisions/0004-bindings.md): list definitions in a file; build canonical symbol names; check existence (three-valued); answer "is A inside B?"; suggest renames; module-level imports. Later: SCIP or language-server semantics (references, call edges). Also maps native types into domains |
-| `pernocta.kinds` | Element kinds and building blocks: a **declarative definition** (refines, attribute schema as JSON Schema, defaults, roles) plus optional **Python hooks** for invariants and verification that data can't express |
-| `pernocta.types` | Named types: abstract types and which domain values implement them (for example JSON values implement `request` and `response`) |
-| `pernocta.exporters` | Model → another format (Mermaid, SARIF, JSON) |
+A pack's contents, and how each part is provided:
 
-**Where the meaning of attributes lives.** A kind or protocol plugin supplies two
-things:
-- **a declarative part** (data): what it refines, the JSON Schema of its `attrs.*`,
-  defaults, roles, messages and their types
-- **a code part** (Python functions, registered through the plugin's entry point): checks
-  and verification that data can't express
+| Part | Declared in | Provided by |
+|---|---|---|
+| Element kinds, with icons and attribute declarations | `kinds.toml` | data |
+| Protocols: roles, typed messages, sequence, `over` | `protocols.toml` | data |
+| Named types: abstract types and aliases | `types.toml` | data |
+| Set domains | `domains.toml`, capability `set` | code: the `Domain` interface above |
+| Version schemes | capability `version_scheme` | code: `parse(str) → key`, a total order, range syntax. The core wraps it in an interval domain |
+| Type sources | capability `type_source` | code: read `<domain>:@<path>#<fragment>` from a file into a type in that domain |
+| Bindings | capability `binding` | code, per [ADR 0004](../decisions/0004-bindings.md): list definitions in a file; build canonical symbol names; check existence (three-valued); answer "is A inside B?"; suggest renames; module-level imports. Later: SCIP or language-server semantics |
+| Integrations | `integrations/*.toml` | data (record-format §9.4) |
+| Exporters; verification hooks on kinds | later, each with a declaring record | code |
 
-For example, a `mutex` kind's capacity rule, or a check that bound code actually takes the
-lock. The core validates `attrs.*` against the schema, calls the hooks, and attaches no
-meaning of its own. Project-local kinds and protocols (`kinds.toml`, `protocols.toml`)
-have only the declarative part.
+Pack code is loaded from the pack's `code/` directory and registers implementations, through
+a registrar, only for what its data declares (ADR 0014 §4, §7).
+
+**Where the meaning of attributes lives.** In the kind that declares them: each
+`attrs.<key>` declaration gives the attribute a type expression and an optional default
+(record-format §3.6). Checks that data can't express, such as a `mutex` kind's capacity
+rule or a check that bound code actually takes the lock, are pack code, once verification
+hooks have a declaring record. The core validates `attrs.*` against the declarations and
+attaches no meaning of its own. Project kinds have only the data part.
 
 Rules for the core:
 
@@ -139,7 +144,7 @@ Rules for the core:
   `src/pernocta/` should find only pernocta's own needs (for example reading
   `pernocta.toml`), never modelled-system knowledge.
 - **Pure functions over immutable model snapshots.** I/O lives only in `store/`,
-  `index/` and plugin calls.
+  `index/` and pack code.
 - **Deterministic ordering.** Everything is sorted by ID before iterating, emitting or
   reporting.
 
@@ -154,7 +159,10 @@ Rules for the core:
 | Index | `sqlite3` (stdlib) | yes |
 | MCP | the official `mcp` Python SDK | yes |
 | CLI | `argparse` (stdlib) at first | yes |
-| Tree-sitter, SCIP | `py-tree-sitter`, protobuf bindings, or `scip print --json` | **plugins only** |
+| Icons | `defusedxml` (parses SVG without DTDs or entity expansion) | yes |
+| Packs directory | `platformdirs` | yes (step 3f) |
+| Pack resolution | `resolvelib`, the resolver pip uses | yes (step 3f) |
+| Tree-sitter, SCIP | `py-tree-sitter`, protobuf bindings, or `scip print --json` | **packs only** |
 | Dev | uv, pytest, hypothesis (property tests for the lattice laws), pyright (strict), ruff | dev only |
 
 Minimum Python: 3.12.
@@ -162,14 +170,14 @@ Minimum Python: 3.12.
 ## 6. Slice 1, in five steps
 
 Goal: `pernocta check` produces graded findings on a hand-made model, with only the
-testkit plugin installed. The first fixture is the spec's example project
+the testkit pack. The first fixture is the spec's example project
 ([`docs/spec/examples/records/pernocta/`](../spec/examples/records/pernocta/)).
 
 | Step | Content | Status |
 |---|---|---|
 | **1. Data model and TOML store** | Records, IDs, names; the model snapshot with parent and children navigation; the canonical emitter (C1–C11); the loader with errors and findings (D7 broken reference, S1 non-canonical, S2 parent cycle, S3 duplicate name, S4 stray view position); shards; write-only-what-changed saves; JSON Schemas generated into `docs/spec/schemas/v1/` | **Done** (2026-10-15). `src/pernocta/model/`, `src/pernocta/store/`; 53 tests, including a property test of emit → load → emit and byte-identical round trips of the example |
 | **2. Type expressions and set domains** | Three-valued verdicts with reasons; the domain interface; the generic finite-poset and range domains; intervals `[must, may]`, `unify` and the four grades; the type-expression parser, canonical text, named types, and sound three-valued subtyping and emptiness | **Done** (2026-10-15). `src/pernocta/sets/`, `src/pernocta/types/`; 51 tests, including lattice laws, range sets against brute-force membership, and engine soundness against an explicit model of values |
-| **3. Plugin host, registries and core vocabulary** | See the plan below | next |
+| **3. Packs, registry and core vocabulary** | See the plan below | In progress: 3a–3e done (2026-10-17) |
 | **4. Graded checks and isolation** | Protocol and role agreement across connections; kinds fit; `carries` within the protocol's message types; flow grades against both ports; version intervals; `carries` keys against protocol messages. Isolation: the trigger and data graphs over ports, through elements' `affected_by` lists (absent lists and `unknown` kinds as possible edges), giving "holds" or "possible violation" | |
 | **5. CLI** | `pernocta check [--format text\|json]`, `pernocta show <id or path>` | |
 
@@ -179,45 +187,51 @@ Inputs:
 - [ADR 0013](../decisions/0013-ports-parents-isolation.md): connection kinds as a field;
   one-way, single-typed ports with `affected_by`; parents as wrappers with derived ports;
   isolation; a minimal vocabulary
-- [ADR 0009](../decisions/0009-core-is-format-agnostic.md): everything technology-specific is
-  a plugin
+- [ADR 0009](../decisions/0009-core-is-format-agnostic.md): everything technology-specific
+  comes from outside the core
+- [ADR 0014](../decisions/0014-packs.md): packs, data first with optional code, replacing
+  the entry-point plugins first planned here
 - types.md T-8: owner-first names
 
 | Part | Content |
 |---|---|
-| **3a. Model revision** | record-format revision 3: ports get `direction`, `kind`, one `type` and `affected_by`; connections and protocol messages get `kind`; protocol `refines` becomes optional; the `isolation` record and the `I-` prefix. New findings S5 (wrong direction), S6 (parent with bindings), S7 (undelegated parent port), S8 (malformed `affected_by`). Regenerate the schemas; rewrite the example project to match |
-| **3b. Derived structure** | On the model snapshot: which ancestors expose each port (the lowest-common-ancestor rule, record-format §3.9); each element's exposed ports; a parent's composed input-to-output relation. These are pure functions of the records, used by views, checks and isolation |
-| **3c. Core vocabulary** | Defined in code, not by a plugin: the types `any` and `nothing`; the kinds `trigger`, `data` and `unknown`; the element kind `unit`; the virtual input `unmodelled`. Nothing else |
-| **3d. Plugin API** | One entry-point group, `pernocta.plugins`. Each entry point returns a `Plugin` with an `id`, a version, and optional contributions: kinds, protocols, named types, domains, version schemes. Later contribution types (type sources, language adapters, exporters, integrations) are added as further optional fields, so existing plugins keep working |
-| **3e. Registries** | Assemble one read-only registry from the core vocabulary, the enabled plugins and the project's `kinds.toml`, `protocols.toml` and `types.toml` (the project acts as the plugin `custom`). Checks at assembly: every name is in its owner's namespace (`python.*` only from the plugin `python`); no duplicates; `refines` chains are acyclic. Each failure names the plugins involved. The registry is the type engine's `Environment`, and provides the kind poset and the protocol hierarchy |
-| **3f. Activation** | Only plugins listed in `pernocta.toml` `[plugins] enabled` are loaded. A plugin that is enabled but not installed is a finding, and everything it would have provided becomes *unknown* (P14), never an error |
-| **3g. Test plugin** | `plugins/pernocta-testkit`, a uv workspace member with a real entry point: a toy domain, a dotted version scheme, protocols with trigger and data messages (including a request/response pair), kinds and abstract types. The core's tests install only this |
-| **3h. Tests** | Port exposure on nested elements, regrouping included; discovery through entry points; namespace enforcement; conflicts; missing plugins become unknown; project contributions merge; deterministic registry order; the types.md §6 import example end to end through the assembled registry |
+| **3a. Model revision** | record-format revision 3: ports get `direction`, `kind`, one `type` and `affected_by`; connections and protocol messages get `kind`; protocol `refines` becomes optional; the `isolation` record and the `I-` prefix. New findings S5 (wrong direction), S6 (parent with bindings), S7 (undelegated parent port), S8 (malformed `affected_by`), S9 (a list on a parent's own port, added by the ADR 0013 amendment). Regenerate the schemas; rewrite the example project to match. **Done** (2026-10-16): 109 tests, adding the new findings, isolation round trips, `affected_by = []` versus absent, and a check that record-format §4's excerpts are verbatim from the example |
+| **3b. Derived structure** | On the model snapshot: which ancestors expose each port (the lowest-common-ancestor rule, record-format §3.9); each element's exposed ports; a parent's composed input-to-output relation. These are pure functions of the records, used by views, checks and isolation. **Done** (2026-10-16): `Model.descendants`, `common_ancestor`, `exposed_by`, `boundary` and `affects`, derived lazily on the snapshot; 8 tests, including regrouping and the example's composed relation |
+| **3c. Core vocabulary** | Defined in code, not by a pack: the types `any` and `nothing`; the kinds `trigger`, `data` and `unknown`; the element kind `unit`; the virtual input `unmodelled`. Nothing else. **Done** (2026-10-16): `src/pernocta/vocabulary.py` holds the names, the kind types, `RESERVED_OWNERS` (core names, `custom`, `path`: no pack may take these IDs), and the kinds' meaning, three-valued: `kinds_fit` and `causes` (trigger-graph membership). Records, record specs and the type parser take their names and defaults from it; `sets` no longer imports `model` at runtime. 6 tests |
+| **3d. Pack format** | Per [ADR 0014](../decisions/0014-packs.md): the `pack.toml` manifest; the `domain` record (packs only); `kind` gains `icon`, `description` and attribute declarations; `[packs]` and `[pack.<id>]` in `pernocta.toml`. A pack directory loads through the project's loader and record specs, read-only. The SVG allowlist check. record-format and the JSON Schemas updated. **Done** (2026-10-17): `store/manifest.py`, `store/packs.py` (`load_pack`), `store/svg.py`, `store/icons.py`; ownership is checked per file against its owner (`custom` or the pack ID), replacing the `custom.` prefix rule; `domains.toml` is refused in projects; K1 for icons; `pack.schema.json`; the `tests/packs/testkit/0.1.0/` fixture, data only for now. 38 new tests (162 in all) |
+| **3e. Registry** | One read-only registry from the core vocabulary, the resolved packs in dependency order, and the project's `kinds.toml`, `protocols.toml` and `types.toml` as the owner `custom`. Every name keeps its origin (pack, version, file, line). Checks: names in their owner's namespace; reserved pack IDs; names used only from required packs; `refines` acyclic and within its category. Clashes are findings, and the result doesn't depend on order. The registry is the type engine's `Environment`, and provides the kind poset and the protocol hierarchy. **Done** (2026-10-17): `src/pernocta/registry/` with `assemble(project, packs)`, entries with their origins, `is_kind` and `is_protocol` (three-valued), and the findings D7 and K2–K6. Type expressions and interval bounds are now checked when files load; `DomainRef` carries its owner, so pack paths resolve against the pack. A second fixture pack, `tests/packs/testkit_more/`. 12 new tests (174 in all) |
+| **3f. Resolution and lock** | The packs directory (platformdirs, `PERNOCTA_PACKS_DIR`, or a parameter); pernocta's own semver versions and ranges; resolution with resolvelib, newest first; `pernocta/packs.lock` with versions and content hashes, used by checks and refreshed only on request; the resolution findings of ADR 0014 §9. A listed pack that isn't installed makes everything it would provide *unknown* (P14) |
+| **3g. Pack code** | Loading `[code]` in-process as `pernocta_packs.<id>`; the registrar; implementations only for declared domains and capabilities; a missing or failing implementation makes values *unknown* |
+| **3h. Test pack and tests** | `tests/packs/testkit/<version>/`, with code: a toy domain and a dotted version scheme, protocols with trigger and data messages (including a request/response pair), kinds with an icon, abstract types. Further fixture packs for conflicts and broken packs. Tests: namespace enforcement, clashes, missing packs and implementations becoming unknown, resolution and the lock, project contributions merging, deterministic order, SVG checks, and the types.md §6 import example end to end through the assembled registry |
 
-Isolation is checked in step 4. Topic plugins and language plugins come in slice 2 onwards.
+Isolation is checked in step 4. Topic packs and language packs come in slice 2 onwards.
 
-#### Open questions for step 3
-
-1. **Pairing a request with its response.** With one-way ports, a call that returns a value
-   is two connections: caller → callee (a trigger carrying the arguments) and callee →
-   caller (data: the result). Proposal: the reply connection names its request connection
-   in a field `exchange = "C-…"`, and both share the request's protocol, whose message
-   sequence orders them.
-2. **Base element kinds.** With only `unit` in the core, kinds such as `system`, `component`,
-   `actor`, `external` and `store` need a plugin. One small plugin for them, or spread them
-   across the topic plugins?
+#### Decisions for step 3
 
 Resolved on 2026-10-16:
 - the effect notation and joins: not adopted; kinds are a field, and inputs and outputs
   are related by `affected_by`
 - which way `depends` reads: the kinds are now `trigger` and `data`
 - when isolation is implemented: slice 1, step 4
+- pairing a request with its response: not in the plan; perhaps a later feature
+- the example project takes its element kinds from packs: `c4.software_system`,
+  `c4.person`, `c4.component` from a `c4` topic pack after the C4 model, plus
+  `sql.database` and `python.distribution`; abstract message types from `messaging`
+- severities for packs: a listed or required pack that isn't available is an error (K2),
+  once per listing; a project using a name from a pack it doesn't list is an error, and a
+  pack using one it doesn't require is a warning (K3)
+- a port owned directly by a parent may list `affected_by`, as a warning (S9), so that a
+  partly delegated parent keeps what is known about it (ADR 0013, amendment). Without a
+  list it is a black box in the composed relation
+- base element kinds (`system`, `component`, `actor`, `external`, `store`, …) are spread
+  across the topic packs rather than gathered in one. That makes the packs harder to
+  write, but it should surface the difficulties pack authors will face, early
 
 Moved to slice 2:
 - the SQLite working store, with its write-through and change journal (ADR 0001)
 - requirement files and their reverse links
 - the Mermaid exporter
-- the Python and JSON plugins, run against quakelog
+- the Python and JSON packs, run against quakelog
 
 ## 7. Phase 1 status
 
@@ -234,3 +248,10 @@ for core slice 1.
 2. ~~Phase 1 exit criteria~~ Resolved (§7).
 3. ~~ADRs 0003–0005~~ Accepted.
 4. CLI library: stay on `argparse`, or adopt one (Click, Typer) from the start?
+
+## 9. Features for later
+
+- **Conformance to a modelling standard.** A project may want to require that its model
+  follows one standard: for example, only C4 kinds, at levels that nest the C4 way. A pack
+  such as `c4` makes the standard available without requiring it; enforcing it would be a
+  project setting, checked as findings. Raised 2026-10-17.

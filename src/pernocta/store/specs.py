@@ -8,9 +8,13 @@ from typing import Any
 
 from pernocta.model import names
 from pernocta.model.records import (
+    CAPABILITIES,
     TOP,
+    AttrDecl,
     Connection,
+    DomainDef,
     Element,
+    Isolation,
     Kind,
     Message,
     Phase,
@@ -35,6 +39,8 @@ from pernocta.store.codecs import (
     SetOf,
     Text,
 )
+from pernocta.types.parser import TypeSyntaxError, parse_type
+from pernocta.vocabulary import CONNECTION_KINDS, ISOLATION_KINDS, UNIT, UNKNOWN, UNMODELLED
 
 
 def _id(prefix: str) -> Text:
@@ -48,15 +54,10 @@ VERSIONED = Text(
 )
 
 
-def _custom(versioned: bool) -> Callable[[str], str | None]:
-    def check(name: str) -> str | None:
-        if not name.startswith(names.CUSTOM_PREFIX):
-            return f"project-local names must start with {names.CUSTOM_PREFIX!r}: {name!r}"
-        if versioned and names.split_version(name)[1] is None:
-            return f"project-local protocol names must include @<version>: {name!r}"
-        return None
-
-    return check
+def _versioned(name: str) -> str | None:
+    if names.split_version(name)[1] is None:
+        return f"protocol definitions must include @<version>: {name!r}"
+    return None
 
 
 def _check_binding(text: str) -> str | None:
@@ -64,7 +65,7 @@ def _check_binding(text: str) -> str | None:
     if not separator or not value:
         return f"expected `<scheme>:<value>`, got {text!r}"
     if not names.is_registry_name(scheme):
-        return f"binding scheme must be `path` or a plugin ID, got {scheme!r}"
+        return f"binding scheme must be `path` or a domain name, got {scheme!r}"
     if scheme == "path":
         segments = value.split("/")
         if value.startswith("/") or any(s in ("", ".", "..") for s in segments):
@@ -76,7 +77,31 @@ def _check_dotted_key(name: str) -> str | None:
     return None if names.is_registry_name(name) else f"expected a registry name, got {name!r}"
 
 
+def _check_type(text: str) -> str | None:
+    try:
+        parse_type(text)
+    except TypeSyntaxError as error:
+        return f"not a type expression: {error}"
+    return None
+
+
+def _check_owned_path(text: str) -> str | None:
+    segments = text.split("/")
+    if text.startswith("/") or any(s in ("", ".", "..") for s in segments):
+        return f"paths are relative, with no empty, '.' or '..' segments: {text!r}"
+    return None
+
+
 BINDING = Text(what="a binding", check=_check_binding)
+TYPES = Text(what="a type expression", check=_check_type)
+ICON = Text(pattern=r"[^\\]+\.svg", what="a path to an .svg file", check=_check_owned_path)
+DESCRIPTION = Text(what="a description")
+CONNECTION_KIND = Choice(*CONNECTION_KINDS)  # ADR 0013
+DIRECTION = Choice("produces", "consumes")
+AFFECTING = Text(
+    pattern=rf"P-[0-9A-HJKMNP-TV-Z]{{8}}|{UNMODELLED}", what=f"a P- ID or {UNMODELLED!r}"
+)
+ELEMENT_OR_PORT = Text(pattern=r"[EP]-[0-9A-HJKMNP-TV-Z]{8}", what="an E- or P- ID")
 REQUIREMENT_REF = Text(
     pattern=r"R-[0-9A-HJKMNP-TV-Z]{8}(#[^\s#]+)?", what="a requirement reference"
 )
@@ -87,8 +112,9 @@ MESSAGE = InlineRecord(
         FieldSpec("name", REGISTRY, required=True),
         FieldSpec("from", REGISTRY, required=True, attr="from_role"),
         FieldSpec("to", REGISTRY, required=True, attr="to_role"),
+        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
         FieldSpec("sync", Boolean(), required=True),
-        FieldSpec("type", Text(what="a type expression"), required=True),
+        FieldSpec("type", TYPES, required=True),
     ),
     what="a protocol message",
 )
@@ -114,6 +140,9 @@ class RecordSpec:
     fields: tuple[FieldSpec, ...]
     dotted: tuple[DottedSpec, ...] = ()
     validate: Callable[[Any], str | None] | None = None  # cross-field rule
+    # Definitions in a registry namespace: the key must belong to the file's owner, the
+    # project (`custom`) or a pack (ADR 0014 §3).
+    owned: bool = False
 
 
 def _one_of_refines_or_definition(record: TypeDef) -> str | None:
@@ -122,12 +151,22 @@ def _one_of_refines_or_definition(record: TypeDef) -> str | None:
     return None
 
 
-TYPES = Text(what="a type expression")
-PROTOCOLS = IntervalCodec(what="protocols")
-ROLES = IntervalCodec(what="role names")
-TYPE_INTERVAL = IntervalCodec(what="types")
-VERSIONS = IntervalCodec(what="versions")
+PROTOCOLS = IntervalCodec(what="protocols", bound=VERSIONED)
+ROLES = IntervalCodec(what="role names", bound=REGISTRY)
+TYPE_INTERVAL = IntervalCodec(what="types", bound=TYPES)
+VERSIONS = IntervalCodec(
+    what="versions",
+    bound=Text(pattern=rf"{names.REGISTRY_NAME}:\S.*", what="a version value `<scheme>:<range>`"),
+)
 ATTRS = DottedSpec("attrs", AttrValueCodec())
+ATTR_DECL = InlineRecord(
+    AttrDecl,
+    (
+        FieldSpec("type", TYPES, required=True),
+        FieldSpec("default", AttrValueCodec()),
+    ),
+    what="an attribute declaration",
+)
 
 ELEMENT = RecordSpec(
     type="element",
@@ -137,7 +176,7 @@ ELEMENT = RecordSpec(
     id_prefix="E",
     fields=(
         FieldSpec("id", _id("E"), required=True),
-        FieldSpec("kind", REGISTRY, default="unit"),
+        FieldSpec("kind", REGISTRY, default=UNIT),
         FieldSpec("name", SNAKE, required=True),
         FieldSpec("parent", _id("E")),
         FieldSpec("language", REGISTRY),
@@ -160,10 +199,12 @@ PORT = RecordSpec(
         FieldSpec("id", _id("P"), required=True),
         FieldSpec("element", _id("E"), required=True),
         FieldSpec("name", SNAKE, required=True),
+        FieldSpec("direction", DIRECTION, required=True),
+        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
         FieldSpec("protocol", PROTOCOLS, default=TOP),
         FieldSpec("role", ROLES, default=TOP),
-        FieldSpec("sends", TYPE_INTERVAL, default=TOP),
-        FieldSpec("accepts", TYPE_INTERVAL, default=TOP),
+        FieldSpec("type", TYPE_INTERVAL, default=TOP),
+        FieldSpec("affected_by", SetOf(AFFECTING, empty_is_default=False)),
     ),
     dotted=(ATTRS,),
 )
@@ -178,6 +219,7 @@ CONNECTION = RecordSpec(
         FieldSpec("id", _id("C"), required=True),
         FieldSpec("from", _id("P"), required=True, attr="from_port"),
         FieldSpec("to", _id("P"), required=True, attr="to_port"),
+        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
         FieldSpec("protocol", PROTOCOLS, default=TOP),
         FieldSpec("phase", PHASE),
     ),
@@ -207,14 +249,10 @@ PROTOCOL = RecordSpec(
     fields=(
         FieldSpec(
             "name",
-            Text(
-                pattern=names.VERSIONED_REGISTRY_NAME,
-                what="a protocol name",
-                check=_custom(versioned=True),
-            ),
+            Text(pattern=names.VERSIONED_REGISTRY_NAME, what="a protocol name", check=_versioned),
             required=True,
         ),
-        FieldSpec("refines", VERSIONED, required=True),
+        FieldSpec("refines", VERSIONED),
         FieldSpec("over", VERSIONED),
         FieldSpec("version_scheme", REGISTRY),
         FieldSpec("compatibility", Choice("exact", "semver", "range")),
@@ -222,6 +260,7 @@ PROTOCOL = RecordSpec(
         FieldSpec("messages", ListOf(MESSAGE), required=True),
         FieldSpec("sequence", Text(what="a message sequence")),
     ),
+    owned=True,
 )
 
 KIND = RecordSpec(
@@ -231,13 +270,13 @@ KIND = RecordSpec(
     key="name",
     id_prefix=None,
     fields=(
-        FieldSpec(
-            "name",
-            Text(pattern=names.REGISTRY_NAME, what="a kind name", check=_custom(versioned=False)),
-            required=True,
-        ),
+        FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a kind name"), required=True),
         FieldSpec("refines", REGISTRY, required=True),
+        FieldSpec("icon", ICON),
+        FieldSpec("description", DESCRIPTION),
     ),
+    dotted=(DottedSpec("attrs", ATTR_DECL, key_check=_check_dotted_key),),
+    owned=True,
 )
 
 TYPE = RecordSpec(
@@ -247,17 +286,61 @@ TYPE = RecordSpec(
     key="name",
     id_prefix=None,
     fields=(
-        FieldSpec(
-            "name",
-            Text(pattern=names.REGISTRY_NAME, what="a type name", check=_custom(versioned=False)),
-            required=True,
-        ),
+        FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a type name"), required=True),
         FieldSpec("refines", REGISTRY),
         FieldSpec("definition", TYPES),
     ),
     validate=_one_of_refines_or_definition,
+    owned=True,
 )
 
-RECORD_SPECS: tuple[RecordSpec, ...] = (ELEMENT, PORT, CONNECTION, VIEW, PROTOCOL, KIND, TYPE)
+
+def _some_capability(record: DomainDef) -> str | None:
+    return None if record.capabilities else "a domain declares at least one capability"
+
+
+DOMAIN = RecordSpec(
+    type="domain",
+    stem="domains",
+    cls=DomainDef,
+    key="name",
+    id_prefix=None,
+    fields=(
+        FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a domain name"), required=True),
+        FieldSpec("capabilities", SetOf(Choice(*CAPABILITIES)), required=True),
+        FieldSpec("description", DESCRIPTION),
+    ),
+    validate=_some_capability,
+    owned=True,
+)
+
+ISOLATION = RecordSpec(
+    type="isolation",
+    stem="isolations",
+    cls=Isolation,
+    key="id",
+    id_prefix="I",
+    fields=(
+        FieldSpec("id", _id("I"), required=True),
+        FieldSpec("from", ELEMENT_OR_PORT, required=True, attr="from_ref"),
+        FieldSpec("to", ELEMENT_OR_PORT, required=True, attr="to_ref"),
+        FieldSpec("kind", Choice(*ISOLATION_KINDS), required=True),
+        FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
+    ),
+)
+
+# What a project's `model/` holds, and what a pack holds (ADR 0014 §1).
+MODEL_SPECS: tuple[RecordSpec, ...] = (
+    ELEMENT,
+    PORT,
+    CONNECTION,
+    VIEW,
+    ISOLATION,
+    PROTOCOL,
+    KIND,
+    TYPE,
+)
+PACK_SPECS: tuple[RecordSpec, ...] = (PROTOCOL, KIND, TYPE, DOMAIN)
+RECORD_SPECS: tuple[RecordSpec, ...] = (*MODEL_SPECS, DOMAIN)
 SPECS_BY_TYPE = {spec.type: spec for spec in RECORD_SPECS}
 SPECS_BY_STEM = {spec.stem: spec for spec in RECORD_SPECS}

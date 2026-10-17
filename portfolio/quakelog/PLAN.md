@@ -166,9 +166,9 @@ requirements as acceptance criteria. This is the forward workflow from FOUNDING 
 | Git | Not yet (2026-10-13) |
 | First step | Code scaffold now; the pernocta model is written once the core's writer exists (ADR 0010: structure files are written by pernocta) |
 
-**Python and JSON reach pernocta only through plugins** (ADR 0009). quakelog is the first
-real input for the `pernocta-python`, `pernocta-json`, `pernocta-http` and `pernocta-sql`
-plugins ([core-architecture.md §3](../../docs/design/core-architecture.md#3-repository-and-package-layout)),
+**Python and JSON reach pernocta only through packs** (ADR 0009, ADR 0014). quakelog is the
+first real input for the `python`, `json`, `http` and `sql` packs
+([core-architecture.md §3](../../docs/design/core-architecture.md#3-repository-and-package-layout)),
 never for the core itself.
 
 **Version ranges to model as sets:**

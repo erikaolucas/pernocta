@@ -1,0 +1,30 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[domain]]
+name = "testkit"
+capabilities = [
+  "binding",
+]
+description = "Toy symbols: dotted names."
+
+[[domain]]
+name = "testkit.int"
+capabilities = [
+  "set",
+]
+description = "Integer ranges."
+
+[[domain]]
+name = "testkit.schema"
+capabilities = [
+  "set",
+  "type_source",
+]
+description = "Types read from toy schema files."
+
+[[domain]]
+name = "testkit.version"
+capabilities = [
+  "version_scheme",
+]
+description = "Dotted integer versions."

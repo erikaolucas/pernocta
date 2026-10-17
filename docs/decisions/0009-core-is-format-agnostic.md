@@ -1,6 +1,8 @@
 # ADR 0009: The core is agnostic to languages, data formats and protocols
 
-**Status:** accepted (2026-10-13, project owner)
+**Status:** accepted (2026-10-13, project owner). Amended by [ADR 0014](0014-packs.md):
+plugins are replaced by packs, data first with optional code; the plugin types below
+become pack contents and domain capabilities.
 **Amends:** FOUNDING **P10** (language-neutral by design), which it strengthens.
 
 ## Context

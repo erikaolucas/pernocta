@@ -8,9 +8,16 @@ import jsonschema
 from conftest import EXAMPLE, REPO
 
 from pernocta.store.jsonschema import render_schemas
-from pernocta.store.specs import RECORD_SPECS
+from pernocta.store.specs import MODEL_SPECS, PACK_SPECS
 
 SCHEMAS = REPO / "docs" / "spec" / "schemas" / "v1"
+TESTKIT = REPO / "tests" / "packs" / "testkit" / "0.1.0"
+
+
+def _schema(name: str) -> dict[str, Any]:
+    schema = json.loads((SCHEMAS / name).read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    return schema
 
 
 def test_committed_schemas_match_the_specifications() -> None:
@@ -22,7 +29,7 @@ def test_committed_schemas_match_the_specifications() -> None:
 
 
 def test_example_files_validate_against_their_schemas() -> None:
-    for spec in RECORD_SPECS:
+    for spec in MODEL_SPECS:
         path = EXAMPLE / "model" / f"{spec.stem}.toml"
         schema = json.loads((SCHEMAS / f"{spec.stem}.schema.json").read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator.check_schema(schema)
@@ -37,6 +44,7 @@ def test_schemas_reject_what_the_loader_rejects() -> None:
                 "id": "P-AAAAAAAA",
                 "element": "E-AAAAAAAA",
                 "name": "Bad",
+                "direction": "produces",
                 "protocol": {"exact": "x", "may": "y"},
             }
         ]
@@ -47,6 +55,27 @@ def test_schemas_reject_what_the_loader_rejects() -> None:
     assert messages[0].startswith("'Bad' does not match")
     assert "should not be valid" in messages[1]  # exact combined with may
     with_unknown = {
-        "port": [{"id": "P-AAAAAAAA", "element": "E-AAAAAAAA", "name": "p", "colour": 1}]
+        "port": [
+            {
+                "id": "P-AAAAAAAA",
+                "element": "E-AAAAAAAA",
+                "name": "p",
+                "direction": "produces",
+                "colour": 1,
+            }
+        ]
     }
     assert not validator.is_valid(with_unknown)
+    without_direction = {"port": [{"id": "P-AAAAAAAA", "element": "E-AAAAAAAA", "name": "p"}]}
+    assert not validator.is_valid(without_direction)
+
+
+def test_pack_files_validate_against_their_schemas() -> None:
+    manifest = tomllib.loads((TESTKIT / "pack.toml").read_text(encoding="utf-8"))
+    jsonschema.validate(manifest, _schema("pack.schema.json"))
+    for spec in PACK_SPECS:
+        data = tomllib.loads((TESTKIT / f"{spec.stem}.toml").read_text(encoding="utf-8"))
+        jsonschema.validate(data, _schema(f"{spec.stem}.schema.json"))
+    validator: Any = jsonschema.Draft202012Validator(_schema("pack.schema.json"))
+    assert not validator.is_valid({**manifest, "requires": {"Bad": "*"}})
+    assert not validator.is_valid({**manifest, "version": "1.0"})

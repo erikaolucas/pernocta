@@ -83,15 +83,15 @@ systems (§9). It works for any domain that provides:
 | `atoms(a)` (optional) | Split a value into single members, so unions can be decided member by member |
 | `implements(a, name)` | Whether a value belongs to an abstract type (types.md §3) |
 
-Domains are **plugins** (P11, [ADR 0009](../decisions/0009-core-is-format-agnostic.md)). The
+Domains come from **packs** (P11, [ADR 0009](../decisions/0009-core-is-format-agnostic.md), [ADR 0014](../decisions/0014-packs.md)). The
 core ships only generic ones: finite posets, and intervals over any totally ordered key.
 Every domain tied to a technology (JSON, regular languages, a language's type system, a
-version scheme) is a plugin. A domain answers `unknown` when a question is undecidable for
+version scheme) comes from a pack. A domain answers `unknown` when a question is undecidable for
 it, and the checker treats `unknown` like "possible" (§5), giving the reason.
 
 ### 3.1 Initial domains
 
-All rows except the first are plugins.
+All rows except the first come from packs.
 
 | Domain | Representation | Inclusion decidable? |
 |---|---|---|
@@ -102,7 +102,7 @@ All rows except the first are plugins.
 | Strings | Regular languages (from regexes) | yes |
 | Strings | Context-free grammars (EBNF) | **no**: membership yes, inclusion no, so the answer is `unknown` |
 | Numbers | Intervals | yes |
-| Versions | Intervals over the order a version-scheme plugin defines (SemVer, PEP 440, CalVer) | yes |
+| Versions | Intervals over the order a pack's version scheme defines (SemVer, PEP 440, CalVer) | yes |
 | Language-native types (Python, C) | Delegated to the language's type checker, or mapped to the JSON domain | depends |
 
 ### 3.2 Versions are sets
@@ -120,7 +120,7 @@ Checks then follow the four grades. For example, a port that needs a feature fro
 3.12 connected to an element declared `python>=3.10` is a **possible mismatch**: 3.10 and
 3.11 are in the set and lack the feature. Binding to a `>=3.12` project makes it safe.
 
-A version-scheme plugin parses versions, orders them, and says which ranges are
+A pack's version scheme parses versions, orders them, and says which ranges are
 expressible. The core only handles intervals over that order.
 
 ### 3.3 What each concept denotes
@@ -291,7 +291,7 @@ retrofit:
 
 These choices are baked into every check, every finding severity, CI gates, and models
 already sitting in users' repositories. Changing them later changes the meaning of existing
-files. The *domains*, by contrast, are easy to add later if the plugin interface (§3)
+files. The *domains*, by contrast, are easy to add later if the domain interface (§3)
 exists from the start.
 
 **Recommendation:** adopt K1–K4, PT1–PT4, intervals and the four grades now. Ship the MVP

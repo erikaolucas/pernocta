@@ -5,18 +5,29 @@
 id = "C-25TZ9P33"
 from = "P-NEK30SMB"
 to = "P-GB6TXYMQ"
+kind = "data"
 protocol = { exact = "sql.sqlite@3" }
+
+[[connection]]
+id = "C-2CVHS08P"
+from = "P-W4C2CD3J"
+to = "P-DN10B1JQ"
+kind = "data"
+protocol = { exact = "custom.usgs_fdsn_event@2" }
+phase = "run"
 
 [[connection]]
 id = "C-E1KWA3JN"
 from = "P-Y8PM16W5"
 to = "P-CMXG6N28"
+kind = "trigger"
 protocol = { exact = "python.call@>=3.12" }
 
 [[connection]]
 id = "C-G315S0ZT"
 from = "P-VJ1KW5V5"
-to = "P-W4C2CD3J"
+to = "P-QK3RZN04"
+kind = "trigger"
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 phase = "run"
 carries.query = { exact = 'json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"}' }
@@ -25,18 +36,21 @@ carries.query = { exact = 'json:{"properties":{"endtime":{"type":"string"},"form
 id = "C-HARJE8BY"
 from = "P-R6BVS9QM"
 to = "P-1NZVXZE8"
+kind = "trigger"
 protocol = { exact = "ui.cli" }
 
 [[connection]]
 id = "C-KQBMMYT2"
 from = "P-KPNN8NSW"
 to = "P-4XWX1WD3"
+kind = "trigger"
 protocol = { exact = "python.call@>=3.12" }
 
 [[connection]]
 id = "C-P1J5S9FP"
 from = "P-FV6830FG"
 to = "P-7FN4CQSA"
+kind = "data"
 protocol = { exact = "python.import@>=3.12" }
 phase = "load"
 carries.provide = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
@@ -45,4 +59,5 @@ carries.provide = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:py
 id = "C-Z7X2D8M4"
 from = "P-19JQ1FRH"
 to = "P-RWHRNVST"
+kind = "trigger"
 protocol = { exact = "python.call@>=3.12" }

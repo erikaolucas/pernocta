@@ -3,4 +3,4 @@
 
 [[kind]]
 name = "custom.repository"
-refines = "component"
+refines = "c4.component"

@@ -30,10 +30,10 @@
 | D-9 | **Declarations denote sets.** Creating an element, port or connection chooses a set of allowed members; the model is legitimate while some member satisfies every constraint; defaults are non-restrictive. Semantics proposed in [partial-knowledge.md](partial-knowledge.md). | Review, 2026-10-13 |
 | D-10 | Importing existing codebases is deprioritised. pernocta is designed against projects built forward from scratch first (portfolio: quakelog). | Review, 2026-10-13 |
 | D-11 | **No shorthand; structure files are written by pernocta**, in one canonical, fully explicit form ([ADR 0010](../decisions/0010-tool-written-model-files.md)). | Review, 2026-10-13 |
-| D-12 | **The core knows no language, data format, protocol, type-source format or version scheme.** HTTP, JSON, Python and the rest are plugins ([ADR 0009](../decisions/0009-core-is-format-agnostic.md)). Every protocol ID in this document comes from a plugin, not the core. | Review, 2026-10-13 |
+| D-12 | **The core knows no language, data format, protocol, type-source format or version scheme.** HTTP, JSON, Python and the rest come from packs ([ADR 0009](../decisions/0009-core-is-format-agnostic.md), [ADR 0014](../decisions/0014-packs.md)). Every protocol ID in this document comes from a pack, not the core. | Review, 2026-10-13 |
 | D-13 | **Version ranges are sets** (on languages, protocols and external APIs), handled by the general set semantics (FOUNDING P14, [ADR 0008](../decisions/0008-declarations-denote-sets.md); partial-knowledge.md §3.2). | Review, 2026-10-13 |
 | D-14 | **Source of truth: files plus a disposable SQLite working store** ([ADR 0001](../decisions/0001-source-of-truth.md)); **format: pernocta's own TOML records, flat and ID-referenced, one file per record type; LikeC4 dropped** ([ADR 0002](../decisions/0002-structure-format.md)). | Review, 2026-10-13 |
-| D-15 | **IDs:** `E-` element, `P-` port, `C-` connection, `R-` requirement, `V-` view, plus 8 Crockford base32 characters ([ADR 0003](../decisions/0003-ids.md)). **Bindings:** `path:<glob>` or `<language-plugin>:<canonical symbol>`, made by selecting a definition; SCIP deferred ([ADR 0004](../decisions/0004-bindings.md)). The 4-character IDs, `L-` prefixes and `symbol:` bindings in this document are historical. | Review, 2026-10-13 |
+| D-15 | **IDs:** `E-` element, `P-` port, `C-` connection, `R-` requirement, `V-` view, plus 8 Crockford base32 characters ([ADR 0003](../decisions/0003-ids.md)). **Bindings:** `path:<glob>` or `<domain>:<canonical symbol>` (a pack domain with the `binding` capability), made by selecting a definition; SCIP deferred ([ADR 0004](../decisions/0004-bindings.md)). The 4-character IDs, `L-` prefixes and `symbol:` bindings in this document are historical. | Review, 2026-10-13 |
 | D-16 | **Dependencies are ports and connections** under import, link or include protocols; there is no `depends_on`. **Connections carry types** (what actually crosses), within the protocol's message types; ports say what they *can* send or accept. **Every protocol message has a type**, often abstract. **A port has one job.** **Names are snake_case**, unique among siblings. **JSON payload types are JSON Schemas.** Details: [types.md](types.md). This supersedes `depends-on` and the relation-kind tables in §7 where they conflict. | Review, 2026-10-14 |
 | D-17 | *(Superseded by D-18.)* **Three core connection kinds**, `triggers`, `depends` and `abstracts`, as effects in the type system with permission semantics. Each has an **isolation** constraint over paths (A does not cause B, B is independent of A, B does not derive from A). **Ports are one-way.** Everything else is in topic plugins ([ADR 0012](../decisions/0012-core-connection-kinds.md)). Supersedes the `data` family of §7.1 and the three graphs of §4.4 | Review, 2026-10-15 |
 | D-18 | **Connection kinds are a field** (`trigger`, `data`, `unknown`); `abstracts` dropped. **Ports are one-way and single-typed**, and an output port's `affected_by` lists the inputs that may affect it, defaulting to all inputs plus `unmodelled`. **Parents wrap their children:** their ports are derived from children's external connections, they may own ports during top-down modelling, and they don't bind to code. **Isolation** in two forms is a record and is checked in slice 1 ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | Review, 2026-10-16 |
@@ -65,7 +65,7 @@
 |---|---|---|
 | **Element** | A thing in the system: a component, store, thread, person, chip | `element` record |
 | **Port** | A named endpoint on an element, where it takes part in one protocol in one role (§2.3) | `port` record |
-| **Protocol** | A connection *type*: roles plus an ordered set of typed messages between them (§3) | pernocta protocol registry (plugins, `protocols.toml`) |
+| **Protocol** | A connection *type*: roles plus an ordered set of typed messages between them (§3) | pernocta protocol registry (packs, `protocols.toml`) |
 | **Type source** | A file whose definitions types refer to: OpenAPI, `.proto`, a header, an X-macro manifest, a register map, a JSON Schema ([types.md §5](types.md#5-type-sources)) | A file in the repository, referenced from type expressions |
 | **Connection** | One *instance* of a protocol: it binds two ports to the protocol's roles and states what it carries | `connection` record (connectors with three or more roles, §3.3, are deferred) |
 
@@ -344,15 +344,17 @@ specifications have no refinement.
 - **Never forced (S3).** Re-kinding upwards towards `unit` is always allowed. Re-kinding
   downwards is checked against the block's invariants.
 
-## 7. Connection families
+## 7. Connection kinds and families
 
-Every connection is typed by a protocol, and every protocol refines one of two roots
-through `refines`. This is the most abstract split there is.
+Every connection has a **kind**, `trigger`, `data` or `unknown`
+([ADR 0013](../decisions/0013-ports-parents-isolation.md) §1), and a **protocol** that says
+how it works. The core defines the kinds and no protocols. Abstract protocols, and the
+concrete ones that refine them (`python.call`, `http`, `sql.sqlite`, …), come from topic
+packs, each organised around one idea.
 
-### 7.1 `data`: something flows
+### 7.1 Families a topic pack might define
 
-The standard vocabulary refines `data` into five abstract protocols. Concrete protocols
-(`python.call`, `http`, `sql.sqlite`, …) refine one of them.
+For example, a messaging pack could define these abstract protocols:
 
 | Abstract protocol | Typical sequence |
 |---|---|
@@ -365,10 +367,11 @@ The standard vocabulary refines `data` into five abstract protocols. Concrete pr
 Connections carry `carries.<message>` types, and may have `phase` and protocol-defined
 attributes (timing: `timeout_ms`, `period_ms`, `deadline_ms`).
 
-### 7.2 `dependency`: one side needs the other
+### 7.2 Dependencies
 
-Concrete examples are imports, links, includes, and build, test or development
-requirements. The other structural uses first listed for the old `depends-on` and relation
+Imports, links, includes, and build, test or development requirements are `data`
+connections from the provider to the dependant (the example project's pydantic import is
+one); a topic pack for build and development dependencies defines their protocols. The other structural uses first listed for the old `depends-on` and relation
 kinds (`owns`, `allocated_to`, `specializes`, `instantiates`, `produces`,
 `derives_from`, `replaces`) are also connection types. Each is defined as a protocol
 when it is first needed, in whichever family fits.
@@ -377,6 +380,9 @@ Connectors with three or more roles bind participants with `plays_role` (§3.3);
 deferred.
 
 ### 7.3 Constraint relations (not MVP, D-3)
+
+Since ADR 0013, `forbids` with transitive scope is an **isolation** record
+(record-format §3.8), checked in slice 1; the rest of this section stays deferred.
 
 These add no graph edges and are drawn only in rules views. Each names the graph it
 constrains and the `rule` (requirement) it formalises.
@@ -504,7 +510,7 @@ Examples in the workspace:
 | G | Ports: one component, three endpoints |
 | H | A three-role protocol reified as a `connector` |
 | I | Calculator: parser input left `basis open` (an undecided grammar) |
-| J | External service with `sends` / `sends_must` bounds feeding a handler that expects `int` (known mismatch) |
+| J | External service whose producing port has an external `type` interval (`must` observed, `may` documented) feeding a handler that expects `int` (known mismatch) |
 | K | Two most-general ports joined by a `*` connection |
 
 ## 12. Checks

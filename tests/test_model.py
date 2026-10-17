@@ -11,8 +11,12 @@ def _model() -> Model:
         "E-SQL00000": Element(id="E-SQL00000", name="sql", parent="E-STORE000"),
     }
     ports = {
-        "P-UPSERT00": Port(id="P-UPSERT00", element="E-STORE000", name="upsert"),
-        "P-WRITE000": Port(id="P-WRITE000", element="E-SYNC0000", name="write"),
+        "P-UPSERT00": Port(
+            id="P-UPSERT00", element="E-STORE000", name="upsert", direction="consumes"
+        ),
+        "P-WRITE000": Port(
+            id="P-WRITE000", element="E-SYNC0000", name="write", direction="produces"
+        ),
     }
     connections = {
         "C-WRITE000": Connection(

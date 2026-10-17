@@ -82,8 +82,7 @@ def test_every_type_in_the_example_project_is_canonical() -> None:
         texts.extend(t for t in (interval.must, interval.may) if t is not None)
 
     for port in model.ports.values():
-        bounds(port.sends)
-        bounds(port.accepts)
+        bounds(port.type)
     for connection in model.connections.values():
         for interval in connection.carries.values():
             bounds(interval)

@@ -11,7 +11,7 @@
 |---|---|
 | T-1 | **Dependencies are ports and connections.** There is no `depends_on`. "A imports library B" is a connection between an *importer* port on A and an *exporter* port on B, under an import protocol. The old `mechanism` (import, link, include, …) is that protocol |
 | T-2 | **Connections carry types.** Ports say what they *can* send or accept; the connection says what *actually* crosses ("A imports X and Z from B"). The connection's type must lie within the protocol's message type, and may be only partly known (`basis` open or external) |
-| T-3 | **Every protocol message has a type**, often an abstract one (`request`, `response`) that many plugin-provided types implement. A JSON document can be both a request and a response |
+| T-3 | **Every protocol message has a type**, often an abstract one (`request`, `response`) that many pack-provided types implement. A JSON document can be both a request and a response |
 | T-4 | **A port has one job, in one direction, with one type** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)). It either produces or consumes; a bidirectional exchange uses two ports on each side. Its type may be compound (`integer \| null`) and uncertain |
 | T-5 | **JSON payload types are JSON Schemas**, until that gets out of hand |
 | T-6 | **Names are snake_case**, unique among siblings (record-format §2.1) |
@@ -43,8 +43,8 @@ Every type field holds a **type expression**, written as text.
 | Top, bottom | `any`, `nothing` | `any` |
 | Named type | a registry name: abstract, or an alias (§3) | `request`, `python.function`, `custom.usgs_events_observed` |
 | Python symbol, two meanings | `python.type:<symbol>` is the instances of a class (what a call passes); `python.symbol:<symbol>` is the object itself (what an import carries). The same token, interpreted by two domains | `python.type:quakelog.decoder:Event`, `python.symbol:pydantic:BaseModel` |
-| Inline domain value | `<domain>:<text>`, where the domain plugin defines the text | `json:{"type":"integer"}` |
-| Type reference | `<domain>:@<path>#<fragment>`: a definition inside a *type source* file (§5), resolved by the domain plugin | `json:@pernocta/types/usgs_events.schema.json#/$defs/observed` |
+| Inline domain value | `<domain>:<text>`, where the domain's pack defines the text | `json:{"type":"integer"}` |
+| Type reference | `<domain>:@<path>#<fragment>`: a definition inside a *type source* file (§5), resolved by the domain's pack | `json:@pernocta/types/usgs_events.schema.json#/$defs/observed` |
 
 ### 2.2 Operators
 
@@ -91,9 +91,9 @@ always right, and anything the rules can't settle is unknown, with the reason
 | Case | Rule |
 
 |---|---|
-| Same domain | Ask the domain plugin (`leq`) |
+| Same domain | Ask the domain's pack (`leq`) |
 | Named types | Follow `refines` (abstract) or expand the alias |
-| Domain value ⊑ abstract type | Yes if the domain plugin declares that its values implement that abstract type (the JSON plugin: `request`, `response`), or that this particular value does (the Python plugin, for a symbol that is a function) |
+| Domain value ⊑ abstract type | Yes if the domain's pack declares that its values implement that abstract type (the JSON pack: `request`, `response`), or that this particular value does (the Python pack, for a symbol that is a function) |
 | `A \| B ⊑ C` | `A ⊑ C` and `B ⊑ C` |
 | `C ⊑ A \| B` | Yes if `C ⊑ A` or `C ⊑ B`; if A and B share a domain, ask that domain about the union; otherwise **unknown** (incomplete, so graded as possible, never as an error) |
 | `C ⊑ A & B` | `C ⊑ A` and `C ⊑ B` |
@@ -108,17 +108,17 @@ always right, and anything the rules can't settle is unknown, with the reason
 
 ## 3. Named types: abstract types and aliases
 
-Named types are registry entries, provided by plugins or by the project's `types.toml`:
+Named types are registry entries, provided by packs or by the project's `types.toml`:
 
 - An **abstract type** has `refines` and no definition. Examples: `request`, `response`,
-  `error`, `python.function`. Plugins declare which of their domain values implement which
+  `error`, `python.function`. Packs declare which of their domain values implement which
   abstract types.
 - An **alias** has a `definition`, a type expression, and keeps long types readable at
   their use sites.
 
-The core itself defines only `any` and `nothing`. Common abstract types (`request`,
-`response`, `event`, `error`) come from a standard plugin, so the core stays agnostic
-(ADR 0009).
+The core itself defines only `any` and `nothing`. Common abstract types (requests,
+responses, events, errors) come from topic packs, such as a messaging pack, so the
+core stays agnostic (ADR 0009, ADR 0013 §6).
 
 ## 4. Checks
 
@@ -131,7 +131,7 @@ producing port and *C* its consuming one:
 | Producer can send it | `carries[m]` against `type(P)` | the four grades of partial-knowledge §5 |
 | Consumer accepts it | `carries[m]` against `type(C)` | the four grades |
 | Kinds fit | the connection's `kind` against both ports' and the message's | equal: fits; `unknown` on either side: possible; different: known mismatch |
-| Code conforms (when bound) | What the language plugin extracts from code, for example the names actually imported, against `carries[m]` | outside `may`: drift; inside: conforming |
+| Code conforms (when bound) | What the language pack extracts from code, for example the names actually imported, against `carries[m]` | outside `may`: drift; inside: conforming |
 
 pernocta models at the level of detail the system needs; modelling every import or
 function call is possible but usually a misuse. So the code check is lifted:
@@ -145,11 +145,16 @@ function call is possible but usually a misuse. So the code check is lifted:
 
 A **type source** is any file whose definitions types refer to: an OpenAPI document, a
 `.proto` file, SQL DDL, a JSON Schema, a C header, an X-macro manifest. A reference
-(`<domain>:@<path>#<fragment>`) names the file and the definition, and the domain plugin
+(`<domain>:@<path>#<fragment>`) names the file and the definition, and the domain's pack
 resolves it.
 
+`<path>` is relative to the root of whoever owns the file the reference is written in: the
+project root for the project's files, the pack's directory for a pack's
+([ADR 0014](../decisions/0014-packs.md) §1). So `json:@types/x.json#/a` in two packs names
+two different files. The owner is part of the reference's identity, not of its text.
+
 - **A connection's `carries`** typically references the definitions in a type source.
-- **Each port's `type`** comes from its own code, through the language plugin.
+- **Each port's `type`** comes from its own code, through the language pack.
 - **The checks (§4) compare them.** When one side holds a hand-written duplicate of the
   definitions (mtbf's Zig externs copying `geometry_functions.def`), that duplicate is
   just a second type source, and any mismatch is a graded finding.
@@ -163,7 +168,7 @@ resolves it.
 
 ## 6. Example: an import
 
-The protocol `python.import`, from the Python plugin:
+The protocol `python.import`, from the Python pack:
 
 | | |
 |---|---|
@@ -184,7 +189,7 @@ Checks at stage 2:
 
 | Check | Result | Why |
 |---|---|---|
-| Within the protocol | yes | The Python plugin knows from B's code that `x` and `z` are functions |
+| Within the protocol | yes | The Python pack knows from B's code that `x` and `z` are functions |
 | ⊑ `type` of B's port | yes | Both are among the three exported symbols |
 | ⊑ `type` of A's port | yes | It is ⊤ |
 | Code | conforming, if A's code says `from b import x, z` | Importing `y` as well would be drift |

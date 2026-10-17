@@ -17,7 +17,8 @@ def test_write_then_load_round_trip(empty_project: Path) -> None:
                 id="P-AAAAAAAA",
                 element="E-AAAAAAAA",
                 name="api",
-                accepts=Interval(may='json:{"type":"integer"}', basis="open"),
+                direction="consumes",
+                type=Interval(may='json:{"type":"integer"}', basis="open"),
             )
         },
     )
@@ -26,7 +27,7 @@ def test_write_then_load_round_trip(empty_project: Path) -> None:
     assert store.load().model == model
     text = (empty_project / "model" / "ports.toml").read_text(encoding="utf-8")
     assert text.startswith(HEADER)
-    assert 'accepts = { may = \'json:{"type":"integer"}\', basis = "open" }' in text
+    assert 'type = { may = \'json:{"type":"integer"}\', basis = "open" }' in text
 
 
 def test_save_only_rewrites_changed_files_and_removes_empty_ones(example_copy: Path) -> None:

@@ -33,7 +33,7 @@ from pernocta.types import (
 
 
 class JsonLike(FinitePoset):
-    """Stand-in for the JSON plugin: every value implements `request` and `response`."""
+    """Stand-in for a JSON pack: every value implements `request` and `response`."""
 
     def implements(self, value: frozenset[str], name: str) -> Answer:
         return Answer.YES if name in ("request", "response") else Answer.NO
@@ -130,7 +130,7 @@ def test_domain_values_and_abstract_types() -> None:
     assert leq("json:num", "json:obj | json:null") is Answer.NO
     assert leq("toy:a", "json:obj") is Answer.UNKNOWN  # different domains
     missing = ENGINE.leq(parse_type("yaml:x"), parse_type("any & request"))
-    assert missing.reasons == {"no plugin provides domain 'yaml'"}
+    assert missing.reasons == {"no pack provides domain 'yaml'"}
     unreadable = ENGINE.leq(parse_type("toy:q"), parse_type("toy:a"))
     assert unreadable.answer is Answer.UNKNOWN and "cannot read toy:q" in next(
         iter(unreadable.reasons)
@@ -195,7 +195,7 @@ def test_canonical_and_problems() -> None:
     assert ENGINE.canonical(parse_type("lower:ABC | request")) == parse_type("lower:abc | request")
     assert ENGINE.problems(parse_type("widget | yaml:x | toy:a")) == [
         "unknown type name 'widget'",
-        "no plugin provides domain 'yaml'",
+        "no pack provides domain 'yaml'",
     ]
 
 

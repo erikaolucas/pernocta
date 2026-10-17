@@ -1,6 +1,7 @@
 # ADR 0013: Connection kinds, one-way ports, parents as wrappers, and isolation
 
-**Status:** accepted (2026-10-16, project owner).
+**Status:** accepted (2026-10-16, project owner). Amended the same day: parents' own ports
+may list `affected_by` (see [Amendment](#amendment-2026-10-16-lists-on-parents-own-ports)).
 **Supersedes:** [ADR 0012](0012-core-connection-kinds.md).
 **Amends:**
 - [ADR 0003](0003-ids.md): adds the prefix `I-` for isolation records
@@ -74,6 +75,7 @@ Ports, connections and protocol messages have a `kind`:
   `element` field; connections keep the same port ID.
 - **Parents have no bindings and no `affected_by` lists.** A parent's input-to-output
   relation is derived by composing its children's lists along their internal connections.
+  (Amended below: a parent's *own* ports may have lists.)
 - **Parents may still satisfy requirements**, and isolation constraints may be stated on
   them and their ports.
 
@@ -121,3 +123,23 @@ catch-all standard plugin.
   the code.
 - Glue code that belongs to no child (wiring, `main`) is modelled as a child element of its
   own, or reported as unmapped.
+
+## Amendment (2026-10-16): lists on parents' own ports
+
+**Context.** In top-down development a parent exists first, abstractly, and is filled in
+child by child. In between it is partly delegated: some of its ports belong to children,
+others are still its own. Forbidding lists on its own ports would leave those outputs at
+the default (affected by everything), which throws away what the developer already knows.
+
+**Decision.**
+- **A producing port owned by a parent may have an `affected_by` list.** Its entries are
+  consuming ports of the parent or of any element inside it, by ID, plus `unmodelled`.
+  For a leaf this is the original rule: consuming ports of the same element.
+- **Such a list is a warning finding**: it is a claim no code backs yet. It stays until the
+  port is delegated to a child. Delegating changes the port's `element`, so entries that
+  then lie outside the child show up as malformed.
+- **Composition uses the list** in place of the default. An input owned by a parent, which
+  hasn't been delegated, may still affect every output of the parent that its children
+  provide.
+- Parents still have no bindings, and the relation of a child-provided output is still
+  composed from the children.

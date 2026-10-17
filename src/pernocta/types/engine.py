@@ -194,13 +194,16 @@ class TypeEngine:
         domain = self.env.domain(atom.domain)
         result: Resolved | Verdict
         if domain is None:
-            result = Verdict.unknown(f"no plugin provides domain {atom.domain!r}")
+            result = Verdict.unknown(f"no pack provides domain {atom.domain!r}")
         else:
             try:
                 if isinstance(atom, DomainValue):
                     result = (domain, domain.parse(atom.text))
                 else:
-                    result = (domain, domain.resolve(self.env.root, atom.path, atom.fragment))
+                    result = (
+                        domain,
+                        domain.resolve(self.env.root_of(atom.owner), atom.path, atom.fragment),
+                    )
             except (ValueError, LookupError, OSError) as error:
                 result = Verdict.unknown(f"cannot read {render(atom)}: {error}")
         self._values[atom] = result

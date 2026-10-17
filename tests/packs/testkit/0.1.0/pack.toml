@@ -1,0 +1,7 @@
+# The test pack: synthetic technology, so pernocta's tests need no real pack (ADR 0009).
+format = 1
+id = "testkit"
+version = "0.1.0"
+title = "Test kit"
+description = "A synthetic pack for pernocta's own tests."
+license = "MIT"

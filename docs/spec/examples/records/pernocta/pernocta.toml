@@ -5,10 +5,21 @@ format = 1
 name = "quakelog"
 root = ".."
 
-[plugins]
-enabled = ["git", "http", "json", "mermaid", "python", "semver", "sql"]
+# Packs this project would use (ADR 0014). They don't exist yet.
+[packs]
+c4 = "*"
+git = "*"
+http = "*"
+json = "*"
+mermaid = "*"
+messaging = "*"
+pep440 = "*"
+python = "*"
+semver = "*"
+sql = "*"
+ui = "*"
 
-[plugin.python]
+[pack.python]
 include = ["src/**/*.py"]
 
 [unmapped]

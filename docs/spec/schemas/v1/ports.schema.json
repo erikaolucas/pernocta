@@ -34,6 +34,19 @@
           "description": "a snake_case name",
           "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
         },
+        "direction": {
+          "enum": [
+            "produces",
+            "consumes"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "trigger",
+            "data",
+            "unknown"
+          ]
+        },
         "protocol": {
           "type": "object",
           "description": "an interval of protocols",
@@ -41,17 +54,20 @@
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "protocols"
+              "description": "a registry name, optionally with @version",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(@[^\\s@]+)?)$"
             },
             "basis": {
               "enum": [
@@ -85,17 +101,20 @@
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "role names"
+              "description": "a registry name",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "role names"
+              "description": "a registry name",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "role names"
+              "description": "a registry name",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
             },
             "basis": {
               "enum": [
@@ -122,24 +141,24 @@
             ]
           }
         },
-        "sends": {
+        "type": {
           "type": "object",
           "description": "an interval of types",
           "properties": {
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "types"
+              "description": "a type expression"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "types"
+              "description": "a type expression"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "types"
+              "description": "a type expression"
             },
             "basis": {
               "enum": [
@@ -166,49 +185,15 @@
             ]
           }
         },
-        "accepts": {
-          "type": "object",
-          "description": "an interval of types",
-          "properties": {
-            "exact": {
-              "type": "string",
-              "minLength": 1,
-              "description": "types"
-            },
-            "must": {
-              "type": "string",
-              "minLength": 1,
-              "description": "types"
-            },
-            "may": {
-              "type": "string",
-              "minLength": 1,
-              "description": "types"
-            },
-            "basis": {
-              "enum": [
-                "open",
-                "external"
-              ]
-            }
+        "affected_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a P- ID or 'unmodelled'",
+            "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8}|unmodelled)$"
           },
-          "additionalProperties": false,
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "exact",
-                  "must"
-                ]
-              },
-              {
-                "required": [
-                  "exact",
-                  "may"
-                ]
-              }
-            ]
-          }
+          "uniqueItems": true
         },
         "attrs": {
           "type": "object",
@@ -275,7 +260,8 @@
       "required": [
         "id",
         "element",
-        "name"
+        "name",
+        "direction"
       ],
       "additionalProperties": false
     }

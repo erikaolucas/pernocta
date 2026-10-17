@@ -9,6 +9,11 @@ still loads, and the problems can be shown and fixed.
 | S2 | `parent` cycle |
 | S3 | Duplicate name (siblings, ports of one element, views) |
 | S4 | View position for an element not in the view |
+| S5 | Connection whose `from` doesn't produce or whose `to` doesn't consume |
+| S6 | Element with both children and bindings (only leaves bind, ADR 0013) |
+| S7 | Port owned by an element with children: not yet delegated to a child |
+| S8 | Malformed `affected_by` |
+| S9 | `affected_by` on a port owned by an element with children |
 
 Requirement references (`satisfies`) are checked once requirement files are loaded.
 """
@@ -20,7 +25,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 
 from pernocta.model.model import Model
+from pernocta.model.records import Port
 from pernocta.store.problems import Finding, Location, Severity
+from pernocta.vocabulary import UNMODELLED
 
 Locate = Callable[[str], Location]
 
@@ -30,6 +37,7 @@ def integrity_findings(model: Model, locate: Locate) -> list[Finding]:
     findings += _broken_references(model, locate)
     findings += _cycles(model, locate)
     findings += _duplicate_names(model, locate)
+    findings += _ports_and_parents(model, locate)
     return findings
 
 
@@ -46,11 +54,18 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
     for port in model.ports.values():
         if port.element not in model.elements:
             yield _broken(locate, port.id, "element", "element", port.element)
+        for ref in sorted((port.affected_by or frozenset()) - model.ports.keys() - {UNMODELLED}):
+            yield _broken(locate, port.id, "affected_by", "port", ref)
     for connection in model.connections.values():
         if connection.from_port not in model.ports:
             yield _broken(locate, connection.id, "from", "port", connection.from_port)
         if connection.to_port not in model.ports:
             yield _broken(locate, connection.id, "to", "port", connection.to_port)
+    for isolation in model.isolations.values():
+        for field, ref in (("from", isolation.from_ref), ("to", isolation.to_ref)):
+            if ref not in model.elements and ref not in model.ports:
+                what = "element" if ref.startswith("E-") else "port"
+                yield _broken(locate, isolation.id, field, what, ref)
     for view in model.views.values():
         for element_id in sorted(view.elements - model.elements.keys()):
             yield _broken(locate, view.id, "elements", "element", element_id)
@@ -113,3 +128,64 @@ def _duplicate_names(model: Model, locate: Locate) -> Iterable[Finding]:
     for view in model.views.values():
         views[(None, view.name)].append(view.id)
     yield from _duplicates(views, locate, "view")
+
+
+def _ports_and_parents(model: Model, locate: Locate) -> Iterable[Finding]:
+    for connection in sorted(model.connections.values(), key=lambda c: c.id):
+        source, target = model.ports.get(connection.from_port), model.ports.get(connection.to_port)
+        if source is not None and source.direction != "produces":
+            yield Finding(
+                "S5",
+                Severity.ERROR,
+                f"`from` port {source.id} consumes; a connection starts at a producing port",
+                replace(locate(connection.id), field="from"),
+            )
+        if target is not None and target.direction != "consumes":
+            yield Finding(
+                "S5",
+                Severity.ERROR,
+                f"`to` port {target.id} produces; a connection ends at a consuming port",
+                replace(locate(connection.id), field="to"),
+            )
+    for element in sorted(model.elements.values(), key=lambda e: e.id):
+        if element.binds and model.children(element.id):
+            yield Finding(
+                "S6",
+                Severity.ERROR,
+                "an element with children can't bind to code; its children's bindings are its code",
+                replace(locate(element.id), field="binds"),
+            )
+    for port in sorted(model.ports.values(), key=lambda p: p.id):
+        if port.element in model.elements and model.children(port.element):
+            yield Finding(
+                "S7",
+                Severity.INFO,
+                "owned by an element with children: not yet delegated to a child",
+                replace(locate(port.id), field="element"),
+            )
+        yield from _affected_by(model, port, locate)
+
+
+def _affected_by(model: Model, port: Port, locate: Locate) -> Iterable[Finding]:
+    if port.affected_by is None:
+        return
+    where = replace(locate(port.id), field="affected_by")
+    if port.direction != "produces":
+        yield Finding("S8", Severity.WARNING, "only producing ports list what affects them", where)
+        return
+    if port.element in model.elements and model.children(port.element):
+        yield Finding(
+            "S9",
+            Severity.WARNING,
+            "lists what affects a port not yet delegated to a child: a claim no code backs yet",
+            where,
+        )
+    allowed = model.inputs_within(port.element)
+    for ref in sorted(port.affected_by - {UNMODELLED}):
+        if ref in model.ports and ref not in allowed:
+            yield Finding(
+                "S8",
+                Severity.WARNING,
+                f"{ref} is not a consuming port of this element or of one inside it",
+                where,
+            )

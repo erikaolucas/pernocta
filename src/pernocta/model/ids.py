@@ -8,11 +8,11 @@ import secrets
 from collections.abc import Container
 from typing import Literal
 
-Prefix = Literal["E", "P", "C", "R", "V"]
+Prefix = Literal["E", "P", "C", "R", "V", "I"]
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 LENGTH = 8
-ID_PATTERN = re.compile(r"^([EPCRV])-([0-9A-HJKMNP-TV-Z]{8})$")
+ID_PATTERN = re.compile(r"^([EPCRVI])-([0-9A-HJKMNP-TV-Z]{8})$")
 
 # Crockford aliases accepted on input: O reads as 0, I and L read as 1.
 _ALIASES = str.maketrans({"O": "0", "I": "1", "L": "1"})

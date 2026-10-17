@@ -53,17 +53,20 @@
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "basis": {
               "enum": [
@@ -97,17 +100,20 @@
             "exact": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "must": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "may": {
               "type": "string",
               "minLength": 1,
-              "description": "versions"
+              "description": "a version value `<scheme>:<range>`",
+              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
             },
             "basis": {
               "enum": [

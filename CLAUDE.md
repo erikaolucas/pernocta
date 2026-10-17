@@ -8,7 +8,8 @@ agents work on a codebase through three linked layers: **requirements** (intent)
 interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
 Status: core implementation, slice 1 steps 1–2 done (data model and TOML store; type
-expressions and set domains); see
+expressions and set domains); step 3 in progress, with 3a–3e done (record-format revision
+3, derived structure, core vocabulary, pack format, registry); see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
@@ -48,8 +49,13 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   detection or export.
 - Writes to model files must preserve formatting and produce minimal diffs.
 - The core is written in Python ([ADR 0006](docs/decisions/0006-engine-language-python.md))
-  and knows no modelled language, data format, protocol or version scheme: those are
-  plugins ([ADR 0009](docs/decisions/0009-core-is-format-agnostic.md)).
+  and knows no modelled language, data format, protocol or version scheme: those come
+  from packs ([ADR 0009](docs/decisions/0009-core-is-format-agnostic.md)).
+- Packs are versioned directories of pernocta TOML (kinds, protocols, types, domains,
+  icons), with optional pure-Python code that only implements the domains their data
+  declares. They live in one user-global directory; `pernocta.toml` lists them with semver
+  ranges, and the committed `pernocta/packs.lock` pins them
+  ([ADR 0014](docs/decisions/0014-packs.md)). "Plugin" is retired as a term.
 - Declarations denote sets (P14, [ADR 0008](docs/decisions/0008-declarations-denote-sets.md)):
   defaults are non-restrictive and checks are graded, not pass/fail.
 - Structure files are written by pernocta in one canonical, fully explicit form; there is
@@ -58,9 +64,9 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
 - Files in the repo are the source of truth; SQLite is a disposable working store, and
   provenance lives in git commit trailers ([ADR 0001](docs/decisions/0001-source-of-truth.md)).
-- IDs are `E-`/`P-`/`C-`/`R-`/`V-` plus 8 Crockford base32 characters
+- IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` plus 8 Crockford base32 characters
   ([ADR 0003](docs/decisions/0003-ids.md)). Bindings are `path:<glob>` or
-  `<language-plugin>:<symbol>` ([ADR 0004](docs/decisions/0004-bindings.md)). Everything
+  `<domain>:<symbol>`, with a pack domain that declares the `binding` capability ([ADR 0004](docs/decisions/0004-bindings.md)). Everything
   lives under `pernocta/` ([ADR 0005](docs/decisions/0005-directory-layout.md)).
 - Connections carry types; boundary artifacts are type sources that types reference, not
   elements ([ADR 0011](docs/decisions/0011-type-sources.md)). Registry names put the owner

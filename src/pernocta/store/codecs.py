@@ -139,9 +139,10 @@ BASIS = Choice("open", "external")
 class IntervalCodec(Codec[Interval]):
     """record-format §2.3: `{ exact }`, or `{ must, may }`, plus an optional `basis`."""
 
-    def __init__(self, what: str = "a value") -> None:
+    def __init__(self, what: str = "a value", bound: Text | None = None) -> None:
+        """`bound` parses each bound value; by default any non-empty string."""
         self.what = what
-        self._bound = Text(what=what)
+        self._bound = bound or Text(what=what)
 
     def parse(self, raw: object) -> Interval:
         if not isinstance(raw, dict):
@@ -196,10 +197,15 @@ class SetOf(Codec[frozenset[Any]]):
     """An array whose order carries no meaning (C9: written sorted by emitted text).
 
     Duplicates collapse on load; the file is then reported as non-canonical.
+
+    Usually an empty set is the field's default and is omitted. With `empty_is_default`
+    False, the empty set means something of its own (`affected_by = []`: affected by
+    nothing) and is written out.
     """
 
-    def __init__(self, item: Codec[Any]) -> None:
+    def __init__(self, item: Codec[Any], empty_is_default: bool = True) -> None:
         self.item = item
+        self.empty_is_default = empty_is_default
 
     def parse(self, raw: object) -> frozenset[Any]:
         return frozenset(_parse_items(self.item, raw))
@@ -208,7 +214,7 @@ class SetOf(Codec[frozenset[Any]]):
         return sorted(_inline(self.item.emit(element)) for element in value)
 
     def is_default(self, value: frozenset[Any]) -> bool:
-        return not value
+        return self.empty_is_default and not value
 
     def json_schema(self) -> JsonSchema:
         return {"type": "array", "items": self.item.json_schema(), "uniqueItems": True}
@@ -244,7 +250,7 @@ class ListOf(Codec[tuple[Any, ...]]):
 
 
 class AttrValueCodec(Codec[AttrValue]):
-    """`attrs.*` values: a string, integer, float, boolean or interval (meaning from plugins)."""
+    """`attrs.*` values: a string, integer, float, boolean or interval (meaning from packs)."""
 
     _interval = IntervalCodec()
 
@@ -366,7 +372,9 @@ def emit_field_lines(
         if spec.omitted(value):
             continue
         emitted = spec.codec.emit(value)
-        if isinstance(emitted, list):
+        if isinstance(emitted, list) and not emitted:
+            lines.append(f"{toml_text.key(spec.key)} = []")
+        elif isinstance(emitted, list):
             lines.append(f"{toml_text.key(spec.key)} = [")
             lines.extend(f"  {item}," for item in emitted)
             lines.append("]")

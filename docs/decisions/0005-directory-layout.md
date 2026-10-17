@@ -1,6 +1,8 @@
 # ADR 0005: Directory layout
 
-**Status:** accepted (2026-10-13, project owner)
+**Status:** accepted (2026-10-13, project owner). Amended by [ADR 0014](0014-packs.md):
+`pernocta.toml` lists packs rather than enabled plugins, `pernocta/packs.lock` pins them,
+and project kinds' icons live in `pernocta/icons/`.
 
 ## Decision
 

@@ -1,0 +1,15 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[kind]]
+name = "testkit.component"
+refines = "unit"
+icon = "icons/component.svg"
+description = "A part of a system that has code of its own."
+
+[[kind]]
+name = "testkit.queue"
+refines = "testkit.component"
+icon = "icons/queue.svg"
+description = "Holds messages until they are taken."
+attrs.capacity = { type = "testkit.count", default = 16 }
+attrs.ordered = { type = "testkit.flag" }

@@ -54,7 +54,7 @@ def test_interval_rules(empty_project: Path) -> None:
     _write(
         empty_project,
         "ports.toml",
-        '[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\n'
+        '[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\ndirection = "produces"\n'
         'protocol = { exact = "http", may = "http" }\nrole = { basis = "maybe" }\n',
     )
     problems = _problems(empty_project)
@@ -76,7 +76,7 @@ def test_custom_names_and_type_records(empty_project: Path) -> None:
         '  { name = "m", from = "a", to = "a", sync = true, type = "any" },\n]\n',
     )
     problems = _problems(empty_project)
-    assert any("must start with 'custom.'" in p for p in problems)
+    assert any("'repository' is outside the namespace of 'custom'" in p for p in problems)
     assert any("exactly one of `refines`" in p for p in problems)
     assert any("must include @<version>" in p for p in problems)
 

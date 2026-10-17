@@ -1,0 +1,8 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[isolation]]
+id = "I-4K7Q9MZ2"
+from = "E-X83MCHW3"
+to = "E-C1T3GKQ2"
+kind = "trigger"

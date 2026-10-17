@@ -1,0 +1,443 @@
+"""Assembling the registry, and checking how names are used (ADR 0014 §8, §9).
+
+| Code | Finding |
+|---|---|
+| D7 | A name nothing defines (broken reference) |
+| K2 | A pack listed or required but not available; what it would provide is unknown |
+| K3 | A name from a pack its user doesn't declare: in `[packs]` (project: error), or in |
+|    | `requires` (pack: warning) |
+| K4 | A cycle: kinds or protocols refining each other, or types defined through each other |
+| K5 | A name of the wrong category, such as a kind refining a protocol |
+| K6 | A domain used for a capability it doesn't declare |
+
+Packs' namespaces don't overlap (§3), so assembly never has to choose between two
+definitions, and the result doesn't depend on the order packs are given in.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Literal
+
+from pernocta.model.names import owner_of
+from pernocta.model.records import DomainDef, Interval, Kind, Protocol, TypeDef
+from pernocta.registry.registry import Entry, Origin, Registry
+from pernocta.store.packs import Pack
+from pernocta.store.problems import Finding, Location, Severity
+from pernocta.store.store import LoadResult
+from pernocta.types.ast import (
+    DomainRef,
+    DomainValue,
+    Exactly,
+    Intersection,
+    Named,
+    Star,
+    TypeExpr,
+    Union,
+    render,
+)
+from pernocta.types.parser import parse_type
+from pernocta.vocabulary import ANY_TYPE, CORE_NAMES, PROJECT
+
+Category = Literal["kind", "protocol", "type", "domain"]
+CATEGORIES: tuple[Category, ...] = ("kind", "protocol", "type", "domain")
+CONFIG = Path("pernocta.toml")
+
+
+@dataclass(frozen=True)
+class RegistryResult:
+    registry: Registry
+    findings: tuple[Finding, ...]
+
+
+def assemble(project: LoadResult, packs: Sequence[Pack]) -> RegistryResult:
+    """The registry for a loaded project and the packs resolved for it.
+
+    Every pack listed in `[packs]` or required by a given pack should be among `packs`;
+    those that aren't are reported (K2), and their names are unknown.
+    """
+    by_id: dict[str, Pack] = {}
+    for pack in packs:
+        if pack.manifest.id in by_id:
+            raise ValueError(f"pack {pack.manifest.id!r} given twice")
+        by_id[pack.manifest.id] = pack
+    findings, unavailable = _unavailable(project, by_id)
+    registry = _registry(project, by_id, unavailable)
+    checker = _Checker(registry, by_id, frozenset(project.config.packs))
+    checker.definitions()
+    checker.model(project)
+    findings += checker.findings
+    findings += _cycles(registry)
+    ordered = sorted(dict.fromkeys(findings), key=_order)
+    return RegistryResult(registry, tuple(ordered))
+
+
+def _unavailable(project: LoadResult, packs: Mapping[str, Pack]) -> tuple[list[Finding], set[str]]:
+    findings: list[Finding] = []
+    unavailable: set[str] = set()
+    for pack_id in sorted(project.config.packs):
+        if pack_id not in packs:
+            unavailable.add(pack_id)
+            findings.append(
+                Finding(
+                    "K2",
+                    Severity.ERROR,
+                    f"pack {pack_id!r} is listed but not available; everything it provides "
+                    "is unknown",
+                    Location(file=CONFIG, field=f"packs.{pack_id}"),
+                )
+            )
+    for pack_id, pack in sorted(packs.items()):
+        for required in sorted(pack.manifest.requires):
+            if required not in packs:
+                unavailable.add(required)
+                findings.append(
+                    Finding(
+                        "K2",
+                        Severity.ERROR,
+                        f"pack {pack_id!r} requires {required!r}, which is not available; "
+                        "everything it provides is unknown",
+                        Location(file=pack.display / "pack.toml", field=f"requires.{required}"),
+                    )
+                )
+    return findings, unavailable
+
+
+def _registry(project: LoadResult, packs: Mapping[str, Pack], unavailable: set[str]) -> Registry:
+    kinds: dict[str, Entry[Kind]] = {}
+    protocols: dict[str, Entry[Protocol]] = {}
+    types: dict[str, Entry[TypeDef]] = {}
+    domains: dict[str, Entry[DomainDef]] = {}
+    roots = {PROJECT: project.config.root}
+    for pack_id, pack in sorted(packs.items()):
+        roots[pack_id] = pack.root
+
+        def origin(record_type: str, name: str, pack: Pack = pack) -> Origin:
+            location = pack.locations[record_type, name]
+            return Origin(pack.manifest.id, pack.manifest.version, location)
+
+        kinds |= {name: Entry(r, origin("kind", name)) for name, r in pack.kinds.items()}
+        protocols |= {
+            name: Entry(r, origin("protocol", name)) for name, r in pack.protocols.items()
+        }
+        types |= {name: Entry(r, origin("type", name)) for name, r in pack.types.items()}
+        domains |= {name: Entry(r, origin("domain", name)) for name, r in pack.domains.items()}
+
+    def project_origin(record_type: str, name: str) -> Origin:
+        return Origin(PROJECT, None, project.locate(record_type, name))
+
+    model = project.model
+    kinds |= {name: Entry(r, project_origin("kind", name)) for name, r in model.kinds.items()}
+    protocols |= {
+        name: Entry(r, project_origin("protocol", name)) for name, r in model.protocols.items()
+    }
+    types |= {name: Entry(r, project_origin("type", name)) for name, r in model.types.items()}
+    return Registry(
+        kinds=dict(sorted(kinds.items())),
+        protocols=dict(sorted(protocols.items())),
+        types=dict(sorted(types.items())),
+        domains=dict(sorted(domains.items())),
+        roots=roots,
+        unavailable=frozenset(unavailable),
+    )
+
+
+@dataclass(frozen=True)
+class _User:
+    """Whoever uses a name: the project, or a pack."""
+
+    owner: str  # `custom` or a pack ID
+    declared: frozenset[str]  # the packs whose names it may use
+
+    @property
+    def is_project(self) -> bool:
+        return self.owner == PROJECT
+
+
+class _Checker:
+    def __init__(
+        self, registry: Registry, packs: Mapping[str, Pack], listed: frozenset[str]
+    ) -> None:
+        self.registry = registry
+        self.packs = packs
+        self.listed = listed
+        self.findings: list[Finding] = []
+
+    def _add(self, code: str, severity: Severity, message: str, where: Location) -> None:
+        self.findings.append(Finding(code, severity, message, where))
+
+    def _user(self, owner: str | None) -> _User:
+        if owner is None or owner == PROJECT:
+            return _User(PROJECT, self.listed)
+        return _User(owner, frozenset(self.packs[owner].manifest.requires))
+
+    # ---- one reference
+
+    def _defined(self, category: Category, name: str) -> bool:
+        match category:
+            case "kind":
+                return self.registry.has_kind(name)
+            case "protocol":
+                return bool(self.registry.protocol_matches(name))
+            case "type":
+                return name in self.registry.types
+            case "domain":
+                return name in self.registry.domains
+
+    def name(self, name: str, category: Category, where: Location, user: _User) -> bool:
+        """Check one reference. True if it names something of `category`."""
+        if self._defined(category, name):
+            self._declared(name, where, user)
+            return True
+        for other in CATEGORIES:
+            if other != category and self._defined(other, name):
+                self._add("K5", Severity.ERROR, f"{name!r} is a {other}, not a {category}", where)
+                return False
+        if self.registry.is_unavailable(name):
+            self._declared(name, where, user)  # unknown, and covered by its pack's K2
+            return False
+        self._add("D7", Severity.ERROR, self._unknown(name, category, user), where)
+        return False
+
+    def _declared(self, name: str, where: Location, user: _User) -> None:
+        """K3: a name from a pack the user hasn't listed or required."""
+        owner = owner_of(name)
+        if owner == user.owner or owner in user.declared or owner in CORE_NAMES:
+            return
+        if owner == PROJECT:
+            message = f"{name!r} is the project's: packs can't use the project's names"
+            self._add("K3", Severity.WARNING, message, where)
+        elif user.is_project:
+            message = (
+                f"{name!r} comes from pack {owner!r}, which `[packs]` doesn't list: it is "
+                "here only as another pack's dependency"
+            )
+            self._add("K3", Severity.ERROR, message, where)
+        else:
+            message = f"{name!r} comes from pack {owner!r}, which {user.owner!r} doesn't require"
+            self._add("K3", Severity.WARNING, message, where)
+
+    def _unknown(self, name: str, category: Category, user: _User) -> str:
+        owner = owner_of(name)
+        if owner == user.owner == PROJECT:
+            return f"no {category} {name!r} is defined in this project"
+        if owner == user.owner or owner in self.packs:
+            pack = self.packs[owner].manifest
+            return f"pack {owner} {pack.version} defines no {category} {name!r}"
+        if owner in CORE_NAMES:
+            return f"the core defines no {category} {name!r}"
+        if owner == PROJECT:
+            return f"{name!r} is the project's: packs can't use the project's names"
+        if user.is_project:
+            return f"{category} {name!r} is unknown: no pack {owner!r} is listed in `[packs]`"
+        return f"{category} {name!r} is unknown: {user.owner!r} doesn't require a pack {owner!r}"
+
+    def capability(
+        self, domain: str, capability: str, purpose: str, where: Location, user: _User
+    ) -> None:
+        if not self.name(domain, "domain", where, user):
+            return
+        declared = self.registry.domains[domain].record.capabilities
+        if capability not in declared:
+            self._add(
+                "K6",
+                Severity.ERROR,
+                f"domain {domain!r} doesn't declare the {capability!r} capability needed for "
+                f"{purpose}",
+                where,
+            )
+
+    def type_expr(self, text: str, where: Location, user: _User) -> None:
+        for atom in _atoms(parse_type(text, user.owner)):
+            match atom:
+                case Named(name):
+                    self.name(name, "type", where, user)
+                case DomainValue(domain):
+                    self.capability(domain, "set", "values in types", where, user)
+                case DomainRef(domain):
+                    self.capability(domain, "type_source", "type references", where, user)
+
+    # ---- what to check
+
+    def definitions(self) -> None:
+        registry = self.registry
+        for entry in registry.kinds.values():
+            kind, where, user = entry.record, entry.origin.location, self._user(entry.origin.owner)
+            self.name(kind.refines, "kind", replace(where, field="refines"), user)
+            for key, declaration in sorted(kind.attrs.items()):
+                self.type_expr(declaration.type, replace(where, field=f"attrs.{key}"), user)
+        for entry in registry.types.values():
+            named, where, user = entry.record, entry.origin.location, self._user(entry.origin.owner)
+            if named.refines is not None and named.refines != ANY_TYPE:
+                self.name(named.refines, "type", replace(where, field="refines"), user)
+            if named.definition is not None:
+                self.type_expr(named.definition, replace(where, field="definition"), user)
+        for entry in registry.protocols.values():
+            protocol, where = entry.record, entry.origin.location
+            user = self._user(entry.origin.owner)
+            for field, reference in (("refines", protocol.refines), ("over", protocol.over)):
+                if reference is not None:
+                    self.name(reference, "protocol", replace(where, field=field), user)
+            if protocol.version_scheme is not None:
+                self.capability(
+                    protocol.version_scheme,
+                    "version_scheme",
+                    "protocol versions",
+                    replace(where, field="version_scheme"),
+                    user,
+                )
+            for message in protocol.messages:
+                self.type_expr(message.type, replace(where, field="messages"), user)
+
+    def model(self, project: LoadResult) -> None:
+        user = self._user(PROJECT)
+        model = project.model
+        for element in sorted(model.elements.values(), key=lambda e: e.id):
+            where = project.locate("element", element.id)
+            self.name(element.kind, "kind", replace(where, field="kind"), user)
+            for field, interval in (
+                ("language_version", element.language_version),
+                ("version", element.version),
+            ):
+                for bound in _bounds(interval):
+                    scheme = bound.split(":", 1)[0]
+                    self.capability(
+                        scheme, "version_scheme", "versions", replace(where, field=field), user
+                    )
+            for binding in sorted(element.binds):
+                scheme = binding.split(":", 1)[0]
+                if scheme != "path":
+                    self.capability(
+                        scheme, "binding", "bindings", replace(where, field="binds"), user
+                    )
+        for port in sorted(model.ports.values(), key=lambda p: p.id):
+            where = project.locate("port", port.id)
+            for bound in _bounds(port.protocol):
+                self.name(bound, "protocol", replace(where, field="protocol"), user)
+            for bound in _bounds(port.type):
+                self.type_expr(bound, replace(where, field="type"), user)
+        for connection in sorted(model.connections.values(), key=lambda c: c.id):
+            where = project.locate("connection", connection.id)
+            for bound in _bounds(connection.protocol):
+                self.name(bound, "protocol", replace(where, field="protocol"), user)
+            for key, interval in sorted(connection.carries.items()):
+                for bound in _bounds(interval):
+                    self.type_expr(bound, replace(where, field=f"carries.{key}"), user)
+
+
+def _bounds(interval: Interval) -> list[str]:
+    return sorted({bound for bound in (interval.must, interval.may) if bound is not None})
+
+
+def _atoms(expr: TypeExpr) -> Iterator[Named | DomainValue | DomainRef]:
+    match expr:
+        case Named() | DomainValue() | DomainRef():
+            yield expr
+        case Union(members) | Intersection(members):
+            for member in sorted(members, key=render):
+                yield from _atoms(member)
+        case Star(item):
+            yield from _atoms(item)
+        case Exactly(items):
+            for item in items:
+                yield from _atoms(item)
+        case _:
+            return
+
+
+# ---- cycles
+
+
+def _cycles(registry: Registry) -> list[Finding]:
+    kinds: dict[str, list[str]] = {
+        name: [entry.record.refines] if entry.record.refines in registry.kinds else []
+        for name, entry in registry.kinds.items()
+    }
+    protocols: dict[str, list[str]] = {}
+    for name, entry in registry.protocols.items():
+        parent = entry.record.refines
+        matches = registry.protocol_matches(parent) if parent is not None else ()
+        protocols[name] = list(matches) if len(matches) == 1 else []
+    types: dict[str, list[str]] = {}
+    for name, entry in registry.types.items():
+        refines = entry.record.refines
+        edges = [refines] if refines is not None and refines in registry.types else []
+        if entry.record.definition is not None:
+            owner = entry.origin.owner or PROJECT
+            for atom in _atoms(parse_type(entry.record.definition, owner)):
+                if isinstance(atom, Named) and atom.name in registry.types:
+                    edges.append(atom.name)
+        types[name] = edges
+    locations: dict[str, Mapping[str, Location]] = {
+        "kind": {name: entry.origin.location for name, entry in registry.kinds.items()},
+        "protocol": {name: entry.origin.location for name, entry in registry.protocols.items()},
+        "type": {name: entry.origin.location for name, entry in registry.types.items()},
+    }
+    findings: list[Finding] = []
+    for category, graph, field in (
+        ("kind", kinds, "refines"),
+        ("protocol", protocols, "refines"),
+        ("type", types, None),
+    ):
+        for members in _strongly_connected(graph):
+            first = members[0]
+            if len(members) == 1 and first not in graph[first]:
+                continue
+            location = locations[category][first]
+            findings.append(
+                Finding(
+                    "K4",
+                    Severity.ERROR,
+                    f"{category} cycle through {', '.join(members)}",
+                    replace(location, field=field) if field else location,
+                )
+            )
+    return findings
+
+
+def _strongly_connected(graph: Mapping[str, list[str]]) -> list[list[str]]:
+    """Tarjan's algorithm; each component sorted, components in order of their first name."""
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    components: list[list[str]] = []
+
+    def visit(node: str) -> None:
+        index[node] = low[node] = len(index)
+        stack.append(node)
+        on_stack.add(node)
+        for target in graph.get(node, []):
+            if target not in index:
+                visit(target)
+                low[node] = min(low[node], low[target])
+            elif target in on_stack:
+                low[node] = min(low[node], index[target])
+        if low[node] == index[node]:
+            component: list[str] = []
+            while True:
+                member = stack.pop()
+                on_stack.discard(member)
+                component.append(member)
+                if member == node:
+                    break
+            components.append(sorted(component))
+
+    for node in sorted(graph):
+        if node not in index:
+            visit(node)
+    return sorted(components)
+
+
+def _order(finding: Finding) -> tuple[str, int, str, str, str, str]:
+    where = finding.location
+    return (
+        str(where.file or ""),
+        where.line or 0,
+        where.record or "",
+        where.field or "",
+        finding.code,
+        finding.message,
+    )

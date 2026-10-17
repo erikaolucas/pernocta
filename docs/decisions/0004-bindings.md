@@ -1,7 +1,9 @@
 # ADR 0004: Bindings: how elements name code
 
 **Status:** accepted (2026-10-13, project owner). Amended by
-[ADR 0013](0013-ports-parents-isolation.md): only leaf elements bind to code.
+[ADR 0013](0013-ports-parents-isolation.md): only leaf elements bind to code. Amended by
+[ADR 0014](0014-packs.md): a binding scheme is a pack's domain that declares the `binding`
+capability.
 
 ## Context
 
