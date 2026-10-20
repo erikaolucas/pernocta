@@ -2,8 +2,8 @@
 
 > **Concrete syntax superseded (2026-10-13).** [ADR 0002](../decisions/0002-structure-format.md)
 > replaced LikeC4 with pernocta's own canonical TOML records. The **abstract model** in
-> §1–§10 and §12 still applies. The LikeC4 syntax in §11 and the snippets throughout are
-> kept only as illustrations. The concrete format is [record-format.md](record-format.md).
+> §1–§10 and §12 still applies. The LikeC4 syntax in §11 and the example workspace are kept
+> only as illustrations. The concrete format is [record-format.md](record-format.md).
 >
 > **Status: draft 1, for discussion (2026-10-13).** Nothing here is accepted yet. Once
 > settled, the decisions become ADRs (0002 structure format, 0003 IDs, 0004 symbol
@@ -11,9 +11,10 @@
 > [phase-1-format-design.md](../phases/phase-1-format-design.md#format-sketches), this draft
 > is the newer proposal.
 >
-> Every LikeC4 snippet here, and the example workspace in
-> [`examples/structure-profile/`](examples/structure-profile/), was checked with
-> `likec4 validate` (v1.59.4).
+> The snippets here are pernocta TOML records in canonical form, one `# model/<file>`
+> comment per file they belong in; `tests/test_spec_snippets.py` checks that they load. The
+> LikeC4 example workspace in [`examples/structure-profile/`](examples/structure-profile/)
+> was checked with `likec4 validate` (v1.59.4) when it was written.
 
 ## 0. Decisions so far
 
@@ -43,7 +44,7 @@
 | Layer | Form | Natural language |
 |---|---|---|
 | Requirements (intent) | Markdown + front matter | **Allowed.** This is where everything not yet formalised lives. |
-| **Structure** | LikeC4 (`.c4`) with the pernocta profile | **None** in MVP. Later only as `notes`, never authoritative. |
+| **Structure** | pernocta TOML records ([record-format.md](record-format.md)) | **None** in MVP. Later only as `notes`, never authoritative. |
 | Code | Source files | n/a |
 
 - **S1. Structure is formal.** An element or relation means only what its kind, its typed
@@ -97,36 +98,88 @@ kinds and protocols are two independent type families, joined by roles:
 ### 2.3 Ports (named protocol endpoints)
 
 A port says *which* interface of an element a connection uses. It matters when one
-element takes part in several protocols, or in the same protocol several times:
+element takes part in several protocols, or in the same protocol several times. Here the
+orders API takes orders on `public` and administration on `admin`, both HTTP, and calls
+billing over gRPC. Each port's type points into its type source (types.md §5), and
+`billing` says that only public orders lead to charges:
 
-```likec4
-ordersApi = component 'Orders API' {
-  public = port 'public' {
-    metadata { id 'E-G003'  protocol 'http@1.1/tls@1.3'  role 'server' }
-  }
-  admin = port 'admin' {
-    metadata { id 'E-G004'  protocol 'http@1.1/tls@1.3'  role 'server' }
-  }
-  billingOut = port 'billing' {
-    metadata { id 'E-G005'  protocol 'grpc@1'  role 'client' }
-  }
-}
-exG.web -[invokes]-> exG.ordersApi.public {
-  metadata { id 'L-G001'  protocol 'http@1.1/tls@1.3' }
-}
+```toml
+# model/elements.toml
+[[element]]
+id = "E-G1WEB7RQ"
+kind = "c4.component"
+name = "web"
+
+[[element]]
+id = "E-G2APQ4TM"
+kind = "c4.component"
+name = "orders_api"
+
+# model/ports.toml
+[[port]]
+id = "P-G1QRD5XN"
+element = "E-G1WEB7RQ"
+name = "orders"
+direction = "produces"
+kind = "trigger"
+protocol = { exact = "http@1.1" }
+role = { exact = "client" }
+
+[[port]]
+id = "P-G3PBC8KD"
+element = "E-G2APQ4TM"
+name = "public"
+direction = "consumes"
+kind = "trigger"
+protocol = { exact = "http@1.1" }
+role = { exact = "server" }
+type = { exact = "openapi:@api/public.yaml#/components/schemas/OrderRequest" }
+
+[[port]]
+id = "P-G4ADM2VF"
+element = "E-G2APQ4TM"
+name = "admin"
+direction = "consumes"
+kind = "trigger"
+protocol = { exact = "http@1.1" }
+role = { exact = "server" }
+type = { exact = "openapi:@api/admin.yaml#/components/schemas/AdminRequest" }
+
+[[port]]
+id = "P-G5BXG9RW"
+element = "E-G2APQ4TM"
+name = "billing"
+direction = "produces"
+kind = "trigger"
+protocol = { exact = "grpc@1" }
+role = { exact = "client" }
+type = { exact = "protobuf:@proto/billing.proto#billing.ChargeRequest" }
+affected_by = [
+  "P-G3PBC8KD",
+]
+
+# model/connections.toml
+[[connection]]
+id = "C-G1WPH3ZT"
+from = "P-G1QRD5XN"
+to = "P-G3PBC8KD"
+kind = "trigger"
+protocol = { exact = "http@1.1" }
 ```
 
-Without ports, `web -> ordersApi` can't say whether the public or the admin API is meant.
-With them, the checker can verify that the relation's protocol matches the port's, and
-that `public` is bound to code serving `openapi.yaml`.
+Without ports, a connection from `web` to `orders_api` can't say whether the public or the
+admin API is meant. With them, the checker can verify that the connection's protocol and
+kind match both ports', and that `public` is bound to code serving `api/public.yaml`.
+Ports are one-way ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), so the HTTP
+responses travel on data ports in the other direction; they are left out here.
 
 **Ports are always explicit (D-8).** Every connection attaches to a port at each end. The
 *most general port* (protocol `*`, role `*`, any payload) is the default when a user
 connects two elements without saying more, and each such connection gets its own fresh
 general port at each end (partial-knowledge.md, PT1–PT4). Binding an element to code
 narrows its ports to the real interface, which in turn constrains the protocols its
-connections can use. Views can still hide ports, because LikeC4 lifts edges to the parent
-element.
+connections can use. Views can still hide ports: a parent shows exactly the connections
+that leave it (record-format §3.9).
 
 Examples A–H in the workspace still connect elements directly, from before D-8 and D-11.
 They must be rewritten with explicit ports once pernocta's writer exists, and are kept for
@@ -166,22 +219,92 @@ where it's written once, rather than in every instance.
 
 ### 3.3 Two roles or more
 
-A LikeC4 relation has exactly two ends. If a protocol has two roles, a relation suffices:
-by convention `src` is the role that sends the first message. With three or more roles,
-or when the reply goes to a different element than the requester, the instance is
-**reified** as a `connector` element, and each participant links to it with `plays-role`:
+A connection has exactly two ends: a producing port and a consuming one. A two-role
+protocol flowing one way is one connection; a request and its reply are two (ADR 0013).
+With three or more roles, or when the reply goes to a different element than the
+requester, v1 records one connection per flow, and each port names its role. Here a
+checkout asks a fraud scorer for a score over AMQP, and the score goes to a separate
+listener:
 
-```likec4
-scoring = connector 'score request (amqp)' {
-  metadata { id 'E-H004'  protocol 'amqp@0.9.1.request-reply' }
-}
-exH.client -[plays-role]-> exH.scoring { metadata { id 'L-H001'  role 'requester' } }
-exH.worker -[plays-role]-> exH.scoring { metadata { id 'L-H002'  role 'responder' } }
-exH.replyHandler -[plays-role]-> exH.scoring { metadata { id 'L-H003'  role 'reply-consumer' } }
+```toml
+# model/elements.toml
+[[element]]
+id = "E-H1CHK6MA"
+kind = "c4.component"
+name = "checkout"
+
+[[element]]
+id = "E-H2FRD3QS"
+kind = "c4.component"
+name = "fraud_scorer"
+
+[[element]]
+id = "E-H3SC0RE5"
+kind = "c4.component"
+name = "score_listener"
+
+# model/ports.toml
+[[port]]
+id = "P-H1REQ7NB"
+element = "E-H1CHK6MA"
+name = "score_requests"
+direction = "produces"
+kind = "trigger"
+protocol = { exact = "amqp.request_reply@0.9.1" }
+role = { exact = "requester" }
+type = { exact = "avro:@schemas/score.avsc#ScoreRequest" }
+
+[[port]]
+id = "P-H2REQ4KT"
+element = "E-H2FRD3QS"
+name = "requests"
+direction = "consumes"
+kind = "trigger"
+protocol = { exact = "amqp.request_reply@0.9.1" }
+role = { exact = "responder" }
+
+[[port]]
+id = "P-H2SCR9WD"
+element = "E-H2FRD3QS"
+name = "scores"
+direction = "produces"
+kind = "data"
+protocol = { exact = "amqp.request_reply@0.9.1" }
+role = { exact = "responder" }
+type = { exact = "avro:@schemas/score.avsc#Score" }
+affected_by = [
+  "P-H2REQ4KT",
+]
+
+[[port]]
+id = "P-H3SCR2MG"
+element = "E-H3SC0RE5"
+name = "scores"
+direction = "consumes"
+kind = "data"
+protocol = { exact = "amqp.request_reply@0.9.1" }
+role = { exact = "reply_consumer" }
+
+# model/connections.toml
+[[connection]]
+id = "C-H1REQ8JX"
+from = "P-H1REQ7NB"
+to = "P-H2REQ4KT"
+kind = "trigger"
+protocol = { exact = "amqp.request_reply@0.9.1" }
+
+[[connection]]
+id = "C-H2SCR5PV"
+from = "P-H2SCR9WD"
+to = "P-H3SCR2MG"
+kind = "data"
+protocol = { exact = "amqp.request_reply@0.9.1" }
 ```
 
-Pub/sub topics, buses with many devices, and the composite building blocks (MVC, §6) use
-the same mechanism.
+That the two connections are one instance of the protocol isn't recorded yet. A **reified
+connector**, an element of its own that each participant joins in its role
+(`plays-role`), is deferred (record-format §11). Pub/sub topics, buses with many devices,
+and the composite building blocks (MVC, §6) will use the same mechanism.
 
 ### 3.4 Calling conventions, standard protocols, custom and unspecified
 
@@ -403,16 +526,116 @@ through `desc*(V)`. `forbids` with transitive scope is the case where no path is
 **`ordered-before(A, B; what)`.** Temporal order: `init`, `shutdown`, `acquire` (a cycle
 means a potential deadlock), `phase`.
 
-Example F formalises R-E1FS:
+Example F formalises R-E1FS: authoring and runtime are separate subsystems, joined only
+by the vault. Authoring packs assets into the vault at build time, and the runtime reads
+them at run time:
 
-```likec4
-exF.runtime -[forbids]-> exF.authoring {
-  metadata { id 'L-F003'  graph 'dep'  scope 'direct'  direction 'both'  rule 'R-E1FS' }
-}
-exF.authoring -[only-via]-> exF.runtime {
-  metadata { id 'L-F004'  graph 'data'  via 'E-F003'  rule 'R-E1FS' }
-}
+```toml
+# model/elements.toml
+[[element]]
+id = "E-F1ATH5KN"
+kind = "c4.software_system"
+name = "authoring"
+phases = [
+  "build",
+]
+
+[[element]]
+id = "E-F2RTM8QW"
+kind = "c4.software_system"
+name = "runtime"
+phases = [
+  "run",
+]
+
+[[element]]
+id = "E-F3VAT4PJ"
+kind = "c4.container"
+name = "vault"
+
+# model/ports.toml
+[[port]]
+id = "P-F1PCK6RS"
+element = "E-F1ATH5KN"
+name = "packed"
+direction = "produces"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+role = { exact = "writer" }
+
+[[port]]
+id = "P-F2AST9GH"
+element = "E-F2RTM8QW"
+name = "assets"
+direction = "consumes"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+role = { exact = "reader" }
+
+[[port]]
+id = "P-F3AST7TB"
+element = "E-F3VAT4PJ"
+name = "assets"
+direction = "produces"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+role = { exact = "file" }
+affected_by = [
+  "P-F3PCK2NV",
+]
+
+[[port]]
+id = "P-F3PCK2NV"
+element = "E-F3VAT4PJ"
+name = "packed"
+direction = "consumes"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+role = { exact = "file" }
+
+# model/connections.toml
+[[connection]]
+id = "C-F1PCK3WM"
+from = "P-F1PCK6RS"
+to = "P-F3PCK2NV"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+phase = "build"
+
+[[connection]]
+id = "C-F2AST6KD"
+from = "P-F3AST7TB"
+to = "P-F2AST9GH"
+kind = "data"
+protocol = { exact = "fs.file@1" }
+phase = "run"
+
+# model/isolations.toml
+[[isolation]]
+id = "I-F1DTA5RX"
+from = "E-F2RTM8QW"
+to = "E-F1ATH5KN"
+kind = "data"
+satisfies = [
+  "R-E1FSWQ8B",
+]
+
+[[isolation]]
+id = "I-F2TRG8MZ"
+from = "E-F1ATH5KN"
+to = "E-F2RTM8QW"
+kind = "trigger"
+satisfies = [
+  "R-E1FSWQ8B",
+]
 ```
+
+The two isolations are what R-E1FS means as paths. Nothing in the runtime affects
+authoring (`data`, which includes triggers), and authoring never causes the runtime to act
+(`trigger`). Authoring's data *does* reach the runtime, through the vault, so a `data`
+isolation in that direction would be violated by design. That path being the *only* one
+is `only-via(authoring, runtime; via vault)`, which has no v1 record yet, and neither does
+a `forbids` with direct scope.
 
 ## 8. Concurrency and shared resources (not scheduled)
 
@@ -441,10 +664,16 @@ interrupt context) becomes a G_wait query. See examples C and D.
 
 **Forward link, structure → requirement:**
 
-```likec4
-stateStore = component 'State store' {
-  metadata { id 'E-X0AN'  satisfies ['R-RSP8', 'R-PN95#acceptance-criteria'] }
-}
+```toml
+# model/elements.toml
+[[element]]
+id = "E-X0ANB4QK"
+kind = "c4.component"
+name = "state_store"
+satisfies = [
+  "R-PN95TA7C#acceptance-criteria",
+  "R-RSP8M3ZD",
+]
 ```
 
 The reference form is `<requirement-id>[#<heading-slug>]`. The ID, not the file name,
@@ -456,10 +685,10 @@ reference can target the part of a requirement an element covers.
 **pernocta maintains**, so links are clickable in any Markdown viewer:
 
 ```markdown
-<!-- pernocta:implemented-by — generated by pernocta, do not edit -->
-- `E-X0AN` State store ([engine.c4](../structure/engine.c4)) — §acceptance-criteria
-- `E-J4X9` Dispatcher ([engine.c4](../structure/engine.c4))
-<!-- /pernocta:implemented-by -->
+<!-- pernocta:begin implemented-by (generated from model/, do not edit) -->
+- [E-J4X9HQ2R](../model/elements.toml) dispatcher (c4.component)
+- [E-X0ANB4QK](../model/elements.toml) state_store (c4.component), section [Acceptance criteria](#acceptance-criteria)
+<!-- pernocta:end implemented-by -->
 ```
 
 Rules:

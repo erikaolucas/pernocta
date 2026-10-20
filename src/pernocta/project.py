@@ -1,0 +1,100 @@
+"""A whole project: its model, its packs and its registry, with every finding.
+
+    load_project(pernocta_dir) → the model, the chosen packs, the registry, findings
+    lock_packs(pernocta_dir)   → resolve afresh and write `pernocta/packs.lock`
+
+Packs are found in the user-global packs directory (ADR 0014 §6) unless `packs_dir` is
+given, as tests and CI do.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+from pernocta.registry import Registry, assemble
+from pernocta.registry.directory import Installed, PackIndex, default_packs_dir, scan
+from pernocta.registry.lock import Locked, read_lock, tree_hash, write_lock
+from pernocta.registry.resolve import project_requirements, resolve
+from pernocta.registry.selection import select
+from pernocta.store import LoadError, LoadResult, ModelStore
+from pernocta.store.config import load_config
+from pernocta.store.packs import Pack, load_pack
+from pernocta.store.problems import Finding, Location, Severity, finding_order
+
+
+@dataclass(frozen=True)
+class ProjectResult:
+    project: LoadResult
+    packs: tuple[Pack, ...]
+    registry: Registry
+    findings: tuple[Finding, ...]
+
+
+def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectResult:
+    """Load a project with its packs. Raises LoadError if its own files can't be loaded."""
+    project = ModelStore(pernocta_dir).load()
+    index = scan(packs_dir or default_packs_dir())
+    selection = select(project.config.packs, index, read_lock(pernocta_dir))
+    findings = [*project.findings, *selection.findings]
+    explained = set(selection.explained)
+    packs: list[Pack] = []
+    for pack_id, installed in selection.chosen.items():
+        try:
+            result = load_pack(installed.root)
+        except LoadError as error:
+            explained.add(pack_id)
+            problems = "; ".join(str(problem) for problem in error.problems)
+            findings.append(
+                Finding(
+                    "K7",
+                    Severity.ERROR,
+                    f"pack {pack_id} {installed.manifest.version} can't be loaded, so everything "
+                    f"it provides is unknown: {problems}",
+                    Location(file=installed.display),
+                )
+            )
+            continue
+        packs.append(result.pack)
+        findings.extend(result.findings)
+    findings.extend(_directory_problems(index, project.config.packs, selection.chosen.values()))
+    registry = assemble(project, packs, frozenset(explained), index.ids)
+    findings.extend(registry.findings)
+    ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
+    return ProjectResult(project, tuple(packs), registry.registry, ordered)
+
+
+@dataclass(frozen=True)
+class LockResult:
+    changed: bool
+    locked: tuple[Locked, ...]
+    findings: tuple[Finding, ...]
+
+
+def lock_packs(pernocta_dir: Path, packs_dir: Path | None = None) -> LockResult:
+    """Resolve the newest installed versions that fit, and write them to `packs.lock`."""
+    config = load_config(pernocta_dir)
+    index = scan(packs_dir or default_packs_dir())
+    resolution = resolve(project_requirements(config.packs), index)
+    locked = tuple(
+        Locked(pack_id, installed.manifest.version, tree_hash(installed.root))
+        for pack_id, installed in resolution.chosen.items()
+    )
+    changed = write_lock(pernocta_dir, locked)
+    findings = [
+        *resolution.findings,
+        *_directory_problems(index, config.packs, resolution.chosen.values()),
+    ]
+    return LockResult(changed, locked, tuple(sorted(findings, key=finding_order)))
+
+
+def _directory_problems(
+    index: PackIndex, listed: Iterable[str], chosen: Iterable[Installed]
+) -> list[Finding]:
+    """K7 for unusable pack directories, only for packs this project lists or needs."""
+    relevant = set(listed)
+    for installed in chosen:
+        relevant.add(installed.id)
+        relevant.update(installed.manifest.requires)
+    return [finding for pack_id in sorted(relevant) for finding in index.problems.get(pack_id, ())]

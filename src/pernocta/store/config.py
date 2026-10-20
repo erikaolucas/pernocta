@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta.semver import check_range
 from pernocta.store.manifest import check_pack_id
 from pernocta.store.problems import LoadError, Location, Problem
 from pernocta.store.specs import SPECS_BY_TYPE
@@ -129,6 +130,8 @@ def _packs(
             problems.append(Problem(location, f"`packs`: {message}"))
         elif not isinstance(version_range, str) or not version_range.strip():
             problems.append(Problem(location, f"`packs.{pack_id}` must be a version range string"))
+        elif (message := check_range(version_range)) is not None:
+            problems.append(Problem(location, f"`packs.{pack_id}`: {message}"))
         else:
             packs[pack_id] = version_range
     pack_config: dict[str, Mapping[str, Any]] = {}

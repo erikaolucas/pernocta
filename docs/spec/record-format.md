@@ -32,6 +32,7 @@
 - New finding K1 for icons that aren't graphics-only SVG, and K2–K6 for how names from
   packs are used (§6). Interval bounds are checked when loading (§2.3).
 - `<path>` in a type reference is relative to its owner's root (types.md §5).
+- Pack ranges, resolution and `packs.lock` (§9.1, §9.5), with findings K7–K10.
 
 **Revision 3 changes** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)):
 - Ports are one-way and single-typed: `direction`, `kind`, one `type`, and `affected_by` on
@@ -65,7 +66,7 @@ pernocta/
     protocols.toml kinds.toml  types.toml
   types/                           # type sources pernocta writes (ADR 0011)
   icons/                           # SVG icons for the project's kinds (§3.6)
-  packs.lock                       # pins the packs in use (ADR 0014; slice 1 step 3f)
+  packs.lock                       # pins the packs in use, written by pernocta (§9.5)
   .cache/                          # git-ignored, never read as input
 ```
 
@@ -481,6 +482,10 @@ Two outcomes are distinguished:
 | A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
 | Kinds or protocols that refine each other in a cycle, or types refined or defined through each other | finding **K4** (error severity) |
 | A name of the wrong category, such as a kind refining a domain or an element whose `kind` is a type | finding **K5** (error severity) |
+| An installed pack directory that can't be used, for a pack the project lists or needs: its name doesn't match its manifest, its manifest is invalid, or two builds of one version are installed | finding **K7** (warning). A chosen pack that fails to load is K7 with error severity, and what it provides is *unknown* |
+| A pack that is installed, but whose ranges no installed version satisfies | finding **K8** (error severity), naming each range and where it comes from. What the pack provides is *unknown* |
+| No `packs.lock`, or one out of date (§9.5) | finding **K9** (warning) |
+| A locked version that isn't installed, or whose content differs from the lock (§9.5) | finding **K10** (error severity) |
 | A domain used for something it doesn't declare (§3.10): a version value without `version_scheme`, a binding without `binding`, a value in a type without `set`, a type reference without `type_source` | finding **K6** (error severity) |
 | A cycle through `parent` | finding **S2** (error severity) |
 | Duplicate names among sibling elements, within one element's ports, or among views | finding **S3** (warning) |
@@ -603,11 +608,20 @@ domains, with icons, type-source files, integration manifests and optional code
   data directory comes from platformdirs (`$XDG_DATA_HOME`, default `~/.local/share`, on
   Linux). `PERNOCTA_PACKS_DIR` overrides it. Several versions of a pack may be installed
   side by side. There is no project-local pack directory.
-- **Which:** the project lists the packs it uses in `[packs]` (§8) with semver ranges:
-  comparators `=`, `>`, `>=`, `<`, `<=`, space-separated for "and", `||` for "or", `*` for
-  any version. Pre-releases match only a range that names one. Resolution chooses the
-  newest versions that satisfy every range, and the committed `pernocta/packs.lock` pins
-  them (slice 1 step 3f).
+- **Which:** the project lists the packs it uses directly in `[packs]` (§8), each with a
+  semver range; packs list theirs in `[requires]` (§9.2).
+  - **Ranges** are comparators `=`, `>`, `>=`, `<`, `<=` on full `x.y.z` versions,
+    space-separated for "and", with `||` for "or". `*` is any version, and a bare version
+    means `=`. There is no `^` or `~`, and no partial versions.
+  - **Pre-releases** follow npm: a pre-release is admitted only by an "and" group with a
+    comparator naming a pre-release of the same `x.y.z`. `>=1.0.0-rc.1 <2.0.0` admits
+    `1.0.0-rc.2` and `1.5.0`, but not `1.5.0-beta`.
+  - **Resolution** chooses the newest installed versions that satisfy every range,
+    transitively, backtracking where it must (resolvelib), so a solvable set is never
+    reported as a conflict.
+  - **The lock** (§9.5) pins the result, and checks use it.
+  - pernocta's own semver (`src/pernocta/semver.py`) is separate from any pack that models
+    semver for projects (ADR 0014 §10).
 - **Record files** use the record specs, canonical form and errors of a project's model
   files, with the header `# pernocta pack file. Format: docs/spec/record-format.md, version
   1.` A non-canonical pack file is reported (S1); pernocta never rewrites pack files.
@@ -674,6 +688,36 @@ contain manifests, only `[integration.<id>]` configuration.
 | `config_schema` | path inside the pack | JSON Schema for `[integration.<id>]` |
 | `verify` | string | A `pernocta doctor` check name |
 | `remove` | table | `delete` (paths) and `revert` (paths restored to their pre-apply content) |
+
+### 9.5 `packs.lock`
+
+The pack versions a project is checked against. It is committed, so the repository, not
+the machine, decides what the model means. pernocta writes it, only when asked (`pernocta
+pack lock`), by resolving afresh:
+
+```toml
+# pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
+
+format = 1
+
+[[pack]]
+id = "testkit"
+version = "0.1.0"
+hash = "sha256:…"
+```
+
+- One `[[pack]]` per resolved pack, sorted by `id`, dependencies included.
+- `hash` is SHA-256 over the lines `<sha256 of the file>  <path>`, sorted by path, as
+  `sha256sum` prints them, for every file in the pack except `__pycache__/` and `*.pyc`.
+
+| When loading | Then | Finding |
+|---|---|---|
+| No lock, and `[packs]` isn't empty | Versions are resolved afresh | K9 (warning) |
+| The lock doesn't match `pernocta.toml` and the packs' `requires`: a pack needed but not locked, a locked version outside a range, or a locked pack nothing needs | The lock isn't used; versions are resolved afresh | K9 (warning), with the reasons |
+| A locked version isn't installed | The pack is unavailable: what it provides is *unknown* | K10 (error) |
+| An installed pack's content differs from its locked hash | The installed pack is used | K10 (error) |
+| The lock isn't in canonical form | It is used | S1 (info) |
+| The lock can't be read | | error |
 
 ## 10. Schemas and versioning
 

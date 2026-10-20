@@ -8,8 +8,8 @@ agents work on a codebase through three linked layers: **requirements** (intent)
 interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
 Status: core implementation, slice 1 steps 1–2 done (data model and TOML store; type
-expressions and set domains); step 3 in progress, with 3a–3e done (record-format revision
-3, derived structure, core vocabulary, pack format, registry); see
+expressions and set domains); step 3 in progress, with 3a–3f done (record-format revision
+3, derived structure, core vocabulary, pack format, registry, pack resolution and lock); see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and

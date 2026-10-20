@@ -61,3 +61,16 @@ class Finding:
 
     def __str__(self) -> str:
         return f"{self.location}: {self.severity} {self.code}: {self.message}"
+
+
+def finding_order(finding: Finding) -> tuple[str, int, str, str, str, str]:
+    """Findings are reported in file order, then by record, field, code and message."""
+    where = finding.location
+    return (
+        str(where.file or ""),
+        where.line or 0,
+        where.record or "",
+        where.field or "",
+        finding.code,
+        finding.message,
+    )

@@ -25,7 +25,7 @@ from pernocta.model.names import owner_of
 from pernocta.model.records import DomainDef, Interval, Kind, Protocol, TypeDef
 from pernocta.registry.registry import Entry, Origin, Registry
 from pernocta.store.packs import Pack
-from pernocta.store.problems import Finding, Location, Severity
+from pernocta.store.problems import Finding, Location, Severity, finding_order
 from pernocta.store.store import LoadResult
 from pernocta.types.ast import (
     DomainRef,
@@ -52,33 +52,42 @@ class RegistryResult:
     findings: tuple[Finding, ...]
 
 
-def assemble(project: LoadResult, packs: Sequence[Pack]) -> RegistryResult:
+def assemble(
+    project: LoadResult,
+    packs: Sequence[Pack],
+    explained: frozenset[str] = frozenset(),
+    installed: frozenset[str] = frozenset(),
+) -> RegistryResult:
     """The registry for a loaded project and the packs resolved for it.
 
     Every pack listed in `[packs]` or required by a given pack should be among `packs`;
-    those that aren't are reported (K2), and their names are unknown.
+    those that aren't are reported (K2), and their names are unknown. Packs in `explained`
+    are missing for a reason already reported (resolution, the lock), so they get no K2.
+    `installed` lets an unknown name hint at an installed pack that isn't listed.
     """
     by_id: dict[str, Pack] = {}
     for pack in packs:
         if pack.manifest.id in by_id:
             raise ValueError(f"pack {pack.manifest.id!r} given twice")
         by_id[pack.manifest.id] = pack
-    findings, unavailable = _unavailable(project, by_id)
+    findings, unavailable = _unavailable(project, by_id, explained)
     registry = _registry(project, by_id, unavailable)
-    checker = _Checker(registry, by_id, frozenset(project.config.packs))
+    checker = _Checker(registry, by_id, frozenset(project.config.packs), installed)
     checker.definitions()
     checker.model(project)
     findings += checker.findings
     findings += _cycles(registry)
-    ordered = sorted(dict.fromkeys(findings), key=_order)
+    ordered = sorted(dict.fromkeys(findings), key=finding_order)
     return RegistryResult(registry, tuple(ordered))
 
 
-def _unavailable(project: LoadResult, packs: Mapping[str, Pack]) -> tuple[list[Finding], set[str]]:
+def _unavailable(
+    project: LoadResult, packs: Mapping[str, Pack], explained: frozenset[str]
+) -> tuple[list[Finding], set[str]]:
     findings: list[Finding] = []
-    unavailable: set[str] = set()
+    unavailable: set[str] = set(explained)
     for pack_id in sorted(project.config.packs):
-        if pack_id not in packs:
+        if pack_id not in packs and pack_id not in explained:
             unavailable.add(pack_id)
             findings.append(
                 Finding(
@@ -91,7 +100,7 @@ def _unavailable(project: LoadResult, packs: Mapping[str, Pack]) -> tuple[list[F
             )
     for pack_id, pack in sorted(packs.items()):
         for required in sorted(pack.manifest.requires):
-            if required not in packs:
+            if required not in packs and required not in explained:
                 unavailable.add(required)
                 findings.append(
                     Finding(
@@ -158,11 +167,16 @@ class _User:
 
 class _Checker:
     def __init__(
-        self, registry: Registry, packs: Mapping[str, Pack], listed: frozenset[str]
+        self,
+        registry: Registry,
+        packs: Mapping[str, Pack],
+        listed: frozenset[str],
+        installed: frozenset[str],
     ) -> None:
         self.registry = registry
         self.packs = packs
         self.listed = listed
+        self.installed = installed
         self.findings: list[Finding] = []
 
     def _add(self, code: str, severity: Severity, message: str, where: Location) -> None:
@@ -230,6 +244,11 @@ class _Checker:
             return f"the core defines no {category} {name!r}"
         if owner == PROJECT:
             return f"{name!r} is the project's: packs can't use the project's names"
+        if user.is_project and owner in self.installed:
+            return (
+                f"{category} {name!r} is unknown: pack {owner!r} is installed but not listed "
+                "in `[packs]`"
+            )
         if user.is_project:
             return f"{category} {name!r} is unknown: no pack {owner!r} is listed in `[packs]`"
         return f"{category} {name!r} is unknown: {user.owner!r} doesn't require a pack {owner!r}"
@@ -429,15 +448,3 @@ def _strongly_connected(graph: Mapping[str, list[str]]) -> list[list[str]]:
         if node not in index:
             visit(node)
     return sorted(components)
-
-
-def _order(finding: Finding) -> tuple[str, int, str, str, str, str]:
-    where = finding.location
-    return (
-        str(where.file or ""),
-        where.line or 0,
-        where.record or "",
-        where.field or "",
-        finding.code,
-        finding.message,
-    )

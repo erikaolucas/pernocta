@@ -47,12 +47,11 @@ def intervals(draw: st.DrawFn, bound: st.SearchStrategy[str] = text) -> Interval
 
 
 # Bounds as each interval field accepts them (record-format §2.3).
-versioned = st.tuples(registry, st.none() | st.from_regex(r"[^\s@]+", fullmatch=True)).map(
-    lambda p: p[0] if p[1] is None else f"{p[0]}@{p[1]}"
+version_text = st.text(alphabet="0123456789.<>=~^* ", max_size=8).map(lambda t: "1" + t)
+versioned = st.tuples(registry, st.none() | version_text.map(str.strip)).map(
+    lambda p: p[0] if p[1] is None else f"{p[0]}@{p[1].replace(' ', '')}"
 )
-version_values = st.tuples(registry, st.from_regex(r"\S[^\n]*", fullmatch=True)).map(
-    lambda p: f"{p[0]}:{p[1]}"
-)
+version_values = st.tuples(registry, version_text).map(lambda p: f"{p[0]}:{p[1]}")
 type_exprs = st.sampled_from(
     ["any", "nothing", "custom.t", "a | b", "a & b", "custom.t*", "{a, b}", "x:@p.json#/y"]
 )

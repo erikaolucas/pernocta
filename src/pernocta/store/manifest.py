@@ -12,19 +12,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pernocta.model.names import SNAKE_NAME, is_snake_name
+from pernocta.semver import SEMVER, check_range
 from pernocta.store.codecs import DottedSpec, FieldSpec, InlineRecord, Integer, Text, parse_fields
 from pernocta.store.problems import LoadError, Location, Problem
 from pernocta.vocabulary import RESERVED_OWNERS
 
 FORMAT = 1
 MANIFEST = "pack.toml"
-
-# semver.org's pattern for a version (2.0.0): pernocta's own scheme for pack versions.
-SEMVER = (
-    r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-    r"(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?"
-    r"(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?"
-)
 
 
 def check_pack_id(text: str) -> str | None:
@@ -60,7 +54,7 @@ class PackManifest:
 
 PACK_ID = Text(pattern=SNAKE_NAME, what="a pack ID", check=check_pack_id)
 VERSION = Text(pattern=SEMVER, what="a semver version")
-RANGE = Text(what="a version range")
+RANGE = Text(what="a version range", check=check_range)
 CODE = InlineRecord(
     PackCode,
     (
