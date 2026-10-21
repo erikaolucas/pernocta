@@ -70,6 +70,7 @@ def test_assembles_the_core_packs_and_project(empty_project: Path) -> None:
         "testkit",
         "testkit.int",
         "testkit.schema",
+        "testkit.symbol",
         "testkit.version",
     ]
 

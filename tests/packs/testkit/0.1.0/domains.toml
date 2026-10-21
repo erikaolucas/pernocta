@@ -23,6 +23,13 @@ capabilities = [
 description = "Types read from toy schema files."
 
 [[domain]]
+name = "testkit.symbol"
+capabilities = [
+  "set",
+]
+description = "Symbols of a toy module, which knows its functions and variables."
+
+[[domain]]
 name = "testkit.version"
 capabilities = [
   "version_scheme",

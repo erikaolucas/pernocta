@@ -200,3 +200,11 @@ Checks at stage 2:
    which makes "a domain value ⊑ `(…)*`" a definite no. Matching a single item as a
    collection of one may turn out to be useful. Revisit once real usage data exists
    (flagged 2026-10-15).
+2. **Does an absent port type mean "accepts anything" or "not known"?** As an interval it
+   is `[⊥, ⊤]`: nothing is definitely accepted, so a flow into it grades as a *possible*
+   mismatch, never *safe* (partial-knowledge §5). §6 above reads it as "accepts anything",
+   which holds only for the upper bound. If every port without a type produced a
+   possible mismatch, unannotated models would be noisy (P12). Options: keep `[⊥, ⊤]` and
+   report possible mismatches into untyped ports quietly; or let an absent consumer type
+   mean `[⊤, ⊤]`, so that saying nothing means "accepts anything". Found by the end-to-end
+   test of §6 (`tests/test_import_example.py`, 2026-10-20).

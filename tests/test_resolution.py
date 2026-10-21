@@ -260,3 +260,18 @@ def test_the_example_project(packs: Path) -> None:
     assert codes(result) == [("K9", "pernocta.toml.packs")] + [
         ("K2", f"pernocta.toml.packs.{pack}") for pack in sorted(listed)
     ]
+
+
+def test_a_chosen_pack_that_fails_to_load(packs: Path, empty_project: Path) -> None:
+    root = install(packs, "testkit", "0.1.0")
+    (root / "kinds.toml").write_text('[[kind]]\nname = "other.k"\nrefines = "unit"\n')
+    result = load_project(project(empty_project, 'testkit = "*"\n'), packs)
+    [failure] = [f for f in result.findings if f.code == "K7"]
+    assert failure.severity == "error"
+    assert str(failure.location) == "testkit/0.1.0"
+    assert failure.message.startswith(
+        "pack testkit 0.1.0 can't be loaded, so everything it provides is unknown: "
+    )
+    assert "outside the namespace of 'testkit'" in failure.message
+    assert [f.code for f in result.findings if f.code == "K2"] == []  # explained by K7
+    assert result.packs == ()

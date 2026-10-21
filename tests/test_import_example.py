@@ -1,0 +1,128 @@
+"""types.md §6 end to end: files, packs, registry, engine and grades, in testkit's names.
+
+B exports three symbols; A imports from B. At stage 1 the import is undecided but not
+variables; at stage 2 it is exactly `x` and `z`. Records are written by the store, the
+testkit pack is installed and locked, and every check goes through the assembled registry.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from conftest import REPO
+
+from pernocta.model import Connection, Element, Interval, Model, Port
+from pernocta.project import ProjectResult, load_project, lock_packs
+from pernocta.sets.bounds import Bounds, Grade, bounds_from_interval, grade_flow
+from pernocta.store import ModelStore
+from pernocta.types import TypeEngine, TypeExpr, parse_type
+
+A, B = "E-AAAAAAAA", "E-BBBBBBBB"
+EXPORTS, IMPORTS, IMPORT = "P-BBBBBBBB", "P-AAAAAAAA", "C-AAAAAAAA"
+PROTOCOL = Interval.exactly("testkit.import@1")
+EXPORTED = "(testkit.symbol:b:x | testkit.symbol:b:y | testkit.symbol:b:z)*"
+STAGE_1 = Interval(may="(testkit.class | testkit.function)*", basis="open")
+STAGE_2 = Interval.exactly("{testkit.symbol:b:x, testkit.symbol:b:z}")
+
+
+def _model(provide: Interval) -> Model:
+    return Model(
+        elements={e.id: e for e in (Element(A, "a"), Element(B, "b"))},
+        ports={
+            EXPORTS: Port(
+                EXPORTS,
+                B,
+                "exports",
+                "produces",
+                kind="data",
+                protocol=PROTOCOL,
+                role=Interval.exactly("exporter"),
+                type=Interval.exactly(EXPORTED),
+            ),
+            # No type: ⊤, "I can receive anything".
+            IMPORTS: Port(
+                IMPORTS,
+                A,
+                "imports_b",
+                "consumes",
+                kind="data",
+                protocol=PROTOCOL,
+                role=Interval.exactly("importer"),
+            ),
+        },
+        connections={
+            IMPORT: Connection(
+                IMPORT,
+                EXPORTS,
+                IMPORTS,
+                kind="data",
+                protocol=PROTOCOL,
+                phase="load",
+                carries={"provide": provide},
+            )
+        },
+    )
+
+
+def _load(tmp_path: Path, empty_project: Path, provide: Interval) -> ProjectResult:
+    packs = tmp_path / "packs"
+    shutil.copytree(REPO / "tests" / "packs" / "testkit", packs / "testkit")
+    (empty_project / "pernocta.toml").write_text(
+        'format = 1\n\n[packs]\ntestkit = "*"\n', encoding="utf-8"
+    )
+    ModelStore(empty_project).save(_model(provide))
+    lock_packs(empty_project, packs)
+    return load_project(empty_project, packs)
+
+
+class _Checks:
+    def __init__(self, result: ProjectResult) -> None:
+        self.model = result.project.model
+        self.registry = result.registry
+        self.engine = TypeEngine(result.registry)
+
+    def bounds(self, interval: Interval) -> Bounds[TypeExpr]:
+        return bounds_from_interval(interval, parse_type, self.engine)
+
+    @property
+    def carried(self) -> Bounds[TypeExpr]:
+        return self.bounds(self.model.connections[IMPORT].carries["provide"])
+
+    def message_type(self) -> Bounds[TypeExpr]:
+        [protocol] = self.registry.protocol_matches(PROTOCOL.exact or "")
+        [provide] = self.registry.protocols[protocol].record.messages
+        return self.bounds(Interval.exactly(provide.type))
+
+    def port_type(self, port: str) -> Bounds[TypeExpr]:
+        return self.bounds(self.model.ports[port].type)
+
+
+def test_stage_2_is_safe_everywhere(tmp_path: Path, empty_project: Path) -> None:
+    result = _load(tmp_path, empty_project, STAGE_2)
+    assert [f.code for f in result.findings] == ["K11"]  # testkit's binding: later slice
+    checks = _Checks(result)
+    # Within the protocol: testkit.symbol knows x and z are functions.
+    assert grade_flow(checks.engine, checks.carried, checks.message_type()).grade is Grade.SAFE
+    # Within what B exports: both are among its three symbols.
+    exported = checks.port_type(EXPORTS)
+    assert checks.engine.leq(checks.carried.may, exported.may).yes
+    # Into A: its port's type is absent, ⊤. types.md §6 reads that as "accepts anything",
+    # which holds for its upper bound. As an interval it is [⊥, ⊤], though: nothing is known
+    # to be accepted, so the grade is only "possible" (an open question, types.md §7).
+    accepted = checks.port_type(IMPORTS)
+    assert checks.engine.leq(checks.carried.may, accepted.may).yes
+    assert grade_flow(checks.engine, checks.carried, accepted).grade is Grade.POSSIBLE
+
+
+def test_stage_1_is_open_but_rules_out_variables(tmp_path: Path, empty_project: Path) -> None:
+    result = _load(tmp_path, empty_project, STAGE_1)
+    checks = _Checks(result)
+    assert grade_flow(checks.engine, checks.carried, checks.message_type()).grade is Grade.SAFE
+    # Not decided which symbols, so not yet known to be among B's: a possible mismatch.
+    exported = checks.port_type(EXPORTS)
+    assert grade_flow(checks.engine, checks.carried, exported).grade is Grade.POSSIBLE
+    # Stage 2 refines stage 1; importing the variable y would not.
+    engine = checks.engine
+    assert engine.leq(parse_type(STAGE_2.exact or ""), checks.carried.may).yes
+    assert engine.leq(parse_type("{testkit.symbol:b:y}"), checks.carried.may).no

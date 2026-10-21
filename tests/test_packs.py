@@ -49,7 +49,7 @@ def test_testkit_loads_without_findings() -> None:
         "ordered": AttrDecl("testkit.flag"),
     }
     assert pack.domains["testkit.schema"].capabilities == {"set", "type_source"}
-    assert sorted(pack.protocols) == ["testkit.call@1", "testkit.feed@1"]
+    assert sorted(pack.protocols) == ["testkit.call@1", "testkit.feed@1", "testkit.import@1"]
     assert str(pack.locations["kind", "testkit.queue"]) == (
         "testkit/0.1.0/kinds.toml:9 [testkit.queue]"
     )

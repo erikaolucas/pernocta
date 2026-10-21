@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import cast
+from typing import ClassVar, cast
 
-from pernocta.packapi import Answer, Domain, KeyScheme, Registrar
+from pernocta.packapi import Answer, Domain, FinitePoset, KeyScheme, Registrar
 
 # ---- testkit.int: sets of integers, as unions of inclusive ranges (`0..9;20..`)
 
@@ -178,7 +178,28 @@ class Schemas(Domain[Fields]):
         return frozenset(str(field) for field in cast(list[object], fields))
 
 
+# ---- testkit.symbol: the symbols of a toy module `b`, which knows what each one is
+
+
+class Symbols(FinitePoset):
+    """Stands in for what a language pack learns from code: `b.x` and `b.z` are functions,
+    `b.y` a variable (types.md §6)."""
+
+    KINDS: ClassVar[dict[str, str]] = {
+        "b:x": "testkit.function",
+        "b:y": "testkit.variable",
+        "b:z": "testkit.function",
+    }
+
+    def __init__(self) -> None:
+        super().__init__("testkit.symbol", {name: [] for name in self.KINDS})
+
+    def implements(self, value: frozenset[str], name: str) -> Answer:
+        return Answer.of(bool(value) and all(self.KINDS[s] == name for s in value))
+
+
 def register(pack: Registrar) -> None:
     pack.set_domain("testkit.int", IntRanges())
     pack.version_scheme("testkit.version", Dotted())
     pack.set_domain("testkit.schema", Schemas())
+    pack.set_domain("testkit.symbol", Symbols())

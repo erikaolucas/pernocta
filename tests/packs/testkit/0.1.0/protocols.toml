@@ -23,3 +23,14 @@ roles = [
 messages = [
   { name = "item", from = "source", to = "sink", kind = "data", sync = false, type = "testkit.message" },
 ]
+
+[[protocol]]
+name = "testkit.import@1"
+version_scheme = "testkit.version"
+roles = [
+  "exporter",
+  "importer",
+]
+messages = [
+  { name = "provide", from = "exporter", to = "importer", kind = "data", sync = false, type = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" },
+]

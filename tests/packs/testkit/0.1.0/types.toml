@@ -1,6 +1,10 @@
 # pernocta pack file. Format: docs/spec/record-format.md, version 1.
 
 [[type]]
+name = "testkit.class"
+refines = "any"
+
+[[type]]
 name = "testkit.count"
 definition = "testkit.int:0..65535"
 
@@ -9,7 +13,15 @@ name = "testkit.flag"
 definition = "testkit.int:0..1"
 
 [[type]]
+name = "testkit.function"
+refines = "any"
+
+[[type]]
 name = "testkit.message"
+refines = "any"
+
+[[type]]
+name = "testkit.module"
 refines = "any"
 
 [[type]]
@@ -23,3 +35,7 @@ refines = "testkit.message"
 [[type]]
 name = "testkit.response"
 refines = "testkit.message"
+
+[[type]]
+name = "testkit.variable"
+refines = "any"

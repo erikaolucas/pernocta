@@ -73,7 +73,12 @@ def _leq(result: ProjectResult, a: str, b: str, owner: str = "custom") -> Any:
 
 def test_testkit_code_loads() -> None:
     code = load_code(load_pack(TESTKIT).pack)
-    assert sorted(code.implementations) == ["testkit.int", "testkit.schema", "testkit.version"]
+    assert sorted(code.implementations) == [
+        "testkit.int",
+        "testkit.schema",
+        "testkit.symbol",
+        "testkit.version",
+    ]
     assert [(f.code, f.severity, str(f.location)) for f in code.findings] == [
         ("K11", "info", "testkit/0.1.0/domains.toml:3 [testkit]")
     ]
@@ -223,6 +228,7 @@ def test_wrong_registrations_are_refused_one_by_one(packs: Path, empty_project: 
     assert sorted(result.registry.implementations) == [
         "testkit.int",
         "testkit.schema",
+        "testkit.symbol",
         "testkit.version",
     ]
 
@@ -266,6 +272,7 @@ def test_data_only_packs_leave_capabilities_unimplemented(packs: Path, empty_pro
         "domain 'testkit.int' declares 'set'",
         "domain 'testkit.schema' declares 'set'",
         "domain 'testkit.schema' declares 'type_source'",
+        "domain 'testkit.symbol' declares 'set'",
         "domain 'testkit.version' declares 'version_scheme'",
     ]
 
