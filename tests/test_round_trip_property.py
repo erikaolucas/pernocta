@@ -140,7 +140,9 @@ kinds = st.builds(
 domains = st.builds(
     DomainDef,
     name=st.just("pk") | registry.map(lambda name: f"pk.{name}"),
-    capabilities=st.frozensets(st.sampled_from(CAPABILITIES), min_size=1),
+    capabilities=st.frozensets(st.sampled_from(CAPABILITIES), min_size=1).filter(
+        lambda caps: "type_source" not in caps or "set" in caps  # type sources need a set
+    ),
     description=st.none() | text,
 )
 

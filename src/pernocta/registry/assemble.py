@@ -19,11 +19,12 @@ from __future__ import annotations
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pernocta.model.names import owner_of
 from pernocta.model.records import DomainDef, Interval, Kind, Protocol, TypeDef
 from pernocta.registry.registry import Entry, Origin, Registry
+from pernocta.sets.domain import Domain
 from pernocta.store.packs import Pack
 from pernocta.store.problems import Finding, Location, Severity, finding_order
 from pernocta.store.store import LoadResult
@@ -57,6 +58,7 @@ def assemble(
     packs: Sequence[Pack],
     explained: frozenset[str] = frozenset(),
     installed: frozenset[str] = frozenset(),
+    implementations: Mapping[str, Domain[Any]] | None = None,
 ) -> RegistryResult:
     """The registry for a loaded project and the packs resolved for it.
 
@@ -64,6 +66,7 @@ def assemble(
     those that aren't are reported (K2), and their names are unknown. Packs in `explained`
     are missing for a reason already reported (resolution, the lock), so they get no K2.
     `installed` lets an unknown name hint at an installed pack that isn't listed.
+    `implementations` are the domains pack code provides (`registry.code`).
     """
     by_id: dict[str, Pack] = {}
     for pack in packs:
@@ -71,7 +74,7 @@ def assemble(
             raise ValueError(f"pack {pack.manifest.id!r} given twice")
         by_id[pack.manifest.id] = pack
     findings, unavailable = _unavailable(project, by_id, explained)
-    registry = _registry(project, by_id, unavailable)
+    registry = _registry(project, by_id, unavailable, implementations or {})
     checker = _Checker(registry, by_id, frozenset(project.config.packs), installed)
     checker.definitions()
     checker.model(project)
@@ -114,7 +117,12 @@ def _unavailable(
     return findings, unavailable
 
 
-def _registry(project: LoadResult, packs: Mapping[str, Pack], unavailable: set[str]) -> Registry:
+def _registry(
+    project: LoadResult,
+    packs: Mapping[str, Pack],
+    unavailable: set[str],
+    implementations: Mapping[str, Domain[Any]],
+) -> Registry:
     kinds: dict[str, Entry[Kind]] = {}
     protocols: dict[str, Entry[Protocol]] = {}
     types: dict[str, Entry[TypeDef]] = {}
@@ -150,6 +158,7 @@ def _registry(project: LoadResult, packs: Mapping[str, Pack], unavailable: set[s
         domains=dict(sorted(domains.items())),
         roots=roots,
         unavailable=frozenset(unavailable),
+        implementations=dict(sorted(implementations.items())),
     )
 
 
@@ -259,7 +268,9 @@ class _Checker:
         if not self.name(domain, "domain", where, user):
             return
         declared = self.registry.domains[domain].record.capabilities
-        if capability not in declared:
+        # A version scheme's values are ranges, a set algebra the core supplies.
+        implied = declared | {"set"} if "version_scheme" in declared else declared
+        if capability not in implied:
             self._add(
                 "K6",
                 Severity.ERROR,

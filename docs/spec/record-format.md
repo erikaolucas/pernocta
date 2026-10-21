@@ -33,6 +33,7 @@
   packs are used (§6). Interval bounds are checked when loading (§2.3).
 - `<path>` in a type reference is relative to its owner's root (types.md §5).
 - Pack ranges, resolution and `packs.lock` (§9.1, §9.5), with findings K7–K10.
+- `[code] api` (§9.2); K11 and K12 for pack code ([pack-api.md](pack-api.md)).
 
 **Revision 3 changes** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)):
 - Ports are one-way and single-typed: `direction`, `kind`, one `type`, and `affected_by` on
@@ -389,8 +390,13 @@ A domain a pack declares, and what the pack's code implements for it
 | `type_source` | Reading `domain:@<path>#<fragment>` from a type-source file ([ADR 0011](../decisions/0011-type-sources.md)) |
 | `binding` | Use as a binding scheme in `binds` (§2.5): listing definitions, existence and containment ([ADR 0004](../decisions/0004-bindings.md)) |
 
-One prefix form, `<domain>:`, covers all four. A capability without a loaded
-implementation makes the affected values *unknown* (P14), never an error.
+One prefix form, `<domain>:`, covers all four.
+- A `version_scheme` domain's values are ranges, whose set algebra the core supplies, so it
+  counts as `set` too.
+- `type_source` needs `set`: a reference resolves to a value of the domain.
+- A capability without a loaded implementation makes the affected values *unknown* (P14),
+  never an error (K11). How pack code implements each capability is
+  [pack-api.md](pack-api.md).
 
 ## 4. Example
 
@@ -485,6 +491,8 @@ Two outcomes are distinguished:
 | An installed pack directory that can't be used, for a pack the project lists or needs: its name doesn't match its manifest, its manifest is invalid, or two builds of one version are installed | finding **K7** (warning). A chosen pack that fails to load is K7 with error severity, and what it provides is *unknown* |
 | A pack that is installed, but whose ranges no installed version satisfies | finding **K8** (error severity), naming each range and where it comes from. What the pack provides is *unknown* |
 | No `packs.lock`, or one out of date (§9.5) | finding **K9** (warning) |
+| A domain capability the pack declares but whose code doesn't implement it, or a pack without code that declares domains | finding **K11** (info): its values are *unknown* |
+| Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
 | A locked version that isn't installed, or whose content differs from the lock (§9.5) | finding **K10** (error severity) |
 | A domain used for something it doesn't declare (§3.10): a version value without `version_scheme`, a binding without `binding`, a value in a type without `set`, a type reference without `type_source` | finding **K6** (error severity) |
 | A cycle through `parent` | finding **S2** (error severity) |
@@ -643,7 +651,8 @@ Written by the pack's author.
 | `title` | string | yes | |
 | `description` | string | | |
 | `license` | string | yes | An SPDX license expression |
-| `[code] entry` | `<module>:<function>` | | The entry point of the pack's code, in `code/`. Whether a pack has code is derived from this table |
+| `[code] entry` | `<module>:<function>` | with `[code]` | The entry point of the pack's code, in `code/`. Whether a pack has code is derived from this table |
+| `[code] api` | int | with `[code]` | The version of the pack API the code is written against: `1` ([pack-api.md](pack-api.md)) |
 | `[requires]` | table: pack ID → version range | | Other packs this one uses |
 
 ```toml

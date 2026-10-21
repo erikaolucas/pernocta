@@ -8,15 +8,15 @@ available makes the answer unknown, never no (P14).
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 from pernocta.model.names import owner_of, split_version
 from pernocta.model.records import DomainDef, Kind, Protocol, TypeDef
-from pernocta.sets.domain import Domain
-from pernocta.sets.logic import NO, YES, Verdict
+from pernocta.sets.domain import Domain, DomainFailure
+from pernocta.sets.logic import NO, YES, Answer, Verdict
 from pernocta.store.problems import Location
 from pernocta.types.environment import NamedType, named_from_type_def
 from pernocta.vocabulary import UNIT
@@ -46,6 +46,8 @@ class Registry:
     roots: Mapping[str, Path]  # owner → the directory its paths resolve against
     # Owners whose names can't be known: packs that are listed or required but unavailable.
     unavailable: frozenset[str] = frozenset()
+    # Domain name → its implementation from pack code (guarded, slice 1 step 3g).
+    implementations: Mapping[str, Domain[Any]] = field(default_factory=dict[str, Domain[Any]])
 
     # ---- lookups
 
@@ -53,12 +55,27 @@ class Registry:
         return name == UNIT or name in self.kinds
 
     def protocol_matches(self, reference: str) -> tuple[str, ...]:
-        """Protocols a reference may name: the exact versioned name, or else every version
-        of its base name. Which versions a range admits needs the version scheme's code."""
+        """Protocols a reference may name: the exact versioned name, or else the versions of
+        its base name that its range may admit. A version is ruled out only when the
+        protocol's version scheme is implemented and says so; otherwise it stays possible."""
         if reference in self.protocols:
             return (reference,)
-        base = split_version(reference)[0]
-        return tuple(name for name in sorted(self.protocols) if split_version(name)[0] == base)
+        base, wanted = split_version(reference)
+        candidates = [name for name in sorted(self.protocols) if split_version(name)[0] == base]
+        if wanted is None:
+            return tuple(candidates)
+        return tuple(name for name in candidates if not self._version_outside(name, wanted))
+
+    def _version_outside(self, protocol: str, wanted: str) -> bool:
+        version = split_version(protocol)[1]
+        scheme = self.protocols[protocol].record.version_scheme
+        domain = self.implementations.get(scheme) if scheme else None
+        if version is None or domain is None:
+            return False
+        try:
+            return domain.leq(domain.parse(version), domain.parse(wanted)) is Answer.NO
+        except (ValueError, DomainFailure):
+            return False
 
     def is_unavailable(self, name: str) -> bool:
         return owner_of(name) in self.unavailable
@@ -123,8 +140,8 @@ class Registry:
         return sorted(self.types)
 
     def domain(self, domain_id: str) -> Domain[Any] | None:
-        """Implementations come from pack code (slice 1 step 3g); until then, none."""
-        return None
+        """The domain's implementation from pack code, if its pack provides one."""
+        return self.implementations.get(domain_id)
 
     def root_of(self, owner: str) -> Path:
         if owner not in self.roots:

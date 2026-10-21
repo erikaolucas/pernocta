@@ -5,3 +5,7 @@ version = "0.1.0"
 title = "Test kit"
 description = "A synthetic pack for pernocta's own tests."
 license = "MIT"
+
+[code]
+entry = "testkit_code:register"
+api = 1

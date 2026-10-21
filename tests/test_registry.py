@@ -211,7 +211,7 @@ def test_wrong_categories_and_capabilities(empty_project: Path) -> None:
         elements='[[element]]\nid = "E-AAAAAAAA"\nkind = "testkit.count"\nname = "a"\n'
         'version = { exact = "testkit.int:1" }\nbinds = [\n  "testkit.int:x",\n]\n',
         ports='[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\n'
-        'direction = "produces"\ntype = { exact = "testkit.version:1" }\n',
+        'direction = "produces"\ntype = { exact = "testkit:a" }\n',
     )
     assert _findings(_assemble(empty_project, TESTKIT)) == [
         (
@@ -238,8 +238,7 @@ def test_wrong_categories_and_capabilities(empty_project: Path) -> None:
         (
             "K6",
             "model/ports.toml:4 [P-AAAAAAAA].type",
-            "domain 'testkit.version' doesn't declare the 'set' capability needed for values "
-            "in types",
+            "domain 'testkit' doesn't declare the 'set' capability needed for values in types",
         ),
         (
             "K6",

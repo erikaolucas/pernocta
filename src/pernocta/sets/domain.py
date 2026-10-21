@@ -8,6 +8,14 @@ from pathlib import Path
 from pernocta.sets.logic import Answer
 
 
+class DomainFailure(Exception):
+    """A domain's implementation failed: pack code raised, or returned the wrong thing.
+
+    The engine turns it into an unknown answer with this message as the reason, so a pack's
+    bug never stops a check (ADR 0014 §7).
+    """
+
+
 class Domain[T](ABC):
     """A family of sets with lattice operations. Values are immutable and hashable.
 

@@ -1,0 +1,157 @@
+# The pack API, version 1
+
+> **Status: draft (2026-10-20).** How a pack's code plugs its domains into pernocta. The
+> decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
+> [record-format.md §9](record-format.md#9-packs). The test pack
+> [`tests/packs/testkit/0.1.0/`](../../tests/packs/testkit/0.1.0/) is a complete example.
+
+Most of a pack is data. Code is needed only where data can't say enough: deciding whether
+one set of values lies inside another, ordering versions, reading a type-source file. A
+pack's `domains.toml` declares each domain and its capabilities (record-format §3.10); its
+code implements them.
+
+## 1. Where the code lives
+
+```toml
+# pack.toml
+[code]
+entry = "testkit_code:register"   # <module>:<function>, inside code/
+api = 1                           # the version of this API the code is written against
+```
+
+- The code is the pack's `code/` directory. It is loaded as a package of its own, with a
+  name pernocta chooses, so **a pack's modules import each other relatively**
+  (`from . import ranges`).
+- The entry function is called once, with a `Registrar`.
+- pernocta writes no byte-code caches into pack directories.
+- A pack that has code but whose `api` this pernocta doesn't support is not loaded (K12).
+
+## 2. Imports
+
+Pack code may import:
+- `pernocta.packapi`, and nothing else from pernocta
+- the pack's own modules, relatively
+- the standard library, except these modules: `asyncio`, `concurrent`, `ctypes`, `ftplib`,
+  `http`, `imaplib`, `importlib`, `multiprocessing`, `poplib`, `smtplib`, `socket`,
+  `socketserver`, `ssl`, `subprocess`, `telnetlib`, `urllib`, `webbrowser`, `xmlrpc`
+
+pernocta checks every `.py` file under `code/` before importing any of it, by reading its
+import statements. A file that breaks the rule, or isn't valid Python, stops the pack's
+code from loading (K12).
+
+This is a policy, not a sandbox: Python can't be sandboxed, and installing a pack with code
+is a decision to trust it. The policy keeps packs deterministic (P7: no network, no other
+processes), away from pernocta's internals, which change without notice, and free of
+dependencies that pernocta can't yet install. Dependency handling for pack code is
+deferred (ADR 0014).
+
+## 3. `pernocta.packapi`
+
+| Name | What it is |
+|---|---|
+| `Registrar` | What the entry function receives (§4) |
+| `Domain` | The interface a set domain implements (§5) |
+| `KeyScheme` | The interface a version scheme implements (§6) |
+| `Answer` | `YES`, `NO` or `UNKNOWN`; `Answer.of(bool)` |
+| `RangeDomain` | The core's generic domain of version ranges, over a `KeyScheme` |
+| `FinitePoset` | The core's generic domain of names ordered by `refines` |
+| `API_VERSION` | `1` |
+
+## 4. The registrar
+
+```python
+from pernocta.packapi import Registrar
+
+def register(pack: Registrar) -> None:
+    pack.set_domain("testkit.int", IntRanges())        # capability `set`
+    pack.version_scheme("testkit.version", Dotted())   # capability `version_scheme`
+    pack.set_domain("testkit.schema", Schemas())       # `set`, and `type_source` (§5)
+```
+
+| Method | Registers | Provides |
+|---|---|---|
+| `set_domain(name, domain)` | a `Domain` whose `id` is `name` | `set`; and `type_source` if the domain overrides `resolve` |
+| `version_scheme(name, scheme)` | a `KeyScheme` | `version_scheme`, and with it `set`: the core builds a `RangeDomain` over the scheme |
+
+- **Only what `domains.toml` declares.** Registering a name the pack doesn't declare, a
+  capability its domain doesn't declare, the same name twice, the wrong kind of object, or
+  a domain whose `id` differs from its name is refused (K12), one registration at a time;
+  the rest are kept.
+- **A declared capability nothing implements** leaves its values *unknown* (K11, info).
+- **`binding`** can be declared but not yet implemented: language adapters get their
+  interface in a later slice, with the first language pack.
+
+## 5. Domains
+
+A `Domain[T]` is a family of sets over values of type `T`, with lattice operations
+(partial-knowledge.md §3). Values must be immutable and hashable, and equal values must
+compare equal.
+
+| Method | Contract |
+|---|---|
+| `top()`, `bottom()` | Everything, and nothing |
+| `meet(a, b)`, `join(a, b)` | Intersection and union |
+| `leq(a, b)` | Whether `a ⊆ b`: `YES`, `NO`, or `UNKNOWN` when the domain can't decide. Never a wrong answer |
+| `is_empty(a)` | Whether `a` has no members, three-valued likewise |
+| `parse(text)` | The value written `text` after `<domain>:`. Raises `ValueError` for text that isn't one |
+| `render(value)` | The canonical text: `parse(render(v)) == v` |
+| `witness(a, b)` | Optional: a member of `a` outside `b`, rendered, for explanations |
+| `atoms(value)` | Optional: single-member values whose union is `value`, if the domain can list them |
+| `implements(value, name)` | Optional: whether every member belongs to the abstract type `name` (for example, every JSON value is a `messaging.request`). The default is `NO` |
+| `resolve(root, path, fragment)` | For `type_source`: the value that `<domain>:@<path>#<fragment>` names. `path` is relative to `root`, the directory of the project or pack whose file holds the reference; pernocta has already checked that it stays inside `root`. Raises `ValueError`, `LookupError` or `OSError` if the definition can't be read |
+
+- **Text** is delimited by the type language: inside a type expression, a value ends at
+  whitespace, `|`, `&` or `,`, except inside balanced brackets or quotes
+  (`testkit.schema:[id,value]`).
+- **Determinism.** Answers depend only on the arguments and, for `resolve`, the file read.
+- **Failures never stop a check.** Any other exception from a domain, or a method that
+  returns something other than an `Answer` where one is due, makes the answer that
+  depended on it *unknown*, with the reason (`pack testkit raised RuntimeError in
+  testkit.int.leq: …`).
+
+## 6. Version schemes
+
+A `KeyScheme[K]` reads and writes one kind of version. Keys must be hashable and totally
+ordered.
+
+| Method | Contract |
+|---|---|
+| `parse_key(text)` | The key for a version. Raises `ValueError` for text that isn't one |
+| `render_key(key)` | The canonical text: `parse_key(render_key(k)) == k` |
+
+The core supplies the ranges and their set algebra (`RangeDomain`): `>=2.0 <3.0`, `==3.13`,
+`!=1.0`, `||`, `*` and `nothing`. A range on a protocol reference, such as
+`testkit.call@>=1`, is decided through the protocol's `version_scheme`.
+
+## 7. Testing a pack
+
+`pernocta.packapi.testing` checks a pack the way pernocta will use it. Pack tests live
+outside `code/`, since they import a test framework that pack code may not.
+
+```python
+from pathlib import Path
+from pernocta.packapi.testing import check_domain, check_key_scheme, check_pack
+
+PACK = Path(__file__).parents[1]
+
+def test_the_pack_loads():
+    check_pack(PACK)            # strict=True also fails on unimplemented capabilities
+
+def test_int_ranges_are_a_lattice():
+    ints = IntRanges()
+    check_domain(ints, [ints.parse(t) for t in ("0..9", "5..20", "7", "..3", "10..")])
+
+def test_versions():
+    check_key_scheme(Dotted(), ["1", "1.2", "1.10", "2"])
+```
+
+| Function | Checks |
+|---|---|
+| `check_pack(root, strict=False)` | The pack loads, its code loads and registers cleanly; with `strict`, every declared capability is implemented |
+| `check_domain(domain, values)` | On every pair and triple of the values, plus `top` and `bottom`: the round trip of `parse` and `render`; idempotence, commutativity, associativity and absorption of `meet` and `join`; `top` and `bottom` as identities; `leq` agreeing with `meet` wherever it isn't `UNKNOWN`, and transitive; `is_empty` agreeing with `bottom`; atoms joining back to their value; witnesses never contradicting `leq` |
+| `check_key_scheme(scheme, texts)` | Round trips, and a total order on the keys |
+
+Each `check_*` raises `AssertionError` listing every problem; `pack_problems`,
+`domain_problems` and `key_scheme_problems` return the lists instead. A few well-chosen
+values go a long way: nested, overlapping, disjoint, single members, unbounded. Values drawn
+by a property-testing library such as Hypothesis work too.

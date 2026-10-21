@@ -39,7 +39,7 @@ def test_testkit_loads_without_findings() -> None:
     assert (pack.manifest.id, pack.manifest.version, pack.manifest.has_code) == (
         "testkit",
         "0.1.0",
-        False,
+        True,
     )
     assert sorted(pack.kinds) == ["testkit.component", "testkit.queue"]
     queue = pack.kinds["testkit.queue"]
@@ -68,10 +68,16 @@ def test_names_must_be_in_the_pack_namespace(testkit_copy: Path) -> None:
     )
 
 
+def _without_code_table(pack: Path) -> None:
+    manifest = pack / "pack.toml"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(text[: text.index("\n[code]")] + "\n", encoding="utf-8")
+
+
 def test_packs_hold_only_vocabulary(testkit_copy: Path) -> None:
     (testkit_copy / "elements.toml").write_text("", encoding="utf-8")
     (testkit_copy / "notes.toml").write_text("", encoding="utf-8")
-    (testkit_copy / "code").mkdir()
+    _without_code_table(testkit_copy)  # leaving code/ behind
     assert _problems(lambda: load_pack(testkit_copy)) == [
         "testkit/0.1.0/elements.toml: packs don't hold element records (ADR 0014 §1)",
         "testkit/0.1.0/notes.toml: unknown pack file",
@@ -80,16 +86,12 @@ def test_packs_hold_only_vocabulary(testkit_copy: Path) -> None:
 
 
 def test_code_table_needs_a_code_directory(testkit_copy: Path) -> None:
-    manifest = testkit_copy / "pack.toml"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8") + '\n[code]\nentry = "testkit_code:register"\n',
-        encoding="utf-8",
-    )
+    shutil.rmtree(testkit_copy / "code")
     assert _problems(lambda: load_pack(testkit_copy)) == [
         "testkit/0.1.0/pack.toml.code: no code/ directory"
     ]
-    (testkit_copy / "code").mkdir()
-    assert load_pack(testkit_copy).pack.manifest.has_code
+    _without_code_table(testkit_copy)
+    assert not load_pack(testkit_copy).pack.manifest.has_code
 
 
 def test_non_canonical_pack_files_are_reported_not_rewritten(testkit_copy: Path) -> None:
@@ -112,7 +114,8 @@ def test_manifest_problems() -> None:
         "pack.toml.id: expected a pack ID, got 'Bad'",
         "pack.toml.version: expected a semver version, got '1.0'",
         "pack.toml.license: required field is missing",
-        "pack.toml.code: entry: expected `<module>:<function>`, got 'not an entry'",
+        "pack.toml.code: entry: expected `<module>:<function>`, got 'not an entry'; api: "
+        "required field is missing",
         "pack.toml.requires.custom: 'custom' is reserved and can't be a pack ID",
         "pack.toml.format: format 2 is not supported (this pernocta reads 1 to 1)",
     ]

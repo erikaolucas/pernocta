@@ -33,6 +33,7 @@ def check_pack_id(text: str) -> str | None:
 @dataclass(frozen=True, slots=True)
 class PackCode:
     entry: str  # `<module>:<function>`, inside the pack's `code/` directory
+    api: int  # the version of `pernocta.packapi` the code is written against
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +67,7 @@ CODE = InlineRecord(
             ),
             required=True,
         ),
+        FieldSpec("api", Integer(), required=True),
     ),
     what="the code table",
 )

@@ -296,7 +296,11 @@ TYPE = RecordSpec(
 
 
 def _some_capability(record: DomainDef) -> str | None:
-    return None if record.capabilities else "a domain declares at least one capability"
+    if not record.capabilities:
+        return "a domain declares at least one capability"
+    if "type_source" in record.capabilities and "set" not in record.capabilities:
+        return "a domain with `type_source` needs `set`: its references resolve to its values"
+    return None
 
 
 DOMAIN = RecordSpec(

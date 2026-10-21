@@ -10,9 +10,10 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from functools import reduce
+from pathlib import Path
 from typing import Any
 
-from pernocta.sets.domain import Domain
+from pernocta.sets.domain import Domain, DomainFailure
 from pernocta.sets.logic import NO, YES, Answer, Verdict, all_of, any_of
 from pernocta.types.ast import (
     ANY,
@@ -67,13 +68,25 @@ class TypeEngine:
         return union(a, b)
 
     def leq(self, a: TypeExpr, b: TypeExpr) -> Verdict:
-        return self._leq(a, b, frozenset())
+        try:
+            return self._leq(a, b, frozenset())
+        except DomainFailure as failure:
+            return Verdict.unknown(str(failure))
 
     def is_empty(self, a: TypeExpr) -> Verdict:
-        return self._is_empty(a, frozenset())
+        try:
+            return self._is_empty(a, frozenset())
+        except DomainFailure as failure:
+            return Verdict.unknown(str(failure))
 
     def witness(self, a: TypeExpr, b: TypeExpr) -> str | None:
         """Part of `a` that may lie outside `b`, rendered; None when `a ⊑ b`."""
+        try:
+            return self._witness(a, b)
+        except DomainFailure:
+            return render(a)
+
+    def _witness(self, a: TypeExpr, b: TypeExpr) -> str | None:
         if self.leq(a, b).yes:
             return None
         expanded = self._expand(a, frozenset())
@@ -83,7 +96,7 @@ class TypeEngine:
         if isinstance(a, Union):
             for member in sorted(a.members, key=render):
                 if not self.leq(member, b).yes:
-                    return self.witness(member, b) or render(member)
+                    return self._witness(member, b) or render(member)
         if isinstance(a, DomainValue | DomainRef) and isinstance(b, DomainValue | DomainRef):
             ra, rb = self._resolve(a), self._resolve(b)
             if not isinstance(ra, Verdict) and not isinstance(rb, Verdict) and ra[0] is rb[0]:
@@ -99,7 +112,10 @@ class TypeEngine:
                 resolved = self._resolve(expr)
                 if isinstance(resolved, Verdict):
                     return expr
-                rewritten = DomainValue(domain_id, resolved[0].render(resolved[1]))
+                try:
+                    rewritten = DomainValue(domain_id, resolved[0].render(resolved[1]))
+                except DomainFailure:
+                    return expr
                 # Only if the canonical text still reads back as this one value.
                 try:
                     return rewritten if parse_type(render(rewritten)) == rewritten else expr
@@ -199,6 +215,8 @@ class TypeEngine:
             try:
                 if isinstance(atom, DomainValue):
                     result = (domain, domain.parse(atom.text))
+                elif (escape := _outside(self.env.root_of(atom.owner), atom.path)) is not None:
+                    result = Verdict.unknown(escape)
                 else:
                     result = (
                         domain,
@@ -206,6 +224,8 @@ class TypeEngine:
                     )
             except (ValueError, LookupError, OSError) as error:
                 result = Verdict.unknown(f"cannot read {render(atom)}: {error}")
+            except DomainFailure as failure:
+                result = Verdict.unknown(str(failure))
         self._values[atom] = result
         return result
 
@@ -529,3 +549,11 @@ def _perfect_matching(allowed: list[list[bool]]) -> bool:
         return False
 
     return all(assign(row, set()) for row in range(size))
+
+
+def _outside(root: Path, path: str) -> str | None:
+    """Why a type-source path may not be read: it must stay inside its owner's directory."""
+    target = (root / path).resolve()
+    if path.startswith("/") or not target.is_relative_to(root.resolve()):
+        return f"type source {path} leads outside its owner's directory"
+    return None

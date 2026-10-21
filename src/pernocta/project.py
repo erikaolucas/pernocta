@@ -12,12 +12,15 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from pernocta.registry import Registry, assemble
+from pernocta.registry.code import load_code
 from pernocta.registry.directory import Installed, PackIndex, default_packs_dir, scan
 from pernocta.registry.lock import Locked, read_lock, tree_hash, write_lock
 from pernocta.registry.resolve import project_requirements, resolve
 from pernocta.registry.selection import select
+from pernocta.sets.domain import Domain
 from pernocta.store import LoadError, LoadResult, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.packs import Pack, load_pack
@@ -40,6 +43,7 @@ def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectRe
     findings = [*project.findings, *selection.findings]
     explained = set(selection.explained)
     packs: list[Pack] = []
+    implementations: dict[str, Domain[Any]] = {}
     for pack_id, installed in selection.chosen.items():
         try:
             result = load_pack(installed.root)
@@ -58,8 +62,11 @@ def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectRe
             continue
         packs.append(result.pack)
         findings.extend(result.findings)
+        code = load_code(result.pack)
+        implementations.update(code.implementations)
+        findings.extend(code.findings)
     findings.extend(_directory_problems(index, project.config.packs, selection.chosen.values()))
-    registry = assemble(project, packs, frozenset(explained), index.ids)
+    registry = assemble(project, packs, frozenset(explained), index.ids, implementations)
     findings.extend(registry.findings)
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
     return ProjectResult(project, tuple(packs), registry.registry, ordered)

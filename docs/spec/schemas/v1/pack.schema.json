@@ -43,10 +43,14 @@
           "minLength": 1,
           "description": "`<module>:<function>`",
           "pattern": "^(?:[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*)$"
+        },
+        "api": {
+          "type": "integer"
         }
       },
       "required": [
-        "entry"
+        "entry",
+        "api"
       ],
       "additionalProperties": false
     },

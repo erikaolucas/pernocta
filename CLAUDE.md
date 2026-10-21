@@ -8,8 +8,9 @@ agents work on a codebase through three linked layers: **requirements** (intent)
 interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
 Status: core implementation, slice 1 steps 1–2 done (data model and TOML store; type
-expressions and set domains); step 3 in progress, with 3a–3f done (record-format revision
-3, derived structure, core vocabulary, pack format, registry, pack resolution and lock); see
+expressions and set domains); step 3 in progress, with 3a–3g done (record-format revision
+3, derived structure, core vocabulary, pack format, registry, pack resolution and lock,
+pack code); see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
@@ -36,7 +37,8 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   relations, protocols), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
   [record-format.md](docs/spec/record-format.md) (the v1 file formats: model records,
-  bindings, requirements, `pernocta.toml`, integration manifests)
+  bindings, requirements, `pernocta.toml`, packs, integration manifests) and
+  [pack-api.md](docs/spec/pack-api.md) (how pack code implements domains)
 - [docs/design/core-architecture.md](docs/design/core-architecture.md): preparation for the
   Python core
 - `portfolio/`: test projects (`mtbf` extracted from an existing repo; `quakelog` built

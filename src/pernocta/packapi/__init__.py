@@ -1,0 +1,35 @@
+"""The pack API, version 1: all that pack code may import from pernocta (ADR 0014 §7).
+
+A pack's entry function, named in `pack.toml` as `[code] entry = "<module>:<function>"`
+with `api = 1`, receives a `Registrar` and registers an implementation for each capability
+its `domains.toml` declares:
+
+    from pernocta.packapi import Registrar
+
+    def register(pack: Registrar) -> None:
+        pack.set_domain("example.sizes", Sizes())        # a Domain
+        pack.version_scheme("example.version", Dotted())  # a KeyScheme
+
+Pack code imports only the standard library (without networking, processes, native code or
+dynamic imports), this module, and its own modules by relative import. See
+docs/spec/pack-api.md. `pernocta.packapi.testing` checks a pack's domains for pack authors'
+own tests.
+"""
+
+from pernocta.registry.code import API_VERSIONS, Registrar
+from pernocta.sets.domain import Domain
+from pernocta.sets.finite import FinitePoset
+from pernocta.sets.logic import Answer
+from pernocta.sets.ranges import KeyScheme, RangeDomain
+
+API_VERSION = max(API_VERSIONS)
+
+__all__ = [
+    "API_VERSION",
+    "Answer",
+    "Domain",
+    "FinitePoset",
+    "KeyScheme",
+    "RangeDomain",
+    "Registrar",
+]

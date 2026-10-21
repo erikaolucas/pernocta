@@ -11,7 +11,7 @@ from conftest import EXAMPLE, REPO
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.registry.directory import ENVIRONMENT, default_packs_dir, scan
 from pernocta.registry.lock import LOCK, tree_hash
-from pernocta.store import LoadError
+from pernocta.store import Finding, LoadError
 from pernocta.store.files import HEADER
 
 FIXTURES = REPO / "tests" / "packs"
@@ -23,16 +23,12 @@ def install(
     """Install a copy of a fixture pack as `pack_id` `version`, with its own `requires`."""
     target = packs / pack_id / version
     shutil.copytree(FIXTURES / pack_id / "0.1.0", target)
-    lines = [
-        "format = 1",
-        f'id = "{pack_id}"',
-        f'version = "{version}"',
-        'title = "t"',
-        'license = "MIT"',
-    ]
+    manifest = target / "pack.toml"
+    text = manifest.read_text(encoding="utf-8").split("\n[requires]")[0]
+    text = text.replace('version = "0.1.0"', f'version = "{version}"').rstrip("\n") + "\n"
     if requires:
-        lines += ["", "[requires]", *(f'{p} = "{r}"' for p, r in requires.items())]
-    (target / "pack.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        text += "\n[requires]\n" + "".join(f'{p} = "{r}"\n' for p, r in requires.items())
+    manifest.write_text(text, encoding="utf-8")
     return target
 
 
@@ -57,8 +53,13 @@ def chosen(result: ProjectResult) -> dict[str, str]:
     return {pack.manifest.id: pack.manifest.version for pack in result.packs}
 
 
+def findings(result: ProjectResult) -> list[Finding]:
+    """Everything but K11: testkit's binding domain has no implementation before slice 2."""
+    return [f for f in result.findings if f.code != "K11"]
+
+
 def codes(result: ProjectResult) -> list[tuple[str, str]]:
-    return [(f.code, str(f.location)) for f in result.findings]
+    return [(f.code, str(f.location)) for f in findings(result)]
 
 
 # ---- the directory
@@ -142,7 +143,7 @@ def test_packs_that_are_not_installed(packs: Path, empty_project: Path) -> None:
         ),
         packs,
     )
-    assert [(f.code, f.message) for f in result.findings if f.code in ("K2", "D7")] == [
+    assert [(f.code, f.message) for f in findings(result) if f.code in ("K2", "D7")] == [
         (
             "D7",
             "kind 'testkit_more.worker' is unknown: no pack 'testkit_more' is listed in `[packs]`",
@@ -178,7 +179,7 @@ def test_lock_pins_versions(packs: Path, empty_project: Path) -> None:
     install(packs, "testkit", "0.2.0")  # newer, but the lock holds
     result = load_project(empty_project, packs)
     assert chosen(result) == {"testkit": "0.1.0", "testkit_more": "0.1.0"}
-    assert result.findings == ()
+    assert findings(result) == []
     assert lock_packs(empty_project, packs).changed  # refreshing moves to 0.2.0
     assert chosen(load_project(empty_project, packs))["testkit"] == "0.2.0"
 
@@ -199,7 +200,7 @@ def test_out_of_date_lock_is_not_used(packs: Path, empty_project: Path) -> None:
     )
     assert chosen(result) == {"testkit": "0.2.0", "testkit_more": "0.1.0"}
     project(empty_project, "")
-    [stale] = [f.message for f in load_project(empty_project, packs).findings]
+    [stale] = [f.message for f in findings(load_project(empty_project, packs))]
     assert "testkit is locked but nothing needs it" in stale
 
 
@@ -211,7 +212,7 @@ def test_locked_packs_must_be_installed_and_unchanged(packs: Path, empty_project
     shutil.rmtree(packs / "testkit_more")
     (root / "types" / "record.json").write_text("{}\n", encoding="utf-8")
     result = load_project(empty_project, packs)
-    assert [(f.code, str(f.location), f.message) for f in result.findings] == [
+    assert [(f.code, str(f.location), f.message) for f in findings(result)] == [
         (
             "K10",
             "packs.lock [testkit]",
