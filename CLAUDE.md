@@ -9,8 +9,10 @@ interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
 Status: core implementation, slice 1 steps 1–3 done (data model and TOML store; type
 expressions and set domains; packs, registry and core vocabulary); step 4 (kinds, graded
-checks and invariants) in progress, with 4a (record-format revision 5), 4b (kind checks) and the first part of 4c
-(record-format revision 6) done; see
+checks and invariants) in progress, with 4a (record-format revision 5) and 4b (kind checks)
+done; revisions 6 and 7 are implemented (revision 7: ADR 0017's several parents and
+element kinds), and ADR 0017's templates are not yet, so the specs still describe
+protocols; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
@@ -74,16 +76,20 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   elements ([ADR 0011](docs/decisions/0011-type-sources.md)). Registry names put the owner
   first (`python.call`).
 - Ports are one-way and single-typed; parents wrap their children, expose their ports and
-  don't bind to code ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)).
+  don't bind to code ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)). An
+  element may have several parents ([ADR 0017](docs/decisions/0017-templates.md)).
 - Kinds form one restricted type system: names in hierarchies (`refines`, `includes`),
-  values as intervals of sets. Ports, connections and messages have `kinds`, each kind a
+  values as intervals of sets. Elements, ports and connections have `kinds`, each connection kind a
   graph; an output's `affected_by.<kind>` lists the inputs a path of that kind may come
   through; invariants (`no_path`, `no_cycle`) are properties of paths in one kind's graph
   ([ADR 0015](docs/decisions/0015-kinds-graphs-invariants.md)).
-- Connections describe themselves: each has its own `kinds` and payload `type`, and one
-  that names a protocol names the one `message` it implements. Protocols list `roles` and
-  `messages` and constrain them with `role.<r>` and `message.<m>` tables; outcomes are
-  values of a message's type, not separate messages
+- Connections describe themselves: each has its own `kinds` and payload `type`
   ([ADR 0016](docs/decisions/0016-connections-describe-themselves.md)).
+- Templates replace protocols ([ADR 0017](docs/decisions/0017-templates.md)): ordinary
+  elements, ports, connections and invariants in a template context (a pack's
+  `templates/`, or `pernocta/templates/`). A record follows a template through
+  `templates = [{ of = "<owner>:<ID>", root = "E-…" }]`, and conforms when each of its
+  intervals lies within its template's. Kinds within a bound use closed-world inclusion:
+  `must` is the meaning a thing has at least, `may` at most.
 - Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.

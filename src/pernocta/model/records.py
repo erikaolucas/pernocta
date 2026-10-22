@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pernocta.vocabulary import UNIT, KindSort
+from pernocta.vocabulary import KindSort
 
 Basis = Literal["open", "external"]
 Phase = Literal["build", "load", "run"]
@@ -83,10 +83,13 @@ AttrValue = str | int | float | bool | Interval
 
 @dataclass(frozen=True, slots=True)
 class Element:
+    """A thing in the system. Its `kinds` are an interval of element kinds (ADR 0017 §4),
+    and it may have several parents (ADR 0017 §7); none means top level."""
+
     id: str
     name: str
-    kind: str = UNIT
-    parent: str | None = None
+    kinds: NameSet = ANY_NAMES  # every element is a `unit`, whatever its kinds say
+    parents: frozenset[str] = frozenset()
     language: str | None = None
     language_version: Interval = TOP
     version: Interval = TOP

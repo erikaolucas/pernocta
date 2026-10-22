@@ -40,6 +40,11 @@ class Hierarchy:
                 children[parent].add(name)
         self._children = {name: frozenset(cs) for name, cs in children.items()}
 
+    @property
+    def top(self) -> str | None:
+        """The name everything is, if any (element kinds' `unit`)."""
+        return self._top
+
     def knows(self, name: str) -> bool:
         return name in self._known or name == self._top
 

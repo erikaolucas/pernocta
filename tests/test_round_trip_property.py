@@ -77,20 +77,6 @@ requirement_refs = st.tuples(ids("R"), st.none() | snake).map(
     lambda p: p[0] if p[1] is None else f"{p[0]}#{p[1]}"
 )
 
-elements = st.builds(
-    Element,
-    id=ids("E"),
-    name=snake,
-    kind=registry,
-    parent=st.none() | ids("E"),
-    language=st.none() | registry,
-    language_version=intervals(version_values),
-    version=intervals(version_values),
-    phases=st.frozensets(st.sampled_from(["build", "load", "run"])),
-    binds=st.frozensets(bindings, max_size=3),
-    satisfies=st.frozensets(requirement_refs, max_size=3),
-    attrs=attrs,
-)
 names = st.frozensets(registry, max_size=3)
 
 
@@ -101,6 +87,20 @@ def name_sets(draw: st.DrawFn) -> NameSet:
     return NameSet(must, may, draw(basis))
 
 
+elements = st.builds(
+    Element,
+    id=ids("E"),
+    name=snake,
+    kinds=name_sets(),
+    parents=st.frozensets(ids("E"), max_size=3),
+    language=st.none() | registry,
+    language_version=intervals(version_values),
+    version=intervals(version_values),
+    phases=st.frozensets(st.sampled_from(["build", "load", "run"])),
+    binds=st.frozensets(bindings, max_size=3),
+    satisfies=st.frozensets(requirement_refs, max_size=3),
+    attrs=attrs,
+)
 affecting = st.dictionaries(
     registry, st.frozensets(ids("P") | st.just("unmodelled"), max_size=3), max_size=3
 )

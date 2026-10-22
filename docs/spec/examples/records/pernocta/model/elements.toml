@@ -3,9 +3,11 @@
 
 [[element]]
 id = "E-4V92381F"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "sync"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 binds = [
   "python:quakelog.sync",
 ]
@@ -15,9 +17,11 @@ satisfies = [
 
 [[element]]
 id = "E-5F97P994"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "decoder"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 binds = [
   "python:quakelog.decoder",
 ]
@@ -27,18 +31,18 @@ satisfies = [
 
 [[element]]
 id = "E-646PRKZ5"
-kind = "c4.person"
+kinds = { exact = ["c4.person"] }
 name = "operator"
 
 [[element]]
 id = "E-85SYEMAH"
-kind = "c4.software_system"
+kinds = { exact = ["c4.software_system"] }
 name = "usgs_event_service"
 version = { must = "semver:2.8.1", may = "semver:>=2.0.0 <3.0.0", basis = "external" }
 
 [[element]]
 id = "E-8JRH24SB"
-kind = "c4.software_system"
+kinds = { exact = ["c4.software_system"] }
 name = "quakelog"
 language = "python"
 language_version = { may = "pep440:>=3.12" }
@@ -48,18 +52,22 @@ phases = [
 
 [[element]]
 id = "E-C1T3GKQ2"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "cli"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 binds = [
   "python:quakelog.cli",
 ]
 
 [[element]]
 id = "E-D70BVZM8"
-kind = "custom.repository"
+kinds = { exact = ["custom.repository"] }
 name = "event_store"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 binds = [
   "python:quakelog.store:EventStore",
 ]
@@ -70,22 +78,26 @@ satisfies = [
 
 [[element]]
 id = "E-TD37C3JM"
-kind = "python.distribution"
+kinds = { exact = ["python.distribution"] }
 name = "pydantic"
 language = "python"
 version = { may = "pep440:>=2.7", basis = "external" }
 
 [[element]]
 id = "E-X83MCHW3"
-kind = "sql.database"
+kinds = { exact = ["sql.database"] }
 name = "database"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 
 [[element]]
 id = "E-Z8H0AMQJ"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "fetcher"
-parent = "E-8JRH24SB"
+parents = [
+  "E-8JRH24SB",
+]
 binds = [
   "python:quakelog.fetcher",
 ]

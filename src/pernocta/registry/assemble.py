@@ -359,7 +359,8 @@ class _Checker:
         model = project.model
         for element in sorted(model.elements.values(), key=lambda e: e.id):
             where = project.locate("element", element.id)
-            self.name(element.kind, "element kind", replace(where, field="kind"), user)
+            for kind in sorted(_named(element.kinds)):
+                self.name(kind, "element kind", replace(where, field="kinds"), user)
             if element.language is not None:
                 # A language is what a language pack provides: a domain its code binds to.
                 self.capability(

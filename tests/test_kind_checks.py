@@ -12,7 +12,7 @@ from pernocta.packapi.testing import check_domain
 from pernocta.project import ProjectResult, load_project
 from pernocta.store.files import HEADER
 
-E = '[[element]]\nid = "{id}"\nkind = "{kind}"\nname = "{name}"\n'
+E = '[[element]]\nid = "{id}"\nkinds = {{ exact = ["{kind}"] }}\nname = "{name}"\n'
 P = (
     '[[port]]\nid = "{id}"\nelement = "{element}"\nname = "{name}"\ndirection = "{direction}"\n'
     "{extra}"
@@ -91,6 +91,38 @@ def test_refinement_counts(empty_project: Path, packs: Path) -> None:
     assert _graded(_load(empty_project, packs, **_pair(wide, wide, interrupt)), "G1") == []
 
 
+FAST = (
+    '[[kind]]\nname = "custom.fast"\napplies_to = [\n  "connection",\n]\n'
+    'refines = [\n  "trigger",\n]\n'
+)
+
+
+def test_more_specific_kinds_add_meaning(empty_project: Path, packs: Path) -> None:
+    fast = 'kinds = { exact = ["custom.fast"] }\n'
+    # A fast trigger is more than a trigger, so a port of plain triggers excludes it.
+    narrow = _load(empty_project, packs, kinds=FAST, **_pair(TRIGGER, TRIGGER, fast))
+    assert [m for _, _, m in _graded(narrow, "G1")] == [
+        "the connection is of kind 'custom.fast', which port a:out doesn't take part in",
+        "the connection is of kind 'custom.fast', which port b:in doesn't take part in",
+    ]
+    # A port that takes at least triggers, and leaves the rest open, takes it.
+    open_port = 'kinds = { must = ["trigger"] }\n'
+    wide = _load(empty_project, packs, kinds=FAST, **_pair(open_port, open_port, fast))
+    assert _graded(wide, "G1") == []
+    # A plain trigger lacks what a port of fast triggers requires.
+    general = _load(empty_project, packs, kinds=FAST, **_pair(fast, fast, TRIGGER))
+    assert [m for _, _, m in _graded(general, "G1")] == [
+        "port a:out takes part only in connections of kind 'custom.fast'; this one isn't",
+        "port b:in takes part only in connections of kind 'custom.fast'; this one isn't",
+    ]
+    # A list for a more specific kind than the port carries is reported.
+    listed = TRIGGER + 'affected_by."custom.fast" = []\n'
+    result = _load(empty_project, packs, kinds=FAST, **_pair(listed, TRIGGER, TRIGGER))
+    assert [m for _, _, m in _graded(result, "S8")] == [
+        "lists what affects it along kind 'custom.fast', which the port can't carry"
+    ]
+
+
 def test_unknown_kinds_are_possible_mismatches(empty_project: Path, packs: Path) -> None:
     unknown = _load(empty_project, packs, **_pair(TRIGGER, TRIGGER, ""))
     assert _graded(unknown, "G1") == [
@@ -147,7 +179,7 @@ def test_roles_require_element_kinds(empty_project: Path, packs: Path) -> None:
         )
     ]
     files["elements"] = files["elements"].replace(
-        'kind = "testkit.component"\nname = "b"', 'kind = "testkit.queue"\nname = "b"'
+        '["testkit.component"] }\nname = "b"', '["testkit.queue"] }\nname = "b"'
     )
     assert _graded(_load(empty_project, packs, protocols=protocols, **files), "G3") == []
 

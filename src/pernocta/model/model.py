@@ -28,8 +28,10 @@ from pernocta.vocabulary import UNMODELLED
 class Model:
     """All records, keyed by ID or name.
 
-    Files store only each element's `parent`; the children index is derived here so
-    that both directions can be navigated.
+    Files store only each element's `parents`; the children index is derived here so
+    that both directions can be navigated. Containment is meant to be a directed acyclic
+    graph (ADR 0017 §7): an element may have several parents, and every walk here stops
+    at cycles and missing parents.
     """
 
     elements: Mapping[str, Element] = field(default_factory=dict[str, Element])
@@ -47,50 +49,79 @@ class Model:
     def _children(self) -> Mapping[str | None, tuple[str, ...]]:
         children: defaultdict[str | None, list[str]] = defaultdict(list)
         for element in self.elements.values():
-            children[element.parent].append(element.id)
+            for parent in element.parents or (None,):
+                children[parent].append(element.id)
         return {parent: tuple(sorted(ids)) for parent, ids in children.items()}
 
     def children(self, element_id: str | None) -> tuple[str, ...]:
         """Direct children of an element, or the top-level elements for None. Sorted by ID."""
         return self._children.get(element_id, ())
 
+    def _parents(self, element_id: str) -> list[str]:
+        element = self.elements.get(element_id)
+        return [] if element is None else [p for p in element.parents if p in self.elements]
+
     def ancestors(self, element_id: str) -> tuple[str, ...]:
-        """Parent, grandparent, … outwards. Stops early at a cycle or a missing parent."""
-        chain: list[str] = []
+        """Every element containing this one, nearest first, then by ID. Excludes the element
+        itself, even in a cycle, and parents that don't exist."""
         seen = {element_id}
-        current = self.elements.get(element_id)
-        while current is not None and current.parent is not None and current.parent not in seen:
-            chain.append(current.parent)
-            seen.add(current.parent)
-            current = self.elements.get(current.parent)
-        return tuple(chain)
+        found: list[str] = []
+        layer = [element_id]
+        while layer:
+            layer = sorted({p for e in layer for p in self._parents(e) if p not in seen})
+            seen.update(layer)
+            found.extend(layer)
+        return tuple(found)
 
     def in_cycle(self, element_id: str) -> bool:
-        """Whether this element is itself part of a `parent` cycle."""
-        seen: set[str] = set()
-        current = self.elements.get(element_id)
-        while current is not None and current.parent is not None and current.id not in seen:
-            seen.add(current.id)
-            if current.parent == element_id:
-                return True
-            current = self.elements.get(current.parent)
-        return False
+        """Whether this element contains itself, through one or more `parents` steps."""
+        return self.cycle(element_id) is not None
+
+    def cycle(self, element_id: str) -> tuple[str, ...] | None:
+        """A shortest `parents` cycle through this element, starting and ending with it
+        (earliest IDs first among equals), or None."""
+        routes: dict[str, tuple[str, ...]] = {element_id: (element_id,)}
+        layer = [element_id]
+        while layer:
+            following: dict[str, tuple[str, ...]] = {}
+            for current in layer:
+                for parent in sorted(self._parents(current)):
+                    route = (*routes[current], parent)
+                    if parent == element_id:
+                        return route
+                    if parent not in routes and parent not in following:
+                        following[parent] = route
+            routes.update(following)
+            layer = sorted(following)
+        return None
+
+    @cached_property
+    def _paths(self) -> Mapping[str, tuple[str, ...]]:
+        """Each reachable element's shortest path of IDs from the top, earliest IDs first
+        among paths of equal length, compared from the top down."""
+        best: dict[str, tuple[str, ...]] = {}
+        layer = {e: (e,) for e in self.children(None)}
+        while layer:
+            best.update(layer)
+            following: dict[str, tuple[str, ...]] = {}
+            for element_id, route in layer.items():
+                for child in self.children(element_id):
+                    candidate = (*route, child)
+                    if child not in best and (
+                        child not in following or candidate < following[child]
+                    ):
+                        following[child] = candidate
+            layer = following
+        return best
 
     def path(self, element_id: str) -> str | None:
-        """Dotted name path, e.g. `quakelog.event_store`.
+        """Dotted name path, e.g. `quakelog.event_store`: the shortest, and among paths of
+        equal length the one with the earliest IDs from the top down (ADR 0017 §7).
 
-        None if the element is missing, or its ancestry has a missing parent or a cycle.
+        None if the element is missing, or no chain of existing parents reaches the top.
         """
-        names: list[str] = []
-        seen: set[str] = set()
-        current = self.elements.get(element_id)
-        while current is not None and current.id not in seen:
-            seen.add(current.id)
-            names.append(current.name)
-            if current.parent is None:
-                return ".".join(reversed(names))
-            current = self.elements.get(current.parent)
-        return None
+        route = self._paths.get(element_id)
+        return None if route is None else ".".join(self.elements[e].name for e in route)
 
     # ---- ports and connections
 
@@ -137,37 +168,29 @@ class Model:
                 pending.extend(self.children(child))
         return tuple(sorted(found))
 
-    def common_ancestor(self, a: str, b: str) -> str | None:
-        """The lowest element that is `a` or contains it, and is `b` or contains it."""
-        b_chain = {b, *self.ancestors(b)}
-        for candidate in (a, *self.ancestors(a)):
-            if candidate in b_chain:
-                return candidate
-        return None
-
     @cached_property
     def _exposure(self) -> Mapping[str, frozenset[str]]:
-        """Port → the elements other than its owner that expose it (the LCA rule)."""
+        """Port → the elements other than its owner that expose it."""
         exposing: defaultdict[str, set[str]] = defaultdict(set)
         for connection in self.connections.values():
             source = self.ports.get(connection.from_port)
             target = self.ports.get(connection.to_port)
             if source is None or target is None:
                 continue
-            meet = self.common_ancestor(source.element, target.element)
-            for port in (source, target):
+            for port, other in ((source, target), (target, source)):
+                around_other = {other.element, *self.ancestors(other.element)}
                 for ancestor in self.ancestors(port.element):
-                    if ancestor == meet:
-                        break
-                    exposing[port.id].add(ancestor)
+                    if ancestor not in around_other:
+                        exposing[port.id].add(ancestor)
         return {port: frozenset(elements) for port, elements in exposing.items()}
 
     def exposed_by(self, port_id: str) -> tuple[str, ...]:
-        """The ancestors of a port's owner that expose it, innermost first.
+        """The elements that expose a port, nearest its owner first.
 
-        A connection between ports owned by A and B, with lowest common ancestor L, exposes
-        the port on A in every ancestor of A strictly below L (likewise for B). Unconnected
-        ports, and connections inside an element, expose nothing.
+        A connection exposes the port at each end in every element that contains the port's
+        owner but not the other end (ADR 0017 §7). In a tree, those are the owner's ancestors
+        strictly below the two ends' lowest common ancestor. Unconnected ports, and
+        connections inside an element, expose nothing.
         """
         port = self.ports.get(port_id)
         exposing = self._exposure.get(port_id, frozenset())

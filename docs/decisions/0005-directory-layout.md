@@ -2,7 +2,8 @@
 
 **Status:** accepted (2026-10-13, project owner). Amended by [ADR 0014](0014-packs.md):
 `pernocta.toml` lists packs rather than enabled plugins, `pernocta/packs.lock` pins them,
-and project kinds' icons live in `pernocta/icons/`.
+and project kinds' icons live in `pernocta/icons/`. Amended by [ADR 0017](0017-templates.md): the project's templates
+live in `pernocta/templates/`, and `model/protocols.toml` is removed.
 
 ## Decision
 

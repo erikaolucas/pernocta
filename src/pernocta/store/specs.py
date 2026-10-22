@@ -42,7 +42,7 @@ from pernocta.store.codecs import (
     Text,
 )
 from pernocta.types.parser import TypeSyntaxError, parse_type
-from pernocta.vocabulary import KIND_SORTS, UNIT, UNMODELLED
+from pernocta.vocabulary import KIND_SORTS, UNMODELLED
 
 
 def _id(prefix: str) -> Text:
@@ -99,6 +99,7 @@ TYPES = Text(what="a type expression", check=_check_type)
 ICON = Text(pattern=r"[^\\]+\.svg", what="a path to an .svg file", check=_check_owned_path)
 DESCRIPTION = Text(what="a description")
 KINDS = NameSetCodec(REGISTRY, what="connection kinds")  # ADR 0015 §3
+ELEMENT_KINDS = NameSetCodec(REGISTRY, what="element kinds")  # ADR 0017 §4
 KIND_LIST = SetOf(REGISTRY)
 DIRECTION = Choice("produces", "consumes")
 AFFECTING = Text(
@@ -204,9 +205,9 @@ ELEMENT = RecordSpec(
     id_prefix="E",
     fields=(
         FieldSpec("id", _id("E"), required=True),
-        FieldSpec("kind", REGISTRY, default=UNIT),
+        FieldSpec("kinds", ELEMENT_KINDS, default=ANY_NAMES),
         FieldSpec("name", SNAKE, required=True),
-        FieldSpec("parent", _id("E")),
+        FieldSpec("parents", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("language", REGISTRY),
         FieldSpec("language_version", VERSIONS, default=TOP),
         FieldSpec("version", VERSIONS, default=TOP),

@@ -76,7 +76,8 @@ def test_kinds_are_checked_by_sort(empty_project: Path) -> None:
         '[conventions.kinds]\ntrigger = ["data", "testkit.queue"]\n',
         kinds='[[kind]]\nname = "custom.bad"\napplies_to = [\n  "connection",\n]\n'
         'refines = [\n  "testkit.component",\n]\n',
-        elements='[[element]]\nid = "E-AAAAAAAA"\nkind = "testkit.wait"\nname = "a"\n',
+        elements='[[element]]\nid = "E-AAAAAAAA"\n'
+        'kinds = { exact = ["testkit.wait"] }\nname = "a"\n',
         ports='[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\n'
         'direction = "produces"\nkinds = { exact = ["testkit.queue"] }\n'
         "affected_by.nowhere = []\n",
@@ -86,7 +87,7 @@ def test_kinds_are_checked_by_sort(empty_project: Path) -> None:
     assert _messages(_assemble(empty_project)) == [
         (
             "K5",
-            "model/elements.toml:4 [E-AAAAAAAA].kind",
+            "model/elements.toml:4 [E-AAAAAAAA].kinds",
             "'testkit.wait' is a connection kind, not an element kind",
         ),
         (

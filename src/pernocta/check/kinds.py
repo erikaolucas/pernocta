@@ -9,11 +9,15 @@
 | S8 | (also) an `affected_by` list for a kind its port can't carry |
 
 Kinds are closed world (ADR 0015 §2): what a thing's `kinds` don't include, closed upwards,
-it doesn't have. A problem that holds for every set of kinds the intervals allow is an
-error. One that holds for some is a possible problem: a warning, or info where the doubt is
-an open design decision (`basis = "open"`), as for every graded check (partial-knowledge
-§5). Absent kinds are `[∅, ⊤]`, so they make problems possible: noisy on purpose, like
-absent types (types.md T-11).
+it doesn't have. Where one record's kinds bound another's, as a port's bound its
+connections', the bounded interval must lie within the bound's (`NameSets.within`): `must`
+is the meaning a thing has at least, `may` the meaning it has at most.
+
+A problem that holds for every set of kinds the intervals allow is an error. One that holds
+for some is a possible problem: a warning, or info where the doubt is an open design
+decision (`basis = "open"`), as for every graded check (partial-knowledge §5). Absent kinds
+are `[∅, ⊤]`, so they make problems possible: noisy on purpose, like absent types (types.md
+T-11).
 """
 
 from __future__ import annotations
@@ -86,7 +90,7 @@ class _Checker:
             where = self._where("connection", connection.id, "kinds")
             for port in ends:
                 if port is not None:
-                    self._fit(mine, port, where)
+                    self._fit(connection, port, where)
             if ends[0] is not None and ends[1] is not None:
                 self._message(connection, mine, ends[0], ends[1], where)
         self._roles()
@@ -94,46 +98,36 @@ class _Checker:
         self._lists()
         return self.findings
 
-    def _fit(self, mine: _Kinds, port: Port, where: Location) -> None:
+    def _fit(self, connection: Connection, port: Port, where: Location) -> None:
         """G1: the connection's kinds lie within the port's."""
-        theirs = self.kinds(port.kinds)
+        mine, theirs = connection.kinds, port.kinds
+        fit = self.domain.within(mine.must, mine.may, theirs.must, theirs.may)
         name = self._port(port)
-        for kind in sorted(mine.must):
-            if self.has(theirs, kind) is Answer.NO:
-                self._add(
-                    "G1",
-                    Severity.ERROR,
-                    f"the connection is of kind {kind!r}, which port {name} doesn't take part in",
-                    where,
+        if fit.answer is Answer.NO:
+            if fit.outside:
+                message = (
+                    f"the connection is of kind {fit.outside[0]!r}, which port {name} "
+                    "doesn't take part in"
                 )
-                return
-        for kind in sorted(theirs.must):
-            if self.has(mine, kind) is Answer.NO:
-                self._add(
-                    "G1",
-                    Severity.ERROR,
-                    f"port {name} takes part only in connections of kind {kind!r}; this one isn't",
-                    where,
+            else:
+                message = (
+                    f"port {name} takes part only in connections of kind {fit.missing[0]!r}; "
+                    "this one isn't"
                 )
-                return
-        within = self.domain.leq(mine.may, theirs.may) is Answer.YES
-        required = self.domain.leq(theirs.must, mine.must) is Answer.YES
-        if not (within and required):
+            self._add("G1", Severity.ERROR, message, where)
+        elif fit.answer is Answer.UNKNOWN:
+            if mine.may is None:
+                doubt = "the connection's kinds aren't known"
+            elif fit.outside:
+                doubt = f"it may be of kind {', '.join(map(repr, fit.outside))}"
+            else:
+                doubt = f"it may not be of kind {', '.join(map(repr, fit.missing))}"
             self._add(
                 "G1",
-                self._possible(mine, theirs),
-                f"the connection's kinds may not fit port {name}'s: {self._doubt(mine, theirs)}",
+                self._possible(self.kinds(mine), self.kinds(theirs)),
+                f"the connection's kinds may not fit port {name}'s: {doubt}",
                 where,
             )
-
-    def _doubt(self, mine: _Kinds, theirs: _Kinds) -> str:
-        if mine.may is None:
-            return "the connection's kinds aren't known"
-        extra = sorted(k for k in mine.may if self.has(theirs, k) is not Answer.YES)
-        if extra:
-            return f"it may be of kind {', '.join(map(repr, extra))}"
-        missing = sorted(k for k in theirs.must if self.has(mine, k) is not Answer.YES)
-        return f"it may not be of kind {', '.join(map(repr, missing))}"
 
     def _protocol(self, *intervals: object) -> Protocol | None:
         """The one protocol a connection definitely speaks, if its records name one."""
@@ -170,6 +164,7 @@ class _Checker:
 
     def _roles(self) -> None:
         """G3: an element in a protocol role has every kind the role requires."""
+        elements = self.registry.kind_domain("element")
         reported: set[tuple[str, str, str]] = set()
         for port in sorted(self.model.ports.values(), key=lambda p: p.id):
             protocol = self._protocol(port.protocol)
@@ -177,21 +172,22 @@ class _Checker:
             element = self.model.elements.get(port.element)
             if protocol is None or role is None or element is None:
                 continue
+            kinds = element.kinds
             for kind in sorted(protocol.role.get(role, Role()).kinds):
                 if (element.id, protocol.name, kind) in reported:
                     continue
-                verdict = self.registry.is_kind(element.kind, kind, "element")
-                if verdict.yes:
+                fit = elements.within(kinds.must, kinds.may, frozenset({kind}), None)
+                if fit.answer is Answer.YES:
                     continue
                 reported.add((element.id, protocol.name, kind))
-                certain = verdict.no
+                certain = fit.answer is Answer.NO
                 self._add(
                     "G3",
                     Severity.ERROR if certain else Severity.WARNING,
                     f"plays role {role!r} of {protocol.name} (port {port.name}), which needs "
-                    f"kind {kind!r}; {element.kind!r} {'is not' if certain else 'may not be'} "
+                    f"kind {kind!r}; {_shown(kinds)} {'is not' if certain else 'may not be'} "
                     "one",
-                    self._where("element", element.id, "kind"),
+                    self._where("element", element.id, "kinds"),
                 )
 
     def _conventions(self) -> None:
@@ -244,3 +240,10 @@ class _Checker:
                         f"lists what affects it along kind {kind!r}, which the port can't carry",
                         self._where("port", port.id, f"affected_by.{kind}"),
                     )
+
+
+def _shown(kinds: NameSet) -> str:
+    """An element's kinds, as a finding names them."""
+    if kinds.exact is not None and len(kinds.exact) == 1:
+        return repr(next(iter(kinds.exact)))
+    return "the element"

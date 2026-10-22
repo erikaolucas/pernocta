@@ -2,7 +2,9 @@
 
 **Status:** accepted (2026-10-21, project owner). Amended by
 [ADR 0016](0016-connections-describe-themselves.md): `role_kinds.<role>` is written
-`role.<r> = { kinds = [...] }`, and protocol messages are `message.<m>` tables.
+`role.<r> = { kinds = [...] }`, and protocol messages are `message.<m>` tables. Amended by
+[ADR 0017](0017-templates.md): protocols are no longer a sort (§1), elements' kinds are
+intervals too (§2), and role and message kind requirements become template kinds (§7).
 **Supersedes, in [ADR 0013](0013-ports-parents-isolation.md):**
 - §1, a single `kind` per port, connection and message, with `unknown` as a value
 - §3, one `affected_by` list per output

@@ -52,22 +52,24 @@ def _model(**parents: str | None) -> Model:
         _port(X_IN, X, "consumes"),
     ]
     return Model(
-        elements={e: Element(e, e[2:].lower(), parent=p) for e, p in hierarchy.items()},
+        elements={
+            e: Element(e, e[2:].lower(), parents=frozenset({p} if p else ()))
+            for e, p in hierarchy.items()
+        },
         ports={p.id: p for p in ports},
         connections=_connect((X_OUT, A1_IN), (A1_OUT, B1_IN), (B1_OUT, X_IN)),
     )
 
 
-def test_descendants_and_common_ancestor() -> None:
+def test_descendants_and_ancestors() -> None:
     model = _model()
     assert model.descendants(T) == (A1, A, B1, B)  # sorted by ID
     assert model.descendants(A1) == ()
-    assert model.common_ancestor(A1, B1) == T
-    assert model.common_ancestor(A1, A) == A  # an element contains itself
-    assert model.common_ancestor(A1, X) is None  # separate trees
+    assert model.ancestors(A1) == (A, T)  # nearest first
+    assert model.ancestors(X) == ()
 
 
-def test_exposure_follows_the_lowest_common_ancestor() -> None:
+def test_exposure_in_a_tree_follows_the_lowest_common_ancestor() -> None:
     model = _model()
     assert model.exposed_by(A1_IN) == (A, T)  # connected from another tree
     assert model.exposed_by(A1_OUT) == (A,)  # meets b1_in at T: exposed strictly below
@@ -99,7 +101,7 @@ def test_regrouping_changes_exposure_but_not_the_outer_relation() -> None:
     G = "E-GGGGGGGG"
     model = _model(**{B: G})
     model = dataclasses.replace(
-        model, elements={**model.elements, G: Element(G, "group", parent=T)}
+        model, elements={**model.elements, G: Element(G, "group", parents=frozenset({T}))}
     )
     assert model.exposed_by(B1_IN) == (B, G)
     assert model.exposed_by(B1_OUT) == (B, G, T)
@@ -114,7 +116,7 @@ def test_unlisted_ports_owned_by_a_parent_are_conservative() -> None:
     model = Model(
         elements={
             P: Element(P, "parent"),
-            C: Element(C, "child", parent=P),
+            C: Element(C, "child", parents=frozenset({P})),
             Y: Element(Y, "outside"),
         },
         ports={
@@ -144,8 +146,8 @@ def test_a_partly_delegated_parent_uses_its_own_lists() -> None:
     model = Model(
         elements={
             P: Element(P, "parent"),
-            C1: Element(C1, "first", parent=P),
-            C2: Element(C2, "second", parent=P),
+            C1: Element(C1, "first", parents=frozenset({P})),
+            C2: Element(C2, "second", parents=frozenset({P})),
             Y: Element(Y, "outside"),
         },
         ports={
@@ -172,8 +174,8 @@ def test_a_partly_delegated_parent_uses_its_own_lists() -> None:
 def test_cycles_and_dangling_references_do_not_break_derivation() -> None:
     model = Model(
         elements={
-            "E-AAAAAAAA": Element("E-AAAAAAAA", "a", parent="E-BBBBBBBB"),
-            "E-BBBBBBBB": Element("E-BBBBBBBB", "b", parent="E-AAAAAAAA"),
+            "E-AAAAAAAA": Element("E-AAAAAAAA", "a", parents=frozenset({"E-BBBBBBBB"})),
+            "E-BBBBBBBB": Element("E-BBBBBBBB", "b", parents=frozenset({"E-AAAAAAAA"})),
         },
         ports={"P-AAAAAAAA": _port("P-AAAAAAAA", "E-AAAAAAAA", "produces")},
         connections=_connect(("P-AAAAAAAA", "P-MISSING0")),
@@ -216,3 +218,46 @@ def test_each_kind_has_its_own_relation() -> None:
     assert model.affects(E, "data") == {OUT: {B, UNMODELLED}}
     assert model.affects(E, "testkit.wait") == {OUT: frozenset()}
     assert model.affects(E, "other.kind") == {OUT: {A, B, UNMODELLED}}  # no list: everything
+
+
+def test_overlapping_parents() -> None:
+    # ADR 0017's example: A, B and C in W, each pair wrapped by an instance (X, Y, Z).
+    W, A, B, C, X, Y, Z = (f"E-{c}0000000" for c in "WABCXYZ")
+    parents = {A: {W, X, Z}, B: {W, X, Y}, C: {W, Y, Z}, X: {W}, Y: {W}, Z: {W}}
+    names = {W: "w", A: "a", B: "b", C: "c", X: "a_b", Y: "b_c", Z: "c_a"}
+    ports = [
+        _port("P-A0000AB0", A, "produces"),
+        _port("P-B0000AB0", B, "consumes"),
+        _port("P-B0000BC0", B, "produces"),
+        _port("P-C0000BC0", C, "consumes"),
+    ]
+    model = Model(
+        elements={e: Element(e, names[e], parents=frozenset(parents.get(e, ()))) for e in names},
+        ports={p.id: p for p in ports},
+        connections=_connect(("P-A0000AB0", "P-B0000AB0"), ("P-B0000BC0", "P-C0000BC0")),
+    )
+    assert model.children(X) == (A, B)
+    assert model.ancestors(A) == (W, X, Z)
+    # a → b is inside X, so X shows nothing of it; Z contains a but not b, so exposes a's port.
+    assert model.exposed_by("P-A0000AB0") == (Z,)
+    assert model.exposed_by("P-B0000AB0") == (Y,)
+    assert model.exposed_by("P-B0000BC0") == (X,)
+    assert model.boundary(X) == ("P-B0000BC0",)
+    # Several paths: the shortest is shown, and among equals the earliest IDs from the top.
+    assert model.path(A) == "w.a"
+    assert model.path(X) == "w.a_b"
+    deep = "E-D0000000"
+    model = dataclasses.replace(
+        model,
+        elements={
+            **{
+                e: dataclasses.replace(el, parents=el.parents - {W})
+                for e, el in model.elements.items()
+                if e in (A, B, C)
+            },
+            **{e: el for e, el in model.elements.items() if e not in (A, B, C)},
+            deep: Element(deep, "d", parents=frozenset({Y, Z})),
+        },
+    )
+    assert model.path(A) == "w.a_b.a"  # through X (E-X…) before Z (E-Z…)
+    assert model.path(deep) == "w.b_c.d"  # through Y before Z

@@ -110,12 +110,12 @@ billing over gRPC. Each port's type points into its type source (types.md §5), 
 # model/elements.toml
 [[element]]
 id = "E-G1WEB7RQ"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "web"
 
 [[element]]
 id = "E-G2APQ4TM"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "orders_api"
 
 # model/ports.toml
@@ -244,17 +244,17 @@ listener:
 # model/elements.toml
 [[element]]
 id = "E-H1CHK6MA"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "checkout"
 
 [[element]]
 id = "E-H2FRD3QS"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "fraud_scorer"
 
 [[element]]
 id = "E-H3SC0RE5"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "score_listener"
 
 # model/ports.toml
@@ -423,9 +423,9 @@ and of every kind those refine. Paths continue through an element only along its
 | a dependency kind or protocol, from a pack | a goes into building, linking or loading b | What must exist for b to be built or loaded? |
 
 Graphs are related by what one connection is: a call's request is `data` and `trigger`; its
-reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment (the
-element tree, `parent`) is a separate hierarchy, and allocation (what runs where) awaits
-a kind of its own.
+reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment
+(elements' `parents`, which may overlap: [ADR 0017](../decisions/0017-templates.md) §7) is
+a separate hierarchy, and allocation (what runs where) awaits a kind of its own.
 
 Pull and push show why initiation and data direction differ. A reader *pulling* from a
 store triggers the store (reader → store) while the data flows back (store → reader). A
@@ -549,7 +549,7 @@ them at run time:
 # model/elements.toml
 [[element]]
 id = "E-F1ATH5KN"
-kind = "c4.software_system"
+kinds = { exact = ["c4.software_system"] }
 name = "authoring"
 phases = [
   "build",
@@ -557,7 +557,7 @@ phases = [
 
 [[element]]
 id = "E-F2RTM8QW"
-kind = "c4.software_system"
+kinds = { exact = ["c4.software_system"] }
 name = "runtime"
 phases = [
   "run",
@@ -565,7 +565,7 @@ phases = [
 
 [[element]]
 id = "E-F3VAT4PJ"
-kind = "c4.container"
+kinds = { exact = ["c4.container"] }
 name = "vault"
 
 # model/ports.toml
@@ -712,7 +712,7 @@ a waiting kind, and lock-order cycles a `no_cycle` invariant. See examples C and
 # model/elements.toml
 [[element]]
 id = "E-X0ANB4QK"
-kind = "c4.component"
+kinds = { exact = ["c4.component"] }
 name = "state_store"
 satisfies = [
   "R-PN95TA7C#acceptance-criteria",

@@ -6,8 +6,8 @@ still loads, and the problems can be shown and fixed.
 | Code | Finding |
 |---|---|
 | D7 | Broken reference |
-| S2 | `parent` cycle |
-| S3 | Duplicate name (siblings, ports of one element, views) |
+| S2 | `parents` cycle |
+| S3 | Duplicate name (children of one parent, ports of one element, views) |
 | S4 | View position for an element not in the view |
 | S5 | Connection whose `from` doesn't produce or whose `to` doesn't consume |
 | S6 | Element with both children and bindings (only leaves bind, ADR 0013) |
@@ -49,8 +49,8 @@ def _broken(locate: Locate, key: str, field: str, what: str, target: str) -> Fin
 
 def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
     for element in model.elements.values():
-        if element.parent is not None and element.parent not in model.elements:
-            yield _broken(locate, element.id, "parent", "parent element", element.parent)
+        for parent in sorted(element.parents - model.elements.keys()):
+            yield _broken(locate, element.id, "parents", "parent element", parent)
     for port in model.ports.values():
         if port.element not in model.elements:
             yield _broken(locate, port.id, "element", "element", port.element)
@@ -87,30 +87,38 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
 
 
 def _cycles(model: Model, locate: Locate) -> Iterable[Finding]:
+    """One finding per group of elements that contain each other, at its earliest ID."""
     reported: set[str] = set()
     for element_id in sorted(model.elements):
-        if element_id in reported or not model.in_cycle(element_id):
+        if element_id in reported:
             continue
-        cycle = [element_id]
-        current = model.elements[element_id].parent
-        while current is not None and current != element_id:
-            cycle.append(current)
-            current = model.elements[current].parent
-        reported.update(cycle)
-        path = " → ".join([*cycle, element_id])
+        cycle = model.cycle(element_id)
+        if cycle is None:
+            continue
+        # Everything on a cycle through this element, and on cycles through those.
+        group = {element_id}
+        pending = [element_id]
+        while pending:
+            for other in model.ancestors(pending.pop()):
+                if other not in group and element_id in model.ancestors(other):
+                    group.add(other)
+                    pending.append(other)
+        reported.update(group)
         yield Finding(
             "S2",
             Severity.ERROR,
-            f"`parent` cycle: {path}",
-            replace(locate(element_id), field="parent"),
+            f"`parents` cycle: {' → '.join(cycle)}",
+            replace(locate(element_id), field="parents"),
         )
 
 
 def _duplicates(
     groups: dict[tuple[object, str], list[str]], locate: Locate, what: str
 ) -> Iterable[Finding]:
+    reported: set[tuple[str, ...]] = set()  # the same clash under several shared parents
     for (_, name), keys in sorted(groups.items(), key=lambda item: sorted(item[1])):
-        if len(keys) > 1:
+        if len(keys) > 1 and tuple(sorted(keys)) not in reported:
+            reported.add(tuple(sorted(keys)))
             first, *others = sorted(keys)
             yield Finding(
                 "S3",
@@ -123,7 +131,8 @@ def _duplicates(
 def _duplicate_names(model: Model, locate: Locate) -> Iterable[Finding]:
     siblings: defaultdict[tuple[object, str], list[str]] = defaultdict(list)
     for element in model.elements.values():
-        siblings[(element.parent, element.name)].append(element.id)
+        for parent in element.parents or (None,):
+            siblings[(parent, element.name)].append(element.id)
     yield from _duplicates(siblings, locate, "sibling element")
 
     ports: defaultdict[tuple[object, str], list[str]] = defaultdict(list)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pernocta.model import ANY_NAMES, Connection, Element, Message, NameSet, Port
 from pernocta.model.names import is_registry_name
-from pernocta.store.specs import CONNECTION, INVARIANT, PORT
+from pernocta.store.specs import CONNECTION, ELEMENT, INVARIANT, PORT
 from pernocta.types import parse_type
 from pernocta.types.ast import ANY, NOTHING, Named, render
 from pernocta.vocabulary import (
@@ -12,7 +12,6 @@ from pernocta.vocabulary import (
     CORE_NAMES,
     KIND_SORTS,
     RESERVED_OWNERS,
-    UNIT,
 )
 
 
@@ -25,12 +24,13 @@ def test_the_core_defines_these_names_and_nothing_else() -> None:
 
 
 def test_defaults_come_from_the_vocabulary() -> None:
-    assert Element("E-AAAAAAAA", "a").kind == UNIT
-    # Absent kinds are [∅, ⊤]: nothing known, anything possible (ADR 0015 §3).
+    # Absent kinds are [∅, ⊤]: nothing known, anything possible (ADR 0015 §3). Every
+    # element is a `unit` whatever its kinds say (ADR 0017 §4).
+    assert Element("E-AAAAAAAA", "a").kinds == ANY_NAMES
     assert Port("P-AAAAAAAA", "E-AAAAAAAA", "p", "produces").kinds == ANY_NAMES
     assert Connection("C-AAAAAAAA", "P-AAAAAAAA", "P-BBBBBBBB").kinds.is_top
     assert Message("a", "b").kinds == frozenset()  # a message requires no kinds by default
-    for spec in (PORT, CONNECTION):
+    for spec in (ELEMENT, PORT, CONNECTION):
         [kinds] = [f for f in spec.fields if f.key == "kinds"]
         assert kinds.default == ANY_NAMES
     [kind] = [f for f in INVARIANT.fields if f.key == "kind"]

@@ -44,7 +44,8 @@ def _findings(result: RegistryResult) -> list[tuple[str, str, str]]:
 
 GOOD = {
     "kinds": '[[kind]]\nname = "custom.special"\nrefines = [\n  "testkit_more.worker",\n]\n',
-    "elements": '[[element]]\nid = "E-AAAAAAAA"\nkind = "custom.special"\nname = "a"\n'
+    "elements": '[[element]]\nid = "E-AAAAAAAA"\n'
+    'kinds = { exact = ["custom.special"] }\nname = "a"\n'
     'version = { exact = "testkit.version:1.2" }\nbinds = [\n  "testkit:a.b",\n]\n',
     "ports": '[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "jobs"\n'
     'direction = "consumes"\nprotocol = { exact = "testkit_more.job@1" }\n'
@@ -216,7 +217,8 @@ def test_wrong_categories_and_capabilities(empty_project: Path) -> None:
         'testkit = "*"\n',
         kinds='[[kind]]\nname = "custom.k"\nrefines = [\n  "testkit.int",\n]\n',
         types='[[type]]\nname = "custom.t"\ndefinition = "testkit.int:@x.json#/y"\n',
-        elements='[[element]]\nid = "E-AAAAAAAA"\nkind = "testkit.count"\nname = "a"\n'
+        elements='[[element]]\nid = "E-AAAAAAAA"\n'
+        'kinds = { exact = ["testkit.count"] }\nname = "a"\n'
         'version = { exact = "testkit.int:1" }\nbinds = [\n  "testkit.int:x",\n]\n',
         ports='[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\n'
         'direction = "produces"\ntype = { exact = "testkit:a" }\n',
@@ -229,7 +231,7 @@ def test_wrong_categories_and_capabilities(empty_project: Path) -> None:
         ),
         (
             "K5",
-            "model/elements.toml:4 [E-AAAAAAAA].kind",
+            "model/elements.toml:4 [E-AAAAAAAA].kinds",
             "'testkit.count' is a type, not an element kind",
         ),
         (

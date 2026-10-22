@@ -1,6 +1,8 @@
 # ADR 0016: Connections describe themselves; protocols constrain them
 
-**Status:** accepted (2026-10-22, project owner).
+**Status:** accepted (2026-10-22, project owner). Partly superseded the same day by
+[ADR 0017](0017-templates.md): protocols are removed, and templates constrain connections instead (§2,
+§3, and the protocol fields of §1). A connection still holds its own kinds and payload type.
 **Supersedes:** types.md T-2 (a connection's `carries.<message>`) and T-3 (every protocol
 message has a type, and protocol messages are listed in full).
 **Amends:**

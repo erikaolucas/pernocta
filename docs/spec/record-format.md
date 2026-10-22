@@ -1,13 +1,14 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 6 (2026-10-22).** This is the concrete format that ADRs
+> **Status: draft v1, revision 7 (2026-10-22).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
 > [0010](../decisions/0010-tool-written-model-files.md),
 > [0013](../decisions/0013-ports-parents-isolation.md),
 > [0014](../decisions/0014-packs.md), [0015](../decisions/0015-kinds-graphs-invariants.md) and
-> [0016](../decisions/0016-connections-describe-themselves.md) decided, revised by the 2026-10-14 review
+> [0016](../decisions/0016-connections-describe-themselves.md) decided, with the first part of
+> [0017](../decisions/0017-templates.md), revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -19,6 +20,15 @@
 > slice of quakelog. pernocta's store loads it with no findings and re-renders every model
 > file byte for byte (`tests/test_store_example.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 7 changes** ([ADR 0017](../decisions/0017-templates.md), its parts that don't
+concern templates; templates and the removal of protocols follow in revision 8):
+- Elements: `parents`, a set, replaces `parent`, so an element may have several parents;
+  `kinds`, an interval of sets of element kinds, replaces `kind` (§3.1).
+- Names are unique among each parent's children, and an element has a path through each
+  parent; output shows the shortest (§2.1).
+- A port is exposed by every element that contains its owner but not the other end of the
+  connection (§3.9).
 
 **Revision 6 changes** ([ADR 0016](../decisions/0016-connections-describe-themselves.md)):
 - Connections hold their own payload `type`, and name the `message` they implement when
@@ -146,14 +156,17 @@ names say who owns them, packs can't collide, and protocol names line up with th
 domains (`python.type`, `python.symbol`) and bindings (`python:…`) of the same pack.
 
 **Uniqueness:**
-- element names are unique among siblings (elements with the same `parent`, or among
-  top-level elements)
+- element names are unique among each parent's children, and among top-level elements
 - port names are unique within their element
 - view names are unique
 
-Together these give every element and port a path of names. The CLI and MCP can address
-`quakelog.event_store` (an element) and `quakelog.event_store:upsert` (a port), as well as
-IDs.
+Together these give every element a path of names through each of its parents, and every
+port the paths of its element. The CLI and MCP can address `quakelog.event_store` (an
+element) and `quakelog.event_store:upsert` (a port), as well as IDs. Each path names
+exactly one element, but an element with several parents has several paths, so paths are
+resolved to IDs before anything is compared. Where output shows an element by path, it
+shows the shortest; among paths of equal length, the one whose IDs, compared from the top
+down, are earliest ([ADR 0017](../decisions/0017-templates.md) §7).
 
 IDs are written in canonical upper case. Readers accept lower case and the Crockford
 aliases on input (CLI and MCP arguments), but **files** must hold canonical IDs.
@@ -192,7 +205,18 @@ It is written as an inline table with these keys, in this order:
   - `kinds` fields hold **sets of kind names**, as inline arrays:
     `{ exact = ["data", "trigger"] }`, or `{ must = ["data"], may = ["data", "trigger"] }`.
     `must` must be within `may`. Absent is `[∅, ⊤]`: no kind is known, and any is possible
-    ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2)
+    ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2). Element `kinds` hold
+    element kinds, and all others connection kinds
+- **Kinds are closed world:** a thing has the kinds its interval allows, closed upwards,
+  and no others. `{ exact = ["trigger"] }` is a plain trigger. `must` is the meaning a thing
+  has at least, `may` the meaning it has at most.
+- **Where one record's kinds bound another's,** as a port's bound its connections', the
+  bounded interval must lie within the bound's: every set of kinds it allows includes the
+  bound's `must` and is included in its `may`, both closed upwards
+  ([ADR 0017](../decisions/0017-templates.md) §4). A more specific kind adds meaning, so it
+  lies outside an upper bound that doesn't list it: a port of `{ exact = ["trigger"] }`
+  doesn't take a kind refining `trigger`. A port that does says `{ must = ["trigger"] }`
+  and leaves `may` open.
 - The writer stores each value's canonical rendering, which is how "`must = may`" is
   decided.
 
@@ -236,9 +260,9 @@ Columns:
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `id` | `E-` ID | yes | |
-| `kind` | registry name | | Element kind: a `kind` whose `applies_to` includes `element` (from a pack or `kinds.toml`). Default `unit` |
-| `name` | name | yes | Unique among siblings |
-| `parent` | `E-` id | | Containing element. Absent means top level. Must not form a cycle |
+| `kinds` | interval of element kinds | | What the element is: `kind`s whose `applies_to` includes `element` (from packs or `kinds.toml`), as an interval of sets (§2.3). Default `[∅, ⊤]`. Every element is a `unit`, whatever its kinds say |
+| `name` | name | yes | Unique among each parent's children |
+| `parents` | set of `E-` ids | | Containing elements: several are allowed, and they need not nest ([ADR 0017](../decisions/0017-templates.md) §7). Absent means top level. Must not form a cycle |
 | `language` | registry name | | Implementation language: a domain that a pack declares with the `binding` capability (§3.10), normally the language pack's ID |
 | `language_version` | interval of versions | | Versions of `language` the element works with |
 | `version` | interval of versions | | The element's own version, typically for externals and libraries |
@@ -424,9 +448,10 @@ are never filtered by type.
 A port is stored once, with one owning `element`. Which other elements expose it is derived,
 never stored:
 
-- **For a connection between ports owned by A and B,** with lowest common ancestor L (or none
-  for two separate top-level trees), the port on A is exposed by every ancestor of A
-  strictly below L. Likewise for B.
+- **For a connection between ports owned by A and B,** the port on A is exposed by every
+  element that contains A but contains neither B nor an element containing B. Likewise for
+  B. In a tree, these are the ancestors of A strictly below the lowest common ancestor of A
+  and B ([ADR 0017](../decisions/0017-templates.md) §7).
 - **A child's unconnected ports are exposed by no parent.**
 - **A port a parent owns directly is always exposed by that parent,** even when
   unconnected. It is reported as not yet delegated to a child (S7).
@@ -559,8 +584,8 @@ Two outcomes are distinguished:
 | Duplicate ID or registry name (across all shards), or a type stored as both file and shard directory | error |
 | A name defined outside its owner's namespace (§2.1); a `domain` record in a project; a file a pack may not hold (§9.1); a malformed `pack.toml` (§9.2) | error |
 | Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
-| A cycle through `parent` | finding **S2** (error severity) |
-| Duplicate names among sibling elements, within one element's ports, or among views | finding **S3** (warning) |
+| A cycle through `parents` | finding **S2** (error severity), once per group of elements that contain each other |
+| Duplicate names among one parent's children (or among top-level elements), within one element's ports, or among views | finding **S3** (warning) |
 | A `positions` entry for an element not in the view | finding **S4** (warning) |
 | A connection whose `from` doesn't produce or whose `to` doesn't consume | finding **S5** (error severity) |
 | An element with both children and bindings | finding **S6** (error severity) |
@@ -582,7 +607,7 @@ Two outcomes are distinguished:
 | Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
 | A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
-| A connection's kinds outside one of its ports' kinds, or lacking a kind the port requires (`must`) | finding **G1** |
+| A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A connection without the kinds of the protocol message it implements | finding **G2** |
 | An element whose port plays a protocol role, without every kind in the role's `role.<r>.kinds` | finding **G3** |
 | A port, connection or project protocol message of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
@@ -847,7 +872,7 @@ These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
   a pack when it is first needed
 - pairing a response with the request it answers
 
-v1 covers containment (`parent`), typed connections with kinds (including dependencies),
+v1 covers containment (`parents`), typed connections with kinds (including dependencies),
 protocols as constraints on them, named types, kinds and invariants.
 
 ## 12. Open questions

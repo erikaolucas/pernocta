@@ -3,7 +3,7 @@ from __future__ import annotations
 import dataclasses
 from pathlib import Path
 
-from pernocta.model import Element, Interval, Model, Port
+from pernocta.model import Element, Interval, Model, NameSet, Port
 from pernocta.store import ModelStore
 from pernocta.store.files import HEADER
 
@@ -11,7 +11,9 @@ from pernocta.store.files import HEADER
 def test_write_then_load_round_trip(empty_project: Path) -> None:
     store = ModelStore(empty_project)
     model = Model(
-        elements={"E-AAAAAAAA": Element(id="E-AAAAAAAA", name="app", kind="system")},
+        elements={
+            "E-AAAAAAAA": Element(id="E-AAAAAAAA", name="app", kinds=NameSet.exactly("system"))
+        },
         ports={
             "P-AAAAAAAA": Port(
                 id="P-AAAAAAAA",

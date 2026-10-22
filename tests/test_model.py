@@ -6,9 +6,11 @@ from pernocta.model import Connection, Element, Interval, Model, Port
 def _model() -> Model:
     elements = {
         "E-SYSTEM00": Element(id="E-SYSTEM00", name="quakelog"),
-        "E-STORE000": Element(id="E-STORE000", name="event_store", parent="E-SYSTEM00"),
-        "E-SYNC0000": Element(id="E-SYNC0000", name="sync", parent="E-SYSTEM00"),
-        "E-SQL00000": Element(id="E-SQL00000", name="sql", parent="E-STORE000"),
+        "E-STORE000": Element(
+            id="E-STORE000", name="event_store", parents=frozenset({"E-SYSTEM00"})
+        ),
+        "E-SYNC0000": Element(id="E-SYNC0000", name="sync", parents=frozenset({"E-SYSTEM00"})),
+        "E-SQL00000": Element(id="E-SQL00000", name="sql", parents=frozenset({"E-STORE000"})),
     }
     ports = {
         "P-UPSERT00": Port(
@@ -53,10 +55,10 @@ def test_ports_and_connections_indexes() -> None:
 def test_cycles_and_missing_parents_have_no_path() -> None:
     model = Model(
         elements={
-            "E-AAAAAAAA": Element(id="E-AAAAAAAA", name="a", parent="E-BBBBBBBB"),
-            "E-BBBBBBBB": Element(id="E-BBBBBBBB", name="b", parent="E-AAAAAAAA"),
-            "E-CCCCCCCC": Element(id="E-CCCCCCCC", name="c", parent="E-AAAAAAAA"),
-            "E-DDDDDDDD": Element(id="E-DDDDDDDD", name="d", parent="E-MISSING0"),
+            "E-AAAAAAAA": Element(id="E-AAAAAAAA", name="a", parents=frozenset({"E-BBBBBBBB"})),
+            "E-BBBBBBBB": Element(id="E-BBBBBBBB", name="b", parents=frozenset({"E-AAAAAAAA"})),
+            "E-CCCCCCCC": Element(id="E-CCCCCCCC", name="c", parents=frozenset({"E-AAAAAAAA"})),
+            "E-DDDDDDDD": Element(id="E-DDDDDDDD", name="d", parents=frozenset({"E-MISSING0"})),
         }
     )
     assert model.in_cycle("E-AAAAAAAA")
