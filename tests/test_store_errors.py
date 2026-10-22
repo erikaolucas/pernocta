@@ -63,21 +63,25 @@ def test_interval_rules(empty_project: Path) -> None:
 
 
 def test_custom_names_and_type_records(empty_project: Path) -> None:
-    _write(empty_project, "kinds.toml", '[[kind]]\nname = "repository"\nrefines = "component"\n')
+    _write(
+        empty_project,
+        "kinds.toml",
+        '[[kind]]\nname = "repository"\nrefines = [\n  "component",\n]\n',
+    )
     _write(
         empty_project,
         "types.toml",
-        '[[type]]\nname = "custom.t"\nrefines = "a"\ndefinition = "b"\n',
+        '[[type]]\nname = "custom.t"\nrefines = [\n  "a",\n]\ndefinition = "b"\n',
     )
     _write(
         empty_project,
         "protocols.toml",
         '[[protocol]]\nname = "custom.p"\nrefines = "call"\nroles = [\n  "a",\n]\nmessages = [\n'
-        '  { name = "m", from = "a", to = "a", sync = true, type = "any" },\n]\n',
+        '  "m",\n]\nmessage.m = { from = "a", to = "b", type = "any" }\n',
     )
     problems = _problems(empty_project)
     assert any("'repository' is outside the namespace of 'custom'" in p for p in problems)
-    assert any("exactly one of `refines`" in p for p in problems)
+    assert any("abstract (`refines`) or an alias (`definition`), not both" in p for p in problems)
     assert any("must include @<version>" in p for p in problems)
 
 

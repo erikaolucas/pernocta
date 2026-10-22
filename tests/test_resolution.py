@@ -54,8 +54,9 @@ def chosen(result: ProjectResult) -> dict[str, str]:
 
 
 def findings(result: ProjectResult) -> list[Finding]:
-    """Everything but K11: testkit's binding domain has no implementation before slice 2."""
-    return [f for f in result.findings if f.code != "K11"]
+    """Everything but K11 and K13: testkit's binding domain has no implementation before
+    slice 2, and these projects list packs without using their names."""
+    return [f for f in result.findings if f.code not in ("K11", "K13")]
 
 
 def codes(result: ProjectResult) -> list[tuple[str, str]]:
@@ -139,7 +140,7 @@ def test_packs_that_are_not_installed(packs: Path, empty_project: Path) -> None:
         project(
             empty_project,
             'absent = "*"\ntestkit = "*"\n',
-            '[[kind]]\nname = "custom.k"\nrefines = "testkit_more.worker"\n',
+            '[[kind]]\nname = "custom.k"\nrefines = [\n  "testkit_more.worker",\n]\n',
         ),
         packs,
     )
@@ -264,7 +265,7 @@ def test_the_example_project(packs: Path) -> None:
 
 def test_a_chosen_pack_that_fails_to_load(packs: Path, empty_project: Path) -> None:
     root = install(packs, "testkit", "0.1.0")
-    (root / "kinds.toml").write_text('[[kind]]\nname = "other.k"\nrefines = "unit"\n')
+    (root / "kinds.toml").write_text('[[kind]]\nname = "other.k"\n')
     result = load_project(project(empty_project, 'testkit = "*"\n'), packs)
     [failure] = [f for f in result.findings if f.code == "K7"]
     assert failure.severity == "error"

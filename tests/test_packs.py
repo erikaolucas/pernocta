@@ -41,7 +41,12 @@ def test_testkit_loads_without_findings() -> None:
         "0.1.0",
         True,
     )
-    assert sorted(pack.kinds) == ["testkit.component", "testkit.queue"]
+    assert sorted(pack.kinds) == [
+        "testkit.component",
+        "testkit.interrupt",
+        "testkit.queue",
+        "testkit.wait",
+    ]
     queue = pack.kinds["testkit.queue"]
     assert queue.icon == "icons/queue.svg"
     assert queue.attrs == {
@@ -51,14 +56,14 @@ def test_testkit_loads_without_findings() -> None:
     assert pack.domains["testkit.schema"].capabilities == {"set", "type_source"}
     assert sorted(pack.protocols) == ["testkit.call@1", "testkit.feed@1", "testkit.import@1"]
     assert str(pack.locations["kind", "testkit.queue"]) == (
-        "testkit/0.1.0/kinds.toml:9 [testkit.queue]"
+        "testkit/0.1.0/kinds.toml:22 [testkit.queue]"
     )
 
 
 def test_names_must_be_in_the_pack_namespace(testkit_copy: Path) -> None:
     kinds = testkit_copy / "kinds.toml"
     kinds.write_text(
-        kinds.read_text(encoding="utf-8") + '\n[[kind]]\nname = "other.thing"\nrefines = "unit"\n',
+        kinds.read_text(encoding="utf-8") + '\n[[kind]]\nname = "other.thing"\n',
         encoding="utf-8",
     )
     [problem] = _problems(lambda: load_pack(testkit_copy))
@@ -149,7 +154,7 @@ def test_icons_are_checked(testkit_copy: Path) -> None:
         ),
         (
             "K1",
-            "testkit/0.1.0/kinds.toml:9 [testkit.queue].icon",
+            "testkit/0.1.0/kinds.toml:22 [testkit.queue].icon",
             "icon is not a graphics-only SVG, so it is not used: element <script> is not allowed",
         ),
     ]
@@ -174,7 +179,7 @@ def test_project_kinds_may_have_icons(empty_project: Path) -> None:
     _write_model(
         empty_project,
         "kinds.toml",
-        '[[kind]]\nname = "custom.thing"\nrefines = "unit"\nicon = "pernocta/icons/thing.svg"\n',
+        '[[kind]]\nname = "custom.thing"\nicon = "pernocta/icons/thing.svg"\n',
     )
     codes = [f.code for f in ModelStore(empty_project).load().findings]
     assert "D7" in codes

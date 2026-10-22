@@ -1,12 +1,13 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 4 (2026-10-17).** This is the concrete format that ADRs
+> **Status: draft v1, revision 6 (2026-10-22).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
 > [0010](../decisions/0010-tool-written-model-files.md),
-> [0013](../decisions/0013-ports-parents-isolation.md) and
-> [0014](../decisions/0014-packs.md) decided, revised by the 2026-10-14 review
+> [0013](../decisions/0013-ports-parents-isolation.md),
+> [0014](../decisions/0014-packs.md), [0015](../decisions/0015-kinds-graphs-invariants.md) and
+> [0016](../decisions/0016-connections-describe-themselves.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -18,6 +19,23 @@
 > slice of quakelog. pernocta's store loads it with no findings and re-renders every model
 > file byte for byte (`tests/test_store_example.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 6 changes** ([ADR 0016](../decisions/0016-connections-describe-themselves.md)):
+- Connections hold their own payload `type`, and name the `message` they implement when
+  they name a protocol; `carries.<message>` is gone (§3.3).
+- Protocols list `messages` by name, like `roles`, and describe them in `message.<m>`
+  tables `{ from, to, kinds, type }`; roles likewise in `role.<r> = { kinds }`, replacing
+  `role_kinds.<role>`. `sync` is gone: waiting is a connection kind (§3.5).
+
+**Revision 5 changes** ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)):
+- `kinds`, an interval of sets of connection kinds, replaces `kind` on ports, connections
+  and protocol messages; `unknown` is no longer a value (§2.3, §3.2, §3.3, §3.5).
+- `affected_by.<kind>`: one list per connection kind (§3.2).
+- `kind` records gain `applies_to` and `includes`; `refines` becomes a set on `kind` and
+  `type` records (§3.6, §3.7).
+- Protocols gain `role_kinds.<role>` (§3.5).
+- `invariant` (`invariants.toml`) replaces `isolation` (§3.8).
+- `[conventions.kinds]` in `pernocta.toml` (§8).
 
 **Revision 4 changes** ([ADR 0014](../decisions/0014-packs.md)):
 - Packs replace plugins (§9): directories of the same records, plus a `pack.toml` manifest,
@@ -63,7 +81,7 @@ pernocta/
   .gitignore                       # ".cache/"
   requirements/R-XXXXXXXX-slug.md  # §7, hand-editable
   model/                           # §2–§5, written by pernocta only
-    elements.toml  ports.toml  connections.toml  views.toml  isolations.toml
+    elements.toml  ports.toml  connections.toml  views.toml  invariants.toml
     protocols.toml kinds.toml  types.toml
   types/                           # type sources pernocta writes (ADR 0011)
   icons/                           # SVG icons for the project's kinds (§3.6)
@@ -77,7 +95,7 @@ pernocta/
 | `ports.toml` | `port` | `id` (`P-`) |
 | `connections.toml` | `connection` | `id` (`C-`) |
 | `views.toml` | `view` | `id` (`V-`) |
-| `isolations.toml` | `isolation` | `id` (`I-`) |
+| `invariants.toml` | `invariant` | `id` (`I-`) |
 | `protocols.toml` | `protocol` (project-local definitions) | `name` |
 | `kinds.toml` | `kind` (project-local definitions) | `name` |
 | `types.toml` | `type` (project-local named types) | `name` |
@@ -111,9 +129,8 @@ pernocta/
 - The first segment is the pack that defines the name (`python.call`, `python.import`,
   `sql.sqlite`), or `custom` for the project's own (`custom.usgs_fdsn_event`).
 - Single-segment names belong to the core or to the pack with that ID:
-  - the core vocabulary ([ADR 0013](../decisions/0013-ports-parents-isolation.md) §6): the
-    types `any` and `nothing`, the element kind `unit`, the connection kinds `trigger`,
-    `data` and `unknown`, and the virtual input `unmodelled`
+  - the core vocabulary ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §4): the types `any` and `nothing`, the element kind
+    `unit`, the connection kinds `trigger` and `data`, and the virtual input `unmodelled`
   - a pack's own ID, such as the protocol `http` from the pack `http`
 - **No pack may take a core name, `custom` or `path` as its ID**, so pack names never
   collide with the core's, the project's or the `path` binding scheme.
@@ -145,6 +162,8 @@ aliases on input (CLI and MCP arguments), but **files** must hold canonical IDs.
 
 A field that is not written has its default. For every set-valued, interval or type field,
 the default is ⊤, "anything" ([ADR 0008](../decisions/0008-declarations-denote-sets.md)).
+For an interval that means `[⊥, ⊤]`: anything is possible, and nothing is known. An absent
+port type is not "accepts anything", which is written `{ exact = "any" }` (types.md T-11).
 The writer never writes a field whose value equals its default, so each model has exactly
 one canonical form.
 
@@ -165,11 +184,15 @@ It is written as an inline table with these keys, in this order:
 - An interval with no bounds and no basis is ⊤, and is not written at all.
 - `{ basis = "open" }` alone is valid: no knowledge, on purpose.
 - **The bound values depend on the field:**
-  - type fields (port `type`, connection `carries.*`) hold type expressions
+  - type fields (port `type`, connection `type`) hold type expressions
     ([types.md §2](types.md#2-type-expressions))
   - `protocol` fields hold protocol values (§2.4)
   - `role` fields hold role names
   - version fields hold version values (§2.4)
+  - `kinds` fields hold **sets of kind names**, as inline arrays:
+    `{ exact = ["data", "trigger"] }`, or `{ must = ["data"], may = ["data", "trigger"] }`.
+    `must` must be within `may`. Absent is `[∅, ⊤]`: no kind is known, and any is possible
+    ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2)
 - The writer stores each value's canonical rendering, which is how "`must = may`" is
   decided.
 
@@ -213,10 +236,10 @@ Columns:
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `id` | `E-` ID | yes | |
-| `kind` | registry name | | Element kind (built in, from a pack, or from `kinds.toml`). Default `unit` |
+| `kind` | registry name | | Element kind: a `kind` whose `applies_to` includes `element` (from a pack or `kinds.toml`). Default `unit` |
 | `name` | name | yes | Unique among siblings |
 | `parent` | `E-` id | | Containing element. Absent means top level. Must not form a cycle |
-| `language` | registry name | | Implementation language: a language pack's ID |
+| `language` | registry name | | Implementation language: a domain that a pack declares with the `binding` capability (§3.10), normally the language pack's ID |
 | `language_version` | interval of versions | | Versions of `language` the element works with |
 | `version` | interval of versions | | The element's own version, typically for externals and libraries |
 | `phases` | set of `build`, `load`, `run` | | When the element exists or runs. Absent means all |
@@ -231,7 +254,7 @@ link or include protocol (types.md T-1). Glue code that belongs to no child (wir
 ### 3.2 `port`
 
 A port has one job, in one direction (types.md T-4): it either produces or consumes, with
-one kind and one type.
+one type. Its `kinds` bound the connections it can take part in.
 
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
@@ -239,11 +262,11 @@ one kind and one type.
 | `element` | `E-` id | yes | The element that owns the port: a leaf, or a parent during top-down modelling (§3.9) |
 | `name` | name | yes | Unique within its element |
 | `direction` | `produces` or `consumes` | yes | |
-| `kind` | `trigger`, `data` or `unknown` | | Default `unknown`: some kind, not yet decided |
+| `kinds` | interval of connection kinds | | The kinds of connection this port can take part in (§2.3). Default `[∅, ⊤]` |
 | `protocol` | interval of protocols | | Default ⊤: the most general port (partial-knowledge PT2) |
 | `role` | interval of role names | | The protocol role this port plays. Default ⊤ |
-| `type` | interval of types | | What the port can produce or consume. Default ⊤. A pure trigger has type `nothing` |
-| `affected_by` | set of `P-` ids and `unmodelled` | | Producing ports only: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) that may affect this output, and `unmodelled` for anything the model doesn't show. **Absent means every input of the element plus `unmodelled`**, which promises nothing |
+| `type` | interval of types | | What the port can produce or consume. Default `[⊥, ⊤]`: nothing known (types.md T-11); a port that accepts anything says `{ exact = "any" }`. A pure trigger has type `nothing` |
+| `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind may continue to this output, and `unmodelled` for anything the model doesn't show. **For each kind, absent means every input of the element plus `unmodelled`**, which promises nothing; `[]` means none. A dotted kind name is quoted: `affected_by."concurrency.wait"` |
 | `attrs.<key>` | per protocol | | Protocol-defined attributes |
 
 ### 3.3 `connection`
@@ -253,16 +276,17 @@ one kind and one type.
 | `id` | `C-` ID | yes | |
 | `from` | `P-` id | yes | A producing port |
 | `to` | `P-` id | yes | A consuming port |
-| `kind` | `trigger`, `data` or `unknown` | | Default `unknown`. Must fit both ports' kinds |
-| `protocol` | interval of protocols | | Narrowed by both ports' protocols (an equality constraint, partial-knowledge §4). Default ⊤ |
+| `kinds` | interval of connection kinds | | Which kinds' graphs the connection is an edge of (§2.3). Must lie within both ports' kinds, and include the kinds of the message it implements. Default `[∅, ⊤]` |
+| `type` | interval of types | | What *actually* crosses the connection (types.md §1). Must lie within the producing port's type, is graded against the consuming port's, and must be a subtype of its message's type. Default `[⊥, ⊤]` |
+| `protocol` | interval of protocols | | Optional: the protocol the connection implements, narrowed by both ports' protocols (an equality constraint, partial-knowledge §4). A connection without one is a custom connection that no protocol constrains |
+| `message` | name | with `protocol` | The protocol message this connection implements: required when the connection names a protocol, and only then. It is what maps a protocol onto the graph |
 | `phase` | `build`, `load` or `run` | | When the connection is used. Absent means any |
-| `carries.<message>` | interval of types | | What *actually* crosses in that protocol message (types.md §1). Must lie within the message's protocol type. Absent means ⊤, narrowed by derivation |
 | `attrs.<key>` | per protocol | | Protocol-defined attributes |
 
 Connections always join two ports, from a producing one to a consuming one. There is no
 form that joins elements directly ([ADR 0010](../decisions/0010-tool-written-model-files.md)).
-A request and its response are two connections. Linking a response to its request is not
-part of v1.
+A request and its response are two connections, each implementing its own message. Which
+response answers which request is not recorded in v1.
 
 ### 3.4 `view`
 
@@ -284,9 +308,34 @@ Packs provide most protocols. A project defines its own in `protocols.toml`.
 | `over` | protocol value | | The protocol this one is carried over |
 | `version_scheme` | registry name | | How this protocol's versions are ordered |
 | `compatibility` | `exact`, `semver`, `range` | | How versions on the two sides are compared |
-| `roles` | set of names | yes | |
-| `messages` | list of `{ name, from, to, kind, sync, type }` | yes | `from` and `to` are role names; `kind` is `trigger`, `data` or `unknown`; `sync` (bool) says whether the sender waits for a later message; `type` is the message's type expression, often abstract (`request`, `response`, `error`, from a pack) |
+| `roles` | set of names | yes | The protocol's roles |
+| `messages` | set of names | yes | The protocol's messages. Their order is in `sequence` |
 | `sequence` | string | | Allowed message orders (grammar below). Default: any order |
+| `role.<r>` | `{ kinds }` | | What elements playing role *r* must be: `kinds`, element kinds each must have, all of them |
+| `message.<m>` | `{ from, to, kinds, type }` | | What connections implementing message *m* must be. `from` and `to` are the roles of the producing and consuming ports; `kinds` are connection kinds each must have, all of them; `type` is a type each payload must be a subtype of (absent: `any`). Every key is optional |
+
+A `role.<r>` or `message.<m>` for a name the protocol doesn't list, or a message naming a
+role it doesn't list, is an error. A message's possible outcomes (a result, a refusal, an
+error) are values of its one type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)). For example:
+
+```toml
+[[protocol]]
+name = "custom.usgs_fdsn_event@2"
+over = "http@1.1"
+version_scheme = "semver"
+compatibility = "semver"
+roles = [
+  "client",
+  "server",
+]
+messages = [
+  "query",
+  "results",
+]
+sequence = "query . results"
+message.query = { from = "client", to = "server", kinds = ["data", "trigger"], type = "messaging.request" }
+message.results = { from = "server", to = "client", kinds = ["data"], type = "custom.usgs_events_documented | messaging.error" }
+```
 
 Sequence grammar:
 
@@ -305,7 +354,9 @@ Packs provide most kinds. A project defines its own in `kinds.toml`.
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `name` | registry name | yes | In the owner's namespace (§2.1) |
-| `refines` | registry name | yes | The kind it refines (`unit` at the top) |
+| `applies_to` | set of `element` and `connection` | | What the kind describes. Absent means both |
+| `refines` | set of kinds | | The kinds it refines. Element kinds refine `unit` implicitly; connection kinds may be roots |
+| `includes` | set of kinds | | Kinds that are this kind, listed from here: a named union of kinds this owner may not own. It holds only in the registry that loads it |
 | `icon` | path | | An SVG file, relative to the owner's root: the pack's directory, or the project root (`pernocta/icons/…`). It must be graphics only (§9.3) |
 | `description` | string | | |
 | `attrs.<key>` | `{ type, default }` | | An attribute this kind gives meaning to. `type` is a type expression; `default`, if present, is an attribute value (a scalar or an interval) for elements that omit it |
@@ -315,39 +366,58 @@ For example:
 ```toml
 [[kind]]
 name = "testkit.queue"
-refines = "testkit.component"
+applies_to = [
+  "element",
+]
+refines = [
+  "testkit.component",
+]
 icon = "icons/queue.svg"
 description = "Holds messages until they are taken."
 attrs.capacity = { type = "testkit.count", default = 16 }
 attrs.ordered = { type = "testkit.flag" }
 ```
 
-Checking elements' `attrs.*` against these declarations comes with the graded checks.
-Roles, invariants and verification hooks are deferred (§11).
+Kinds form hierarchies through `refines` and `includes`: a thing of kind *x* is also every
+kind *x* refines, and every kind that includes *x* (ADR 0015 §1). A kind inherits the
+`attrs.*` declarations of all of them: one attribute declared by several must satisfy all
+their types, and conflicting defaults are an error unless the kind declares its own
+(ADR 0015 §8). Checking elements' `attrs.*` against these declarations comes with the
+graded checks. Roles and verification hooks are deferred (§11).
 
 ### 3.7 `type`
 
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `name` | registry name | yes | In the owner's namespace (§2.1) |
-| `refines` | registry name | | For an abstract type: the named type it refines |
+| `refines` | set of type names | | For an abstract type: the named types it refines |
 | `definition` | type | | For an alias: the type expression it stands for |
 
-Exactly one of `refines` or `definition` is present.
+A type with a `definition` is an alias, and has no `refines`. One without is abstract: a
+name in the hierarchy of payload types, refining any number of others.
 
-### 3.8 `isolation`
+### 3.8 `invariant`
 
-A constraint that no path exists between two elements or ports in one of the two graphs
-([ADR 0013](../decisions/0013-ports-parents-isolation.md) §5). Isolation is never filtered
-by type.
+A property of paths in one connection kind's graph
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §6). A connection is an edge of
+kind *k*'s graph when its kinds include *k* or a kind that refines it; a path passes
+through an element from an input to an output whose `affected_by.<k>` lists it. Invariants
+are never filtered by type.
 
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `id` | `I-` ID | yes | |
-| `from` | `E-` or `P-` id | yes | The source side: an element (with all its descendants) or a port |
-| `to` | `E-` or `P-` id | yes | The target side, likewise |
-| `kind` | `trigger` or `data` | yes | `trigger`: **from does not cause to**. `data`: **to is independent of from** |
-| `satisfies` | set of requirement references | | Requirements this isolation formalises |
+| `kind` | connection kind | yes | The graph |
+| `shape` | `no_path` or `no_cycle` | yes | |
+| `from` | set of `E-` and `P-` ids | for `no_path` | No path may start at one of these, an element (with its descendants) or a port, and end at one in `to` |
+| `to` | set of `E-` and `P-` ids | for `no_path` | |
+| `within` | set of `E-` and `P-` ids | for `no_cycle` | No path among these may return to where it started |
+| `unless_through` | set of `E-` and `P-` ids | | Paths through one of these are allowed |
+| `satisfies` | set of requirement references | | Requirements the invariant formalises |
+
+- `no_path` is isolation: over `trigger` "A does not cause B", over `data` "B is
+  independent of A". With `unless_through` it is `only-via`.
+- `no_cycle` over a waiting kind is deadlock freedom.
 
 ### 3.9 Ports of parents (derived)
 
@@ -360,8 +430,8 @@ never stored:
 - **A child's unconnected ports are exposed by no parent.**
 - **A port a parent owns directly is always exposed by that parent,** even when
   unconnected. It is reported as not yet delegated to a child (S7).
-- **A parent's input-to-output relation is composed** from its children's `affected_by`
-  lists along their internal connections.
+- **A parent's input-to-output relation is composed, per connection kind,** from its
+  children's `affected_by.<kind>` lists along their internal connections of that kind.
 - **A port a parent owns directly takes part in that composition** as follows. As an output,
   its `affected_by` list holds if it has one (finding S9), naming consuming ports of the
   parent or of elements inside it by ID. Without a list, every input of the parent and
@@ -410,11 +480,11 @@ id = "P-W4C2CD3J"
 element = "E-85SYEMAH"
 name = "results"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 role = { exact = "server" }
 type = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
-affected_by = [
+affected_by.data = [
   "P-QK3RZN04",
   "unmodelled",
 ]
@@ -427,27 +497,33 @@ definition = "json:@pernocta/types/usgs_events.schema.json#/$defs/observed"
 ```
 
 The decoder imports two classes from pydantic. The connection, not the ports, says exactly
-what crosses:
+what crosses, and which message of the import protocol it implements:
 
 ```toml
 [[connection]]
 id = "C-P1J5S9FP"
 from = "P-FV6830FG"
 to = "P-7FN4CQSA"
-kind = "data"
+kinds = { exact = ["data"] }
+type = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
 protocol = { exact = "python.import@>=3.12" }
+message = "provide"
 phase = "load"
-carries.provide = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
 ```
 
-An isolation: the database never causes the CLI to act.
+An invariant: the database never causes the CLI to act.
 
 ```toml
-[[isolation]]
+[[invariant]]
 id = "I-4K7Q9MZ2"
-from = "E-X83MCHW3"
-to = "E-C1T3GKQ2"
 kind = "trigger"
+shape = "no_path"
+from = [
+  "E-X83MCHW3",
+]
+to = [
+  "E-C1T3GKQ2",
+]
 ```
 
 ## 5. Canonical form of model files
@@ -460,13 +536,13 @@ exactly one byte representation.
 | C1 | UTF-8 without a byte-order mark; LF line endings; a final newline; no tabs; no trailing whitespace |
 | C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md, version 1.` No other comments anywhere |
 | C3 | Records appear as `[[<type>]]` blocks, sorted by key (`id` or `name`) in code-point order, separated by exactly one blank line |
-| C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then `carries.<message>` lines sorted by message name; then `attrs.<key>` lines sorted by key. Fields equal to their default are omitted (§2.2) |
+| C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then the dotted tables, each in the order of §3 and sorted by key within it (`affected_by.<kind>`, `role.<r>`, `message.<m>`, `attrs.<key>`). Fields equal to their default, and dotted entries with nothing in them, are omitted (§2.2) |
 | C5 | Keys are bare (`[A-Za-z0-9_-]+`) where possible, otherwise basic-quoted |
 | C6 | A string is a **literal string** (`'…'`) if it contains `"` but no `'` and no control characters. Otherwise it is a **basic string** (`"…"`) with these escapes: `\"` `\\` `\b` `\t` `\n` `\f` `\r`, and `\uXXXX` (upper-case hex) for other characters below U+0020 and U+007F. Everything else is written as UTF-8. Multi-line strings are never used |
 | C7 | Integers are decimal, with no sign for non-negatives and no underscores. Floats use the shortest representation that round-trips (Python `repr`). `inf` and `nan` are not allowed. Booleans are `true` / `false` |
-| C8 | Arrays: empty arrays are omitted, except where the empty set is not the default: `affected_by = []` ("affected by nothing") differs from an absent `affected_by` ("affected by every input and `unmodelled`"). Otherwise each array is multi-line: `key = [`, then each item on its own line indented two spaces and followed by a comma, then `]` on its own line |
+| C8 | Arrays: empty arrays are omitted, except where the empty set is not the default: `affected_by.data = []` ("affected by nothing") differs from an absent `affected_by.data` ("affected by every input and `unmodelled`"). Arrays inside inline tables (`kinds = { exact = ["data"] }`) are written on one line. Otherwise each array is multi-line: `key = [`, then each item on its own line indented two spaces and followed by a comma, then `]` on its own line |
 | C9 | `set` arrays are sorted by each item's emitted text (code-point order); `list` arrays keep their order |
-| C10 | Inline tables (intervals and array items) are written `{ k = v, k2 = v2 }`, keys in the order defined for that table, one space inside the braces, `, ` between entries |
+| C10 | Inline tables (intervals, array items, and the values of `role.<r>`, `message.<m>` and `attrs.<key>`) are written `{ k = v, k2 = v2 }`, keys in the order defined for that table, one space inside the braces, `, ` between entries |
 | C11 | Type expressions and domain values are stored in their canonical text (types.md §2.2). JSON Schemas are written as compact JSON in RFC 8785 (JCS) canonical form |
 
 ## 6. Loading and validation
@@ -479,33 +555,44 @@ Two outcomes are distinguished:
 | Condition | Outcome |
 |---|---|
 | Not UTF-8, invalid TOML, unknown record type or top-level key | error |
-| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both or neither of `refines` and `definition`, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
+| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a connection with a `protocol` but no `message` or the reverse, a protocol's `role.<r>` or `message.<m>` for a name it doesn't list, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
 | Duplicate ID or registry name (across all shards), or a type stored as both file and shard directory | error |
-| Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
 | A name defined outside its owner's namespace (§2.1); a `domain` record in a project; a file a pack may not hold (§9.1); a malformed `pack.toml` (§9.2) | error |
-| Reference to a missing record, requirement section, type-source definition or icon file, or to a name that nothing defines | finding **D7** broken reference (error severity) |
-| A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
-| A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
-| Kinds or protocols that refine each other in a cycle, or types refined or defined through each other | finding **K4** (error severity) |
-| A name of the wrong category, such as a kind refining a domain or an element whose `kind` is a type | finding **K5** (error severity) |
-| An installed pack directory that can't be used, for a pack the project lists or needs: its name doesn't match its manifest, its manifest is invalid, or two builds of one version are installed | finding **K7** (warning). A chosen pack that fails to load is K7 with error severity, and what it provides is *unknown* |
-| A pack that is installed, but whose ranges no installed version satisfies | finding **K8** (error severity), naming each range and where it comes from. What the pack provides is *unknown* |
-| No `packs.lock`, or one out of date (§9.5) | finding **K9** (warning) |
-| A domain capability the pack declares but whose code doesn't implement it, or a pack without code that declares domains | finding **K11** (info): its values are *unknown* |
-| Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
-| A locked version that isn't installed, or whose content differs from the lock (§9.5) | finding **K10** (error severity) |
-| A domain used for something it doesn't declare (§3.10): a version value without `version_scheme`, a binding without `binding`, a value in a type without `set`, a type reference without `type_source` | finding **K6** (error severity) |
+| Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
 | A cycle through `parent` | finding **S2** (error severity) |
 | Duplicate names among sibling elements, within one element's ports, or among views | finding **S3** (warning) |
 | A `positions` entry for an element not in the view | finding **S4** (warning) |
-| A `carries` key that isn't a message of the connection's protocol | finding (warning) |
 | A connection whose `from` doesn't produce or whose `to` doesn't consume | finding **S5** (error severity) |
 | An element with both children and bindings | finding **S6** (error severity) |
 | A port owned by an element that has children: not yet delegated to a child | finding **S7** (info) |
-| `affected_by` on a consuming port, or naming anything but `unmodelled` and consuming ports of the same element (or of elements inside it) | finding **S8** (warning) |
+| `affected_by` on a consuming port, a list naming anything but `unmodelled` and consuming ports of the same element (or of elements inside it), or a list for a kind the port can't carry | finding **S8** (warning) |
 | `affected_by` on a port owned by an element that has children: a claim no code backs until the port is delegated | finding **S9** (warning) |
+| Reference to a missing record, requirement section, type-source definition or icon file, to a name that nothing defines, or to a message the connection's protocol doesn't have | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
-| An `attrs.*` key, domain value, type reference or binding whose pack isn't installed, or doesn't implement it | finding (info): unvalidated, treated as *unknown* (P14), never as an error |
+| A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
+| A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
+| Kinds or protocols that refine each other in a cycle, or types refined or defined through each other | finding **K4** (error severity) |
+| A name of the wrong category or sort, such as a kind refining a domain, an element whose `kind` is a type, or a connection's `kinds` naming an element kind | finding **K5** (error severity) |
+| A domain used for something it doesn't declare (§3.10): a version value without `version_scheme`, a binding without `binding`, a value in a type without `set`, a type reference without `type_source` | finding **K6** (error severity) |
+| An installed pack directory that can't be used, for a pack the project lists or needs: its name doesn't match its manifest, its manifest is invalid, or two builds of one version are installed | finding **K7** (warning). A chosen pack that fails to load is K7 with error severity, and what it provides is *unknown* |
+| A pack that is installed, but whose ranges no installed version satisfies | finding **K8** (error severity), naming each range and where it comes from. What the pack provides is *unknown* |
+| No `packs.lock`, or one out of date (§9.5) | finding **K9** (warning) |
+| A locked version that isn't installed, or whose content differs from the lock (§9.5) | finding **K10** (error severity) |
+| A domain capability the pack declares but whose code doesn't implement it, or a pack without code that declares domains | finding **K11** (info): its values are *unknown* |
+| Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
+| A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
+| A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
+| A connection's kinds outside one of its ports' kinds, or lacking a kind the port requires (`must`) | finding **G1** |
+| A connection without the kinds of the protocol message it implements | finding **G2** |
+| An element whose port plays a protocol role, without every kind in the role's `role.<r>.kinds` | finding **G3** |
+| A port, connection or project protocol message of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
+| A name, domain value, type reference or binding from a pack that isn't available, or whose domain isn't implemented | no finding of its own: it is *unknown* (P14), and the pack's K2 or the capability's K11 says why |
+
+**Graded findings (G).** Kinds are closed world, closed upwards through the hierarchy
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2). A problem that holds for every
+set of kinds the intervals allow is an error; one that holds for only some is a possible
+problem: a warning, or info when the doubt is an open decision (`basis = "open"`), as in
+partial-knowledge §5. Absent kinds are `[∅, ⊤]`, so they make problems possible.
 
 A git merge can leave dangling references, duplicate names or duplicate IDs. Duplicate IDs
 are resolved by the merge driver (ADR 0003); the rest are findings, so a merged model
@@ -540,7 +627,7 @@ requirement (structure-format §10). Forward links are the source of truth.
 
 ```markdown
 <!-- pernocta:begin implemented-by (generated from model/, do not edit) -->
-- [E-D70BVZM8](../model/elements.toml) event_store (repository), section [Options](#options)
+- [E-D70BVZM8](../model/elements.toml) event_store (custom.repository), section [Options](#options)
 <!-- pernocta:end implemented-by -->
 ```
 
@@ -579,6 +666,7 @@ where they apply, without the model-file header.
 | `[packs]` | table: pack ID → version range | The packs this project uses directly (§9.1). Their dependencies are resolved automatically |
 | `[pack.<id>]` | table | Configuration of a listed pack, validated by that pack |
 | `[integration.<id>]` | table | Integration configuration (§9) |
+| `[conventions.kinds]` | table: connection kind → set of kinds | Whatever has the key kind must also have these: `trigger = ["data"]` makes every trigger also data ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §7) |
 | `[unmapped] exclude` | set of globs | Paths never reported as unmapped |
 | `[exports] dir` | path | Export directory, relative to `pernocta/`. Default `"exports"` |
 | `[model.shards]` | table: record type → int | Shard key length *k* (§1). Absent or `0` means a single file |
@@ -635,7 +723,7 @@ domains, with icons, type-source files, integration manifests and optional code
   1.` A non-canonical pack file is reported (S1); pernocta never rewrites pack files.
 - **Names** in a pack's files are in the pack's namespace (§2.1).
 - **Paths** (`icon`, `@<path>` in type sources) resolve against the pack's directory.
-- **A pack may not hold** elements, ports, connections, views or isolations, or any other
+- **A pack may not hold** elements, ports, connections, views or invariants, or any other
   `.toml` file at its root. A `code/` directory without `[code]`, or `[code]` without a
   `code/` directory, is an error.
 
@@ -736,7 +824,9 @@ hash = "sha256:…"
   *parsed* data, whatever the file syntax. Schemas for the front matter, `pernocta.toml` and
   integration manifests follow when the core reads those files.
 - **`format` changes with any change to core fields.** Unknown core fields are errors, so
-  even an added optional field is incompatible with older readers.
+  even an added optional field is incompatible with older readers. Until format 1 is
+  released, its draft revisions (listed at the top) change fields without changing
+  `format`.
   - pernocta refuses to load a newer format.
   - `pernocta migrate` upgrades older formats, writing canonical files.
 - **Packs version their own kinds and attribute declarations, protocols, domains, abstract
@@ -745,18 +835,20 @@ hash = "sha256:…"
 ## 11. Deferred (not in v1)
 
 These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
-- constraint relations other than isolation (`only-via`, `ordered-before`)
+- invariant shapes other than `no_path` and `no_cycle` (`forbids` on single edges,
+  `ordered-before`)
 - three-or-more-role connectors and `plays-role`
 - building-block roles, invariants and verification hooks on kinds (from pack code, once a
   declaring record exists for them: [ADR 0014](../decisions/0014-packs.md) §4)
 - execution contexts and concurrency attributes
 - lifecycle statuses and `notes` (D-2, D-5)
 - the remaining structural relations (`allocated_to`, `owns`, `specializes`,
-  `instantiates`, `produces`, `derives_from`, `replaces`). They are connection types, and
-  each gets its protocol when it is first needed
+  `instantiates`, `produces`, `derives_from`, `replaces`). Each becomes a connection kind in
+  a pack when it is first needed
+- pairing a response with the request it answers
 
-v1 covers containment (`parent`), typed protocol connections (including dependencies) and
-named types.
+v1 covers containment (`parent`), typed connections with kinds (including dependencies),
+protocols as constraints on them, named types, kinds and invariants.
 
 ## 12. Open questions
 

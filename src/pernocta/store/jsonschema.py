@@ -42,7 +42,7 @@ def table_schema(
 def record_schema(spec: RecordSpec) -> dict[str, Any]:
     schema = table_schema(spec.fields, spec.dotted, names.REGISTRY_NAME)
     if spec.type == "type":
-        schema["oneOf"] = [{"required": ["refines"]}, {"required": ["definition"]}]
+        schema["not"] = {"required": ["refines", "definition"]}  # abstract or alias
     return schema
 
 

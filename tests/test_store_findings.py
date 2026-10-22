@@ -109,13 +109,13 @@ def test_ports_parents_and_affected_by(empty_project: Path) -> None:
         "ports.toml",
         # P-A..: the parent's own port, listing its child's input (S7, S9, but no S8).
         _P.format(id="P-AAAAAAAA", element="E-AAAAAAAA", name="out", direction="produces")
-        + 'affected_by = [\n  "P-BBBBBBBB",\n]\n\n'
+        + 'affected_by.data = [\n  "P-BBBBBBBB",\n]\n\n'
         # P-B..: a consuming port with affected_by (S8).
         + _P.format(id="P-BBBBBBBB", element="E-BBBBBBBB", name="in", direction="consumes")
-        + 'affected_by = [\n  "unmodelled",\n]\n\n'
+        + 'affected_by.data = [\n  "unmodelled",\n]\n\n'
         # P-C..: lists another element's port and a missing port (S8, D7).
         + _P.format(id="P-CCCCCCCC", element="E-BBBBBBBB", name="out", direction="produces")
-        + 'affected_by = [\n  "P-DDDDDDDD",\n  "P-ZZZZZZZZ",\n  "unmodelled",\n]\n\n'
+        + 'affected_by.data = [\n  "P-DDDDDDDD",\n  "P-ZZZZZZZZ",\n  "unmodelled",\n]\n\n'
         + _P.format(id="P-DDDDDDDD", element="E-CCCCCCCC", name="in", direction="consumes"),
     )
     _write(
@@ -125,27 +125,28 @@ def test_ports_parents_and_affected_by(empty_project: Path) -> None:
         '[[connection]]\nid = "C-AAAAAAAA"\nfrom = "P-DDDDDDDD"\nto = "P-CCCCCCCC"\n',
     )
     assert _findings(empty_project) == [
-        ("D7", Severity.ERROR, "model/ports.toml:22 [P-CCCCCCCC].affected_by"),
+        ("D7", Severity.ERROR, "model/ports.toml:22 [P-CCCCCCCC].affected_by.data"),
         ("S5", Severity.ERROR, "model/connections.toml:4 [C-AAAAAAAA].from"),
         ("S5", Severity.ERROR, "model/connections.toml:4 [C-AAAAAAAA].to"),
         ("S6", Severity.ERROR, "model/elements.toml:4 [E-AAAAAAAA].binds"),
         ("S7", Severity.INFO, "model/ports.toml:4 [P-AAAAAAAA].element"),
         ("S9", Severity.WARNING, "model/ports.toml:4 [P-AAAAAAAA].affected_by"),
         ("S8", Severity.WARNING, "model/ports.toml:13 [P-BBBBBBBB].affected_by"),
-        ("S8", Severity.WARNING, "model/ports.toml:22 [P-CCCCCCCC].affected_by"),
+        ("S8", Severity.WARNING, "model/ports.toml:22 [P-CCCCCCCC].affected_by.data"),
     ]
 
 
-def test_isolation_references(empty_project: Path) -> None:
+def test_invariant_references(empty_project: Path) -> None:
     _write(empty_project, "elements.toml", _E.format(id="E-AAAAAAAA", name="a"))
     _write(
         empty_project,
-        "isolations.toml",
-        '[[isolation]]\nid = "I-AAAAAAAA"\nfrom = "E-AAAAAAAA"\nto = "P-ZZZZZZZZ"\nkind = "data"\n',
+        "invariants.toml",
+        '[[invariant]]\nid = "I-AAAAAAAA"\nkind = "data"\nshape = "no_path"\n'
+        'from = [\n  "E-AAAAAAAA",\n]\nto = [\n  "P-ZZZZZZZZ",\n]\n',
     )
     [finding] = ModelStore(empty_project).load().findings
     assert (finding.code, str(finding.location)) == (
         "D7",
-        "model/isolations.toml:4 [I-AAAAAAAA].to",
+        "model/invariants.toml:4 [I-AAAAAAAA].to",
     )
     assert "port P-ZZZZZZZZ does not exist" in finding.message

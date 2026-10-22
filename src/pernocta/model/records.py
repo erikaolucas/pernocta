@@ -11,12 +11,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal
 
-from pernocta.vocabulary import UNIT, UNKNOWN, ConnectionKind, IsolationKind
+from pernocta.vocabulary import UNIT, KindSort
 
 Basis = Literal["open", "external"]
 Phase = Literal["build", "load", "run"]
 Compatibility = Literal["exact", "semver", "range"]
 Direction = Literal["produces", "consumes"]
+Shape = Literal["no_path", "no_cycle"]  # invariants (ADR 0015 §6)
+SHAPES: tuple[Shape, ...] = ("no_path", "no_cycle")
 # What a pack's code implements for a domain (ADR 0014 §4).
 Capability = Literal["set", "version_scheme", "type_source", "binding"]
 CAPABILITIES: tuple[Capability, ...] = ("set", "version_scheme", "type_source", "binding")
@@ -49,6 +51,33 @@ class Interval:
 
 TOP = Interval()
 
+
+@dataclass(frozen=True, slots=True)
+class NameSet:
+    """An interval of sets of names (ADR 0015 §2): the kinds a thing definitely has (`must`)
+    and may have (`may`). `may = None` is ⊤: any names, including ones defined later."""
+
+    must: frozenset[str] = frozenset()
+    may: frozenset[str] | None = None
+    basis: Basis | None = None
+
+    @classmethod
+    def exactly(cls, *names: str, basis: Basis | None = None) -> NameSet:
+        return cls(frozenset(names), frozenset(names), basis)
+
+    @property
+    def exact(self) -> frozenset[str] | None:
+        """The one set, when both bounds are equal, otherwise None."""
+        return self.must if self.may == self.must else None
+
+    @property
+    def is_top(self) -> bool:
+        """Nothing known: the default for absent kinds."""
+        return not self.must and self.may is None and self.basis is None
+
+
+ANY_NAMES = NameSet()
+
 AttrValue = str | int | float | bool | Interval
 
 
@@ -69,33 +98,36 @@ class Element:
 
 @dataclass(frozen=True, slots=True)
 class Port:
-    """One-way and single-typed (ADR 0013)."""
+    """One-way and single-typed (ADR 0013), with a set of connection kinds (ADR 0015)."""
 
     id: str
     element: str
     name: str
     direction: Direction
-    kind: ConnectionKind = UNKNOWN
+    kinds: NameSet = ANY_NAMES
     protocol: Interval = TOP
     role: Interval = TOP
     type: Interval = TOP
-    # Producing ports of leaves: the inputs that may affect this output, and UNMODELLED.
-    # None (absent) means every input plus UNMODELLED; an empty set means "constant".
-    affected_by: frozenset[str] | None = None
+    # Producing ports: per connection kind, the inputs that may affect this output along
+    # that kind, and UNMODELLED. A kind not listed means every input plus UNMODELLED; an
+    # empty list means none (ADR 0015 §5).
+    affected_by: Mapping[str, frozenset[str]] = field(default_factory=dict[str, frozenset[str]])
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
 @dataclass(frozen=True, slots=True)
 class Connection:
-    """From a producing port to a consuming port."""
+    """From a producing port to a consuming port, with its own kinds and payload type, and,
+    if it implements a protocol, the message it implements (ADR 0016)."""
 
     id: str
     from_port: str
     to_port: str
-    kind: ConnectionKind = UNKNOWN
+    kinds: NameSet = ANY_NAMES
+    type: Interval = TOP
     protocol: Interval = TOP
+    message: str | None = None
     phase: Phase | None = None
-    carries: Mapping[str, Interval] = field(default_factory=dict[str, Interval])
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -115,25 +147,34 @@ class View:
 
 
 @dataclass(frozen=True, slots=True)
+class Role:
+    """What a protocol requires of the elements playing one of its roles (ADR 0016 §2)."""
+
+    kinds: frozenset[str] = frozenset()  # element kinds each must have, all of them
+
+
+@dataclass(frozen=True, slots=True)
 class Message:
-    name: str
-    from_role: str
-    to_role: str
-    sync: bool
-    type: str
-    kind: ConnectionKind = UNKNOWN
+    """What a protocol requires of the connections implementing one of its messages."""
+
+    from_role: str | None = None
+    to_role: str | None = None
+    kinds: frozenset[str] = frozenset()  # connection kinds each must have, all of them
+    type: str | None = None  # a type each payload must be a subtype of; None is `any`
 
 
 @dataclass(frozen=True, slots=True)
 class Protocol:
     name: str
     roles: frozenset[str]
-    messages: tuple[Message, ...]
+    messages: frozenset[str]
     refines: str | None = None
     over: str | None = None
     version_scheme: str | None = None
     compatibility: Compatibility | None = None
     sequence: str | None = None
+    role: Mapping[str, Role] = field(default_factory=dict[str, Role])
+    message: Mapping[str, Message] = field(default_factory=dict[str, Message])
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,11 +187,19 @@ class AttrDecl:
 
 @dataclass(frozen=True, slots=True)
 class Kind:
+    """An element or connection kind: a name in a hierarchy (ADR 0015 §1)."""
+
     name: str
-    refines: str
+    applies_to: frozenset[KindSort] = frozenset()  # empty means both sorts
+    refines: frozenset[str] = frozenset()
+    includes: frozenset[str] = frozenset()  # kinds that are this kind, listed from here
     icon: str | None = None  # an SVG file, relative to the owner's root
     description: str | None = None
     attrs: Mapping[str, AttrDecl] = field(default_factory=dict[str, AttrDecl])
+
+    @property
+    def sorts(self) -> frozenset[KindSort]:
+        return self.applies_to or frozenset({"element", "connection"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,22 +207,26 @@ class TypeDef:
     """A named type: abstract (`refines`) or an alias (`definition`)."""
 
     name: str
-    refines: str | None = None
-    definition: str | None = None
+    refines: frozenset[str] = frozenset()  # for an abstract type
+    definition: str | None = None  # for an alias
 
 
 @dataclass(frozen=True, slots=True)
-class Isolation:
-    """No path from `from_ref` to `to_ref` in the trigger or data graph (ADR 0013 §5).
+class Invariant:
+    """A property of paths in one connection kind's graph (ADR 0015 §6).
 
-    `trigger`: from does not cause to. `data`: to is independent of from. Each end is an
-    element (with its descendants) or a port.
+    `no_path`: no path from anything in `from_refs` to anything in `to_refs`. `no_cycle`: no
+    path among `within` returns to where it started. Paths through `unless_through` are
+    allowed. Each reference is an element (with its descendants) or a port.
     """
 
     id: str
-    from_ref: str
-    to_ref: str
-    kind: IsolationKind
+    kind: str
+    shape: Shape
+    from_refs: frozenset[str] = frozenset()
+    to_refs: frozenset[str] = frozenset()
+    within: frozenset[str] = frozenset()
+    unless_through: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
 
 
@@ -186,4 +239,4 @@ class DomainDef:
     description: str | None = None
 
 
-Record = Element | Port | Connection | View | Protocol | Kind | TypeDef | Isolation | DomainDef
+Record = Element | Port | Connection | View | Protocol | Kind | TypeDef | Invariant | DomainDef

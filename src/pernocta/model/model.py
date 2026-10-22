@@ -7,14 +7,14 @@ elements expose each port, and each element's input-to-output relation.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 
 from pernocta.model.records import (
     Connection,
     Element,
-    Isolation,
+    Invariant,
     Kind,
     Port,
     Protocol,
@@ -39,7 +39,7 @@ class Model:
     protocols: Mapping[str, Protocol] = field(default_factory=dict[str, Protocol])
     kinds: Mapping[str, Kind] = field(default_factory=dict[str, Kind])
     types: Mapping[str, TypeDef] = field(default_factory=dict[str, TypeDef])
-    isolations: Mapping[str, Isolation] = field(default_factory=dict[str, Isolation])
+    invariants: Mapping[str, Invariant] = field(default_factory=dict[str, Invariant])
 
     # ---- containment
 
@@ -190,38 +190,54 @@ class Model:
         return self._boundaries.get(element_id, ())
 
     @cached_property
-    def _relations(self) -> dict[str, Mapping[str, frozenset[str]]]:
+    def _relations(self) -> dict[tuple[str, str], Mapping[str, frozenset[str]]]:
         return {}
 
-    def affects(self, element_id: str) -> Mapping[str, frozenset[str]]:
-        """Each producing port on the boundary → what on the boundary may affect it.
+    def affects(
+        self,
+        element_id: str,
+        kind: str,
+        is_edge: Callable[[Connection], bool] | None = None,
+    ) -> Mapping[str, frozenset[str]]:
+        """Each producing port on the boundary → what on the boundary may affect it along
+        connection kind `kind` (ADR 0015 §5).
 
         Values are consuming ports on the boundary, and UNMODELLED. All are upper bounds
-        ("may affect"). For a leaf they are its `affected_by` lists, an absent list meaning
-        every input plus UNMODELLED. For a parent they are composed from its descendants'
-        lists along the connections inside it. A port owned by a parent may have a list too,
-        naming consuming ports of the parent or of elements inside it. An input owned by a
-        parent may affect every output of the parent that its children provide.
+        ("may affect"). For a leaf they are its `affected_by.<kind>` lists, an absent list
+        meaning every input plus UNMODELLED. For a parent they are composed from its
+        descendants' lists along the connections inside it that may be edges of the kind's
+        graph. A port owned by a parent may have a list too, naming consuming ports of the
+        parent or of elements inside it. An input owned by a parent may affect every output
+        of the parent that its children provide.
+
+        `is_edge` decides which connections are edges; by default, those whose kinds may
+        name `kind` literally. The registry, which knows how kinds refine each other,
+        supplies its own.
         """
-        cached = self._relations.get(element_id)
+        if is_edge is not None:
+            return self._compose(element_id, kind, is_edge)
+        cached = self._relations.get((element_id, kind))
         if cached is None:
-            cached = self._compose(element_id)
-            self._relations[element_id] = cached
+            cached = self._compose(element_id, kind, lambda c: _may_name(c, kind))
+            self._relations[element_id, kind] = cached
         return cached
 
-    def _compose(self, element_id: str) -> Mapping[str, frozenset[str]]:
+    def _compose(
+        self, element_id: str, kind: str, is_edge: Callable[[Connection], bool]
+    ) -> Mapping[str, frozenset[str]]:
         scope = {element_id, *self.descendants(element_id)}
         inward: defaultdict[str, set[str]] = defaultdict(set)  # port → its direct influences
         for connection in self.connections.values():
             source = self.ports.get(connection.from_port)
             target = self.ports.get(connection.to_port)
-            if source and target and source.element in scope and target.element in scope:
-                inward[target.id].add(source.id)
+            inside = source and target and source.element in scope and target.element in scope
+            if inside and is_edge(connection):
+                inward[connection.to_port].add(connection.from_port)
         for owner in scope:
             inputs, outputs = self._inputs_outputs(self.boundary(owner))
             owned = set(self.ports_of(owner))
             for port_id in outputs & owned:
-                listed = self.ports[port_id].affected_by
+                listed = self.ports[port_id].affected_by.get(kind)
                 if listed is None:
                     inward[port_id] |= inputs | {UNMODELLED}
                 else:
@@ -257,3 +273,8 @@ class Model:
     def _inputs_outputs(self, port_ids: tuple[str, ...]) -> tuple[set[str], set[str]]:
         inputs = {p for p in port_ids if self.ports[p].direction == "consumes"}
         return inputs, set(port_ids) - inputs
+
+
+def _may_name(connection: Connection, kind: str) -> bool:
+    """Whether a connection's kinds may include `kind`, by name alone."""
+    return connection.kinds.may is None or kind in connection.kinds.may

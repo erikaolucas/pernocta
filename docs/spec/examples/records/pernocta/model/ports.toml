@@ -6,10 +6,13 @@ id = "P-19JQ1FRH"
 element = "E-C1T3GKQ2"
 name = "run"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "caller" }
-affected_by = [
+affected_by.data = [
+  "P-1NZVXZE8",
+]
+affected_by.trigger = [
   "P-1NZVXZE8",
 ]
 
@@ -18,7 +21,7 @@ id = "P-1NZVXZE8"
 element = "E-C1T3GKQ2"
 name = "commands"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "ui.cli" }
 role = { exact = "program" }
 
@@ -27,7 +30,7 @@ id = "P-4XWX1WD3"
 element = "E-Z8H0AMQJ"
 name = "query"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "callee" }
 
@@ -36,7 +39,7 @@ id = "P-7FN4CQSA"
 element = "E-5F97P994"
 name = "imports_pydantic"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "python.import@>=3.12" }
 role = { exact = "importer" }
 
@@ -45,7 +48,7 @@ id = "P-CMXG6N28"
 element = "E-D70BVZM8"
 name = "upsert"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "callee" }
 type = { may = "python.type:quakelog.decoder:Event", basis = "open" }
@@ -55,7 +58,7 @@ id = "P-DN10B1JQ"
 element = "E-Z8H0AMQJ"
 name = "events"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 role = { exact = "client" }
 type = { exact = "custom.usgs_events_documented" }
@@ -65,18 +68,18 @@ id = "P-FV6830FG"
 element = "E-TD37C3JM"
 name = "exports"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "python.import@>=3.12" }
 role = { exact = "exporter" }
 type = { may = "(python.class | python.function | python.module | python.variable)*", basis = "external" }
-affected_by = []
+affected_by.data = []
 
 [[port]]
 id = "P-GB6TXYMQ"
 element = "E-X83MCHW3"
 name = "sql"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "sql.sqlite@3" }
 role = { exact = "server" }
 
@@ -85,10 +88,13 @@ id = "P-KPNN8NSW"
 element = "E-4V92381F"
 name = "fetch"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "caller" }
-affected_by = [
+affected_by.data = [
+  "P-RWHRNVST",
+]
+affected_by.trigger = [
   "P-RWHRNVST",
 ]
 
@@ -97,10 +103,10 @@ id = "P-NEK30SMB"
 element = "E-D70BVZM8"
 name = "db"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "sql.sqlite@3" }
 role = { exact = "client" }
-affected_by = [
+affected_by.data = [
   "P-CMXG6N28",
 ]
 
@@ -109,7 +115,7 @@ id = "P-QK3RZN04"
 element = "E-85SYEMAH"
 name = "query"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 role = { exact = "server" }
 
@@ -118,7 +124,7 @@ id = "P-R6BVS9QM"
 element = "E-646PRKZ5"
 name = "shell"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "ui.cli" }
 role = { exact = "user" }
 
@@ -127,7 +133,7 @@ id = "P-RWHRNVST"
 element = "E-4V92381F"
 name = "run_fetch"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "callee" }
 
@@ -136,10 +142,13 @@ id = "P-VJ1KW5V5"
 element = "E-Z8H0AMQJ"
 name = "api"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 role = { exact = "client" }
-affected_by = [
+affected_by.data = [
+  "P-4XWX1WD3",
+]
+affected_by.trigger = [
   "P-4XWX1WD3",
 ]
 
@@ -148,11 +157,11 @@ id = "P-W4C2CD3J"
 element = "E-85SYEMAH"
 name = "results"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
 role = { exact = "server" }
 type = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
-affected_by = [
+affected_by.data = [
   "P-QK3RZN04",
   "unmodelled",
 ]
@@ -162,6 +171,6 @@ id = "P-Y8PM16W5"
 element = "E-4V92381F"
 name = "write"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
 role = { exact = "caller" }

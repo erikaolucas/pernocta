@@ -1,36 +1,38 @@
 # Types: what crosses a connection
 
-> **Status: draft 0 (2026-10-14).** It records the review decisions of 2026-10-14 (§0) and
-> proposes the type-expression language needed to carry them out.
+> **Status: draft 1 (2026-10-22).** It records the type decisions (§0), from the review of
+> 2026-10-14 onwards and as revised by later ADRs, and the type-expression language that
+> carries them out (implemented in `src/pernocta/types/`).
 > [record-format.md](record-format.md) gives the file syntax; [partial-knowledge.md](partial-knowledge.md)
 > gives the interval semantics (`[must, may]`, `basis`) that every type below can carry.
 
-## 0. Decisions (review, 2026-10-14)
+## 0. Decisions
 
 | # | Decision |
 |---|---|
 | T-1 | **Dependencies are ports and connections.** There is no `depends_on`. "A imports library B" is a connection between an *importer* port on A and an *exporter* port on B, under an import protocol. The old `mechanism` (import, link, include, …) is that protocol |
-| T-2 | **Connections carry types.** Ports say what they *can* send or accept; the connection says what *actually* crosses ("A imports X and Z from B"). The connection's type must lie within the protocol's message type, and may be only partly known (`basis` open or external) |
-| T-3 | **Every protocol message has a type**, often an abstract one (`request`, `response`) that many pack-provided types implement. A JSON document can be both a request and a response |
+| T-2 | **Connections carry types** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Ports say what they *can* produce or consume; a connection's own `type` says what *actually* crosses it ("A imports X and Z from B"), whether or not it implements a protocol. It may be only partly known (`basis` open or external) |
+| T-3 | **Protocols bound the connections that implement them** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Each protocol message may give a type, `message.<m>.type`, that the payload of every connection implementing it must be a subtype of; often an abstract one (`messaging.request`) that many pack-provided types implement. A message's outcomes (results, refusals, errors) are values of its one type, not separate messages |
 | T-4 | **A port has one job, in one direction, with one type** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)). It either produces or consumes; a bidirectional exchange uses two ports on each side. Its type may be compound (`integer \| null`) and uncertain |
 | T-5 | **JSON payload types are JSON Schemas**, until that gets out of hand |
 | T-6 | **Names are snake_case**, unique among siblings (record-format §2.1) |
 | T-7 | ~~Two roots, `data` and `dependency`~~ Superseded: connection kinds are a field (T-9) |
-| T-9 | **Connection kinds are a field, not part of types** ([ADR 0013](../decisions/0013-ports-parents-isolation.md), superseding ADR 0012's effects). Ports, connections and protocol messages have `kind`: `trigger`, `data` or `unknown`. Both kinds carry typed payloads; a pure trigger has type `nothing`. Types describe payloads only |
-| T-10 | **Isolation** ("A does not cause B", "B is independent of A") is a top-level constraint over paths, checked through elements' `affected_by` lists. It is not part of type expressions, and never filtered by type |
-| T-8 | **Registry names put the owner first**: `python.call`, `python.import`, `custom.usgs_fdsn_event`. The generic concept (`call`) is reached through `refines`, never inferred from the name (record-format §2.1) |
+| T-8 | **Registry names put the owner first**: `python.call`, `python.import`, `custom.usgs_fdsn_event`. The generic concept (a call) is reached through `refines`, never inferred from the name (record-format §2.1) |
+| T-9 | **Connection kinds are a field, not part of types** ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0015](../decisions/0015-kinds-graphs-invariants.md)). Ports, connections and protocol messages have kinds; each kind is a graph. The core defines `trigger` and `data`; packs add more. Kinds form their own restricted type system (ADR 0015 §2): names in hierarchies, closed world, no type expressions. A pure trigger has type `nothing`. Types describe payloads only |
+| T-10 | **Invariants** ("A does not cause B", "B is independent of A", no wait cycles) are top-level properties of paths in one kind's graph, checked through elements' `affected_by.<kind>` lists ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §6). They are not part of type expressions, and never filtered by type |
+| T-11 | **An absent type is not knowledge.** A port or connection without a type is the interval `[⊥, ⊤]`: anything is possible, nothing is definitely accepted. A flow into an untyped port is therefore a *possible* mismatch, on purpose, and never *safe*. A port that accepts anything says so: `type = { exact = "any" }`. Ports are expected to get a type when they are created (project owner, 2026-10-20) |
 
 ## 1. Where types appear
 
 | Place | Field | Meaning | Constraint |
 |---|---|---|---|
-| Protocol message | `type` | The most a message of this protocol can carry | none: it is the upper bound |
+| Protocol message | `message.<m>.type` | The most a connection implementing the message can carry | none: it is the upper bound. Absent means `any` |
 | Port | `type` | What the port *can* produce, or *can* consume, depending on its direction | none on its own |
-| Connection | `carries.<message>` | What *actually* crosses, per message | Must lie within that message's protocol type (hard). Graded against both ports (§4) |
+| Connection | `type` | What *actually* crosses the connection | Within the producing port's type, and a subtype of its message's type if it implements one (hard). Graded against the consuming port (§4) |
 
-When a connection's `carries` is absent, it defaults to ⊤ (as everywhere, P14). The checker
-then derives the effective type as protocol message type ∩ the producing port's type ∩ the
-consuming port's type. It shows the result as derived, never writing it back (P2).
+When a connection's `type` is absent, it is `[⊥, ⊤]` (T-11). The checker then derives an
+effective type: the message's type, if any, ∩ the producing port's type. It grades that
+against the consuming port, shows the result as derived, and never writes it back (P2).
 
 ## 2. Type expressions
 
@@ -41,7 +43,7 @@ Every type field holds a **type expression**, written as text.
 | Atom | Form | Example |
 |---|---|---|
 | Top, bottom | `any`, `nothing` | `any` |
-| Named type | a registry name: abstract, or an alias (§3) | `request`, `python.function`, `custom.usgs_events_observed` |
+| Named type | a registry name: abstract, or an alias (§3) | `messaging.request`, `python.function`, `custom.usgs_events_observed` |
 | Python symbol, two meanings | `python.type:<symbol>` is the instances of a class (what a call passes); `python.symbol:<symbol>` is the object itself (what an import carries). The same token, interpreted by two domains | `python.type:quakelog.decoder:Event`, `python.symbol:pydantic:BaseModel` |
 | Inline domain value | `<domain>:<text>`, where the domain's pack defines the text | `json:{"type":"integer"}` |
 | Type reference | `<domain>:@<path>#<fragment>`: a definition inside a *type source* file (§5), resolved by the domain's pack | `json:@pernocta/types/usgs_events.schema.json#/$defs/observed` |
@@ -92,8 +94,8 @@ always right, and anything the rules can't settle is unknown, with the reason
 
 |---|---|
 | Same domain | Ask the domain's pack (`leq`) |
-| Named types | Follow `refines` (abstract) or expand the alias |
-| Domain value ⊑ abstract type | Yes if the domain's pack declares that its values implement that abstract type (the JSON pack: `request`, `response`), or that this particular value does (the Python pack, for a symbol that is a function) |
+| Named types | Follow `refines`, any number of parents (abstract), or expand the alias |
+| Domain value ⊑ abstract type | Yes if the domain's pack declares that its values implement that abstract type (a JSON pack: `messaging.request`, `messaging.response`), or that this particular value does (the Python pack, for a symbol that is a function) |
 | `A \| B ⊑ C` | `A ⊑ C` and `B ⊑ C` |
 | `C ⊑ A \| B` | Yes if `C ⊑ A` or `C ⊑ B`; if A and B share a domain, ask that domain about the union; otherwise **unknown** (incomplete, so graded as possible, never as an error) |
 | `C ⊑ A & B` | `C ⊑ A` and `C ⊑ B` |
@@ -110,28 +112,30 @@ always right, and anything the rules can't settle is unknown, with the reason
 
 Named types are registry entries, provided by packs or by the project's `types.toml`:
 
-- An **abstract type** has `refines` and no definition. Examples: `request`, `response`,
-  `error`, `python.function`. Packs declare which of their domain values implement which
-  abstract types.
+- An **abstract type** has no definition, and refines any number of other named types
+  (none makes it a root). Examples: `messaging.request`, `messaging.error`,
+  `python.function`. Packs declare which of their domain values implement which abstract
+  types.
 - An **alias** has a `definition`, a type expression, and keeps long types readable at
   their use sites.
 
 The core itself defines only `any` and `nothing`. Common abstract types (requests,
 responses, events, errors) come from topic packs, such as a messaging pack, so the
-core stays agnostic (ADR 0009, ADR 0013 §6).
+core stays agnostic (ADR 0009, ADR 0015 §4).
 
 ## 4. Checks
 
-For each connection, and each message *m* of its protocol it carries, with *P* its
-producing port and *C* its consuming one:
+For each connection, with *P* its producing port, *C* its consuming one, and, if it
+implements a protocol message *m*, that message:
 
 | Check | Rule | Outcome |
 |---|---|---|
-| Within the protocol | `may(carries[m]) ⊑ type(m)` | no: **error** (the declaration contradicts the protocol); unknown: possible |
-| Producer can send it | `carries[m]` against `type(P)` | the four grades of partial-knowledge §5 |
-| Consumer accepts it | `carries[m]` against `type(C)` | the four grades |
-| Kinds fit | the connection's `kind` against both ports' and the message's | equal: fits; `unknown` on either side: possible; different: known mismatch |
-| Code conforms (when bound) | What the language pack extracts from code, for example the names actually imported, against `carries[m]` | outside `may`: drift; inside: conforming |
+| Within the message | `may(type) ⊑ type(m)` | no: **error** (the declaration contradicts the protocol); unknown: possible |
+| Producer can send it | the connection's `type` against `type(P)` | the four grades of partial-knowledge §5 |
+| Consumer accepts it | the connection's `type` against `type(C)` | the four grades |
+| Kinds fit | the connection's `kinds` within both ports' `kinds`, and including `kinds(m)` | graded like any set (ADR 0015 §2–§3, record-format G1, G2) |
+| Roles fit | *P* plays `from(m)` and *C* plays `to(m)` | graded like any set |
+| Code conforms (when bound) | What the language pack extracts from code, for example the names actually imported, against the connection's `type` | outside `may`: drift; inside: conforming |
 
 pernocta models at the level of detail the system needs; modelling every import or
 function call is possible but usually a misuse. So the code check is lifted:
@@ -153,7 +157,8 @@ project root for the project's files, the pack's directory for a pack's
 ([ADR 0014](../decisions/0014-packs.md) §1). So `json:@types/x.json#/a` in two packs names
 two different files. The owner is part of the reference's identity, not of its text.
 
-- **A connection's `carries`** typically references the definitions in a type source.
+- **A connection's `type`**, or its message's, typically references the definitions in a
+  type source.
 - **Each port's `type`** comes from its own code, through the language pack.
 - **The checks (§4) compare them.** When one side holds a hand-written duplicate of the
   definitions (mtbf's Zig externs copying `geometry_functions.def`), that duplicate is
@@ -170,29 +175,40 @@ two different files. The owner is part of the reference's identity, not of its t
 
 The protocol `python.import`, from the Python pack:
 
-| | |
-|---|---|
-| Roles | `importer`, `exporter` |
-| Message | `provide`: from `exporter` to `importer`, at load time |
-| Message type | `(python.variable \| python.function \| python.class \| python.module)*` |
+```toml
+[[protocol]]
+name = "python.import@3.12"
+roles = [
+  "exporter",
+  "importer",
+]
+messages = [
+  "provide",
+]
+message.provide = { from = "exporter", to = "importer", kinds = ["data"], type = "(python.class | python.function | python.module | python.variable)*" }
+```
 
 The model:
 
 | Record | Field | Value |
 |---|---|---|
 | Port on B (`exports`, produces, role exporter) | `type` | `(python.symbol:b:x \| python.symbol:b:y \| python.symbol:b:z)*` |
-| Port on A (`imports_b`, consumes, role importer) | `type` | absent, so ⊤: "I can receive anything" |
-| Connection, stage 1 | `carries.provide` | `{ may = "(python.function \| python.class)*", basis = "open" }`: not decided, but not variables |
-| Connection, stage 2 | `carries.provide` | `{ exact = "{python.symbol:b:x, python.symbol:b:z}" }` |
+| Port on A (`imports_b`, consumes, role importer) | `type` | `{ exact = "any" }`: "I can receive anything" |
+| Connection | `protocol`, `message` | `python.import@3.12`, `provide` |
+| Connection, stage 1 | `type` | `{ may = "(python.function \| python.class)*", basis = "open" }`: not decided, but not variables |
+| Connection, stage 2 | `type` | `{ exact = "{python.symbol:b:x, python.symbol:b:z}" }` |
 
 Checks at stage 2:
 
 | Check | Result | Why |
 |---|---|---|
-| Within the protocol | yes | The Python pack knows from B's code that `x` and `z` are functions |
+| Within the message | yes | The Python pack knows from B's code that `x` and `z` are functions |
 | ⊑ `type` of B's port | yes | Both are among the three exported symbols |
-| ⊑ `type` of A's port | yes | It is ⊤ |
+| ⊑ `type` of A's port | yes, safe | It is exactly `any`. Were it absent, the flow would only be a *possible* mismatch: nothing would be known to be accepted (T-11) |
 | Code | conforming, if A's code says `from b import x, z` | Importing `y` as well would be drift |
+
+The same example runs end to end in testkit's names, from records through the registry to
+the grades, in `tests/test_import_example.py`.
 
 ## 7. Open questions
 
@@ -200,11 +216,9 @@ Checks at stage 2:
    which makes "a domain value ⊑ `(…)*`" a definite no. Matching a single item as a
    collection of one may turn out to be useful. Revisit once real usage data exists
    (flagged 2026-10-15).
-2. **Does an absent port type mean "accepts anything" or "not known"?** As an interval it
-   is `[⊥, ⊤]`: nothing is definitely accepted, so a flow into it grades as a *possible*
-   mismatch, never *safe* (partial-knowledge §5). §6 above reads it as "accepts anything",
-   which holds only for the upper bound. If every port without a type produced a
-   possible mismatch, unannotated models would be noisy (P12). Options: keep `[⊥, ⊤]` and
-   report possible mismatches into untyped ports quietly; or let an absent consumer type
-   mean `[⊤, ⊤]`, so that saying nothing means "accepts anything". Found by the end-to-end
-   test of §6 (`tests/test_import_example.py`, 2026-10-20).
+2. ~~Does an absent port type mean "accepts anything" or "not known"?~~ Resolved
+   (2026-10-20): not known, `[⊥, ⊤]`, and noisy on purpose; "accepts anything" is written
+   `any` (T-11).
+3. **Values within types.** Whether a reply's outcomes (status codes, enumerated results)
+   should be modelled as values of its type, for documentation export or OpenAPI, is open
+   (ADR 0016). For now they appear only in requirements and code.

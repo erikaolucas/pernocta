@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:invariants",
+  "title": "pernocta model file invariants.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "invariant": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a I- ID",
+          "pattern": "^(?:I-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
+        "shape": {
+          "enum": [
+            "no_path",
+            "no_cycle"
+          ]
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "an E- or P- ID",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+          },
+          "uniqueItems": true
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "an E- or P- ID",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+          },
+          "uniqueItems": true
+        },
+        "within": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "an E- or P- ID",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+          },
+          "uniqueItems": true
+        },
+        "unless_through": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "an E- or P- ID",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+          },
+          "uniqueItems": true
+        },
+        "satisfies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a requirement reference",
+            "pattern": "^(?:R-[0-9A-HJKMNP-TV-Z]{8}(#[^\\s#]+)?)$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "shape"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

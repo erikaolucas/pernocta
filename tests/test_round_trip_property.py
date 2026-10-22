@@ -17,14 +17,15 @@ from pernocta.model import (
     DomainDef,
     Element,
     Interval,
-    Isolation,
+    Invariant,
     Kind,
+    NameSet,
     Port,
 )
 from pernocta.model.ids import ALPHABET
 from pernocta.model.names import REGISTRY_NAME, SNAKE_NAME
 from pernocta.store.files import emit_file, parse_file
-from pernocta.store.specs import CONNECTION, DOMAIN, ELEMENT, ISOLATION, KIND, PORT, RecordSpec
+from pernocta.store.specs import CONNECTION, DOMAIN, ELEMENT, INVARIANT, KIND, PORT, RecordSpec
 from pernocta.vocabulary import PROJECT
 
 text = st.text(alphabet=st.characters(exclude_categories=["Cs"]), min_size=1, max_size=30)
@@ -90,6 +91,20 @@ elements = st.builds(
     satisfies=st.frozensets(requirement_refs, max_size=3),
     attrs=attrs,
 )
+names = st.frozensets(registry, max_size=3)
+
+
+@st.composite
+def name_sets(draw: st.DrawFn) -> NameSet:
+    must = draw(names)
+    may = draw(st.none() | names.map(lambda extra: must | extra))
+    return NameSet(must, may, draw(basis))
+
+
+affecting = st.dictionaries(
+    registry, st.frozensets(ids("P") | st.just("unmodelled"), max_size=3), max_size=3
+)
+
 ports = st.builds(
     Port,
     id=ids("P"),
@@ -98,9 +113,9 @@ ports = st.builds(
     protocol=intervals(versioned),
     role=intervals(registry),
     direction=st.sampled_from(["produces", "consumes"]),
-    kind=st.sampled_from(["trigger", "data", "unknown"]),
+    kinds=name_sets(),
     type=intervals(type_exprs),
-    affected_by=st.none() | st.frozensets(ids("P") | st.just("unmodelled"), max_size=3),
+    affected_by=affecting,
     attrs=attrs,
 )
 connections = st.builds(
@@ -108,27 +123,51 @@ connections = st.builds(
     id=ids("C"),
     from_port=ids("P"),
     to_port=ids("P"),
-    protocol=intervals(versioned),
-    kind=st.sampled_from(["trigger", "data", "unknown"]),
+    kinds=name_sets(),
+    type=intervals(type_exprs),
     phase=st.none() | st.sampled_from(["build", "load", "run"]),
-    carries=st.dictionaries(
-        registry, intervals(type_exprs).filter(lambda i: not i.is_top), max_size=3
-    ),
     attrs=attrs,
-)
-isolations = st.builds(
-    Isolation,
-    id=ids("I"),
-    from_ref=ids("E") | ids("P"),
-    to_ref=ids("E") | ids("P"),
-    kind=st.sampled_from(["trigger", "data"]),
-    satisfies=st.frozensets(requirement_refs, max_size=3),
+).flatmap(lambda c: st.just(c) | with_protocol(c))
+
+
+def with_protocol(connection: Connection) -> st.SearchStrategy[Connection]:
+    """A connection names a message exactly when it names a protocol (ADR 0016)."""
+
+    def build(protocol: Interval, message: str) -> Connection:
+        return dataclasses.replace(connection, protocol=protocol, message=message)
+
+    named = intervals(versioned).filter(lambda i: i.must is not None or i.may is not None)
+    return st.builds(build, named, registry)
+
+
+references = st.frozensets(ids("E") | ids("P"), min_size=1, max_size=3)
+invariants = st.one_of(
+    st.builds(
+        Invariant,
+        id=ids("I"),
+        kind=registry,
+        shape=st.just("no_path"),
+        from_refs=references,
+        to_refs=references,
+        unless_through=st.frozensets(ids("E") | ids("P"), max_size=2),
+        satisfies=st.frozensets(requirement_refs, max_size=3),
+    ),
+    st.builds(
+        Invariant,
+        id=ids("I"),
+        kind=registry,
+        shape=st.just("no_cycle"),
+        within=references,
+        satisfies=st.frozensets(requirement_refs, max_size=3),
+    ),
 )
 
 kinds = st.builds(
     Kind,
     name=registry.map(lambda name: f"{PROJECT}.{name}"),
-    refines=registry,
+    applies_to=st.frozensets(st.sampled_from(["element", "connection"])),
+    refines=names,
+    includes=names,
     icon=st.none() | snake.map(lambda name: f"icons/{name}.svg"),
     description=st.none() | text,
     attrs=st.dictionaries(
@@ -184,17 +223,19 @@ def test_connections_round_trip(records: list[object]) -> None:
 
 
 @settings(max_examples=200)
-@given(st.lists(isolations, max_size=4))
-def test_isolations_round_trip(records: list[object]) -> None:
-    _round_trip(ISOLATION, records)
+@given(st.lists(invariants, max_size=4))
+def test_invariants_round_trip(records: list[object]) -> None:
+    _round_trip(INVARIANT, records)
 
 
 def test_empty_affected_by_is_kept_and_differs_from_absent() -> None:
-    constant = Port("P-AAAAAAAA", "E-AAAAAAAA", "out", "produces", affected_by=frozenset())
+    constant = Port(
+        "P-AAAAAAAA", "E-AAAAAAAA", "out", "produces", affected_by={"data": frozenset()}
+    )
     unknown = Port("P-BBBBBBBB", "E-AAAAAAAA", "other", "produces")
     text = emit_file(PORT, [constant, unknown])
     assert text.count("affected_by") == 1
-    assert "affected_by = []\n" in text
+    assert "affected_by.data = []\n" in text
     parsed, problems = parse_file(PORT, text, Path("model") / "ports.toml")
     assert problems == []
     assert [p.record for p in parsed] == [constant, unknown]

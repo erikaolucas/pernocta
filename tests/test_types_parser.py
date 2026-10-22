@@ -84,10 +84,9 @@ def test_every_type_in_the_example_project_is_canonical() -> None:
     for port in model.ports.values():
         bounds(port.type)
     for connection in model.connections.values():
-        for interval in connection.carries.values():
-            bounds(interval)
+        bounds(connection.type)
     for protocol in model.protocols.values():
-        texts.extend(message.type for message in protocol.messages)
+        texts.extend(m.type for m in protocol.message.values() if m.type is not None)
     for type_def in model.types.values():
         if type_def.definition:
             texts.append(type_def.definition)

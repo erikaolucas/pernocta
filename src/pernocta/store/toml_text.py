@@ -60,6 +60,11 @@ def boolean(value: bool) -> str:
     return "true" if value else "false"
 
 
+def inline_array(items: list[str]) -> str:
+    """An array inside an inline table, where it can't be multi-line: `["a", "b"]`."""
+    return "[" + ", ".join(items) + "]"
+
+
 def inline_table(pairs: list[tuple[str, str]]) -> str:
     """C10: `{ k = v, k2 = v2 }`."""
     return "{ " + ", ".join(f"{key(k)} = {v}" for k, v in pairs) + " }"

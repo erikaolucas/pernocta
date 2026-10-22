@@ -2,6 +2,8 @@
 
 **Status:** accepted (2026-10-16, project owner). Amended the same day: parents' own ports
 may list `affected_by` (see [Amendment](#amendment-2026-10-16-lists-on-parents-own-ports)).
+Partly superseded by [ADR 0015](0015-kinds-graphs-invariants.md): kinds are sets and form graphs, `affected_by` has a list per
+kind, and isolation becomes one shape of invariant (§1, §3, §5 and part of §6).
 **Supersedes:** [ADR 0012](0012-core-connection-kinds.md).
 **Amends:**
 - [ADR 0003](0003-ids.md): adds the prefix `I-` for isolation records

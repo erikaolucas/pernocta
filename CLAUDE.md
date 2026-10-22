@@ -8,8 +8,9 @@ agents work on a codebase through three linked layers: **requirements** (intent)
 interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
 Status: core implementation, slice 1 steps 1–3 done (data model and TOML store; type
-expressions and set domains; packs, registry and core vocabulary); next is step 4, graded
-checks and isolation; see
+expressions and set domains; packs, registry and core vocabulary); step 4 (kinds, graded
+checks and invariants) in progress, with 4a (record-format revision 5), 4b (kind checks) and the first part of 4c
+(record-format revision 6) done; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
@@ -65,16 +66,24 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
 - Files in the repo are the source of truth; SQLite is a disposable working store, and
   provenance lives in git commit trailers ([ADR 0001](docs/decisions/0001-source-of-truth.md)).
-- IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` plus 8 Crockford base32 characters
+- IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` (invariant) plus 8 Crockford base32 characters
   ([ADR 0003](docs/decisions/0003-ids.md)). Bindings are `path:<glob>` or
   `<domain>:<symbol>`, with a pack domain that declares the `binding` capability ([ADR 0004](docs/decisions/0004-bindings.md)). Everything
   lives under `pernocta/` ([ADR 0005](docs/decisions/0005-directory-layout.md)).
 - Connections carry types; boundary artifacts are type sources that types reference, not
   elements ([ADR 0011](docs/decisions/0011-type-sources.md)). Registry names put the owner
   first (`python.call`).
-- Ports are one-way and single-typed; connections have a kind (`trigger`, `data`,
-  `unknown`); an output's `affected_by` lists the inputs that may affect it; parents wrap
-  their children, expose their ports and don't bind to code; isolation constraints are
-  checked over paths ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)).
+- Ports are one-way and single-typed; parents wrap their children, expose their ports and
+  don't bind to code ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)).
+- Kinds form one restricted type system: names in hierarchies (`refines`, `includes`),
+  values as intervals of sets. Ports, connections and messages have `kinds`, each kind a
+  graph; an output's `affected_by.<kind>` lists the inputs a path of that kind may come
+  through; invariants (`no_path`, `no_cycle`) are properties of paths in one kind's graph
+  ([ADR 0015](docs/decisions/0015-kinds-graphs-invariants.md)).
+- Connections describe themselves: each has its own `kinds` and payload `type`, and one
+  that names a protocol names the one `message` it implements. Protocols list `roles` and
+  `messages` and constrain them with `role.<r>` and `message.<m>` tables; outcomes are
+  values of a message's type, not separate messages
+  ([ADR 0016](docs/decisions/0016-connections-describe-themselves.md)).
 - Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.

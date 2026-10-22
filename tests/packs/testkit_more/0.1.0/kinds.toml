@@ -2,6 +2,11 @@
 
 [[kind]]
 name = "testkit_more.worker"
-refines = "testkit.component"
+applies_to = [
+  "element",
+]
+refines = [
+  "testkit.component",
+]
 description = "Takes jobs and runs them."
 attrs.threads = { type = "testkit.count", default = 1 }

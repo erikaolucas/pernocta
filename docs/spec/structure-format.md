@@ -1,20 +1,18 @@
 # Structure model: elements, ports, protocols and relations
 
-> **Concrete syntax superseded (2026-10-13).** [ADR 0002](../decisions/0002-structure-format.md)
-> replaced LikeC4 with pernocta's own canonical TOML records. The **abstract model** in
-> §1–§10 and §12 still applies. The LikeC4 syntax in §11 and the example workspace are kept
-> only as illustrations. The concrete format is [record-format.md](record-format.md).
->
-> **Status: draft 1, for discussion (2026-10-13).** Nothing here is accepted yet. Once
-> settled, the decisions become ADRs (0002 structure format, 0003 IDs, 0004 symbol
-> identity) and this file becomes the normative spec. Where it differs from the sketch in
-> [phase-1-format-design.md](../phases/phase-1-format-design.md#format-sketches), this draft
-> is the newer proposal.
+> **Status: the abstract model, revised to the ADRs (2026-10-22).** This document explains
+> the structure layer: what elements, ports, connections, protocols, kinds and invariants
+> are, and why. The decisions it rests on are listed in §0 and recorded as ADRs; the
+> concrete file format is [record-format.md](record-format.md); payload types are
+> [types.md](types.md), and the set semantics [partial-knowledge.md](partial-knowledge.md).
+> Where this document and an ADR differ, the ADR holds.
 >
 > The snippets here are pernocta TOML records in canonical form, one `# model/<file>`
-> comment per file they belong in; `tests/test_spec_snippets.py` checks that they load. The
-> LikeC4 example workspace in [`examples/structure-profile/`](examples/structure-profile/)
-> was checked with `likec4 validate` (v1.59.4) when it was written.
+> comment per file they belong in; `tests/test_spec_snippets.py` checks that they load.
+> §11 describes the LikeC4 syntax of the first draft, kept only as history
+> ([ADR 0002](../decisions/0002-structure-format.md)); the LikeC4 example workspace in
+> [`examples/structure-profile/`](examples/structure-profile/) was checked with
+> `likec4 validate` (v1.59.4) when it was written.
 
 ## 0. Decisions so far
 
@@ -35,9 +33,11 @@
 | D-13 | **Version ranges are sets** (on languages, protocols and external APIs), handled by the general set semantics (FOUNDING P14, [ADR 0008](../decisions/0008-declarations-denote-sets.md); partial-knowledge.md §3.2). | Review, 2026-10-13 |
 | D-14 | **Source of truth: files plus a disposable SQLite working store** ([ADR 0001](../decisions/0001-source-of-truth.md)); **format: pernocta's own TOML records, flat and ID-referenced, one file per record type; LikeC4 dropped** ([ADR 0002](../decisions/0002-structure-format.md)). | Review, 2026-10-13 |
 | D-15 | **IDs:** `E-` element, `P-` port, `C-` connection, `R-` requirement, `V-` view, plus 8 Crockford base32 characters ([ADR 0003](../decisions/0003-ids.md)). **Bindings:** `path:<glob>` or `<domain>:<canonical symbol>` (a pack domain with the `binding` capability), made by selecting a definition; SCIP deferred ([ADR 0004](../decisions/0004-bindings.md)). The 4-character IDs, `L-` prefixes and `symbol:` bindings in this document are historical. | Review, 2026-10-13 |
-| D-16 | **Dependencies are ports and connections** under import, link or include protocols; there is no `depends_on`. **Connections carry types** (what actually crosses), within the protocol's message types; ports say what they *can* send or accept. **Every protocol message has a type**, often abstract. **A port has one job.** **Names are snake_case**, unique among siblings. **JSON payload types are JSON Schemas.** Details: [types.md](types.md). This supersedes `depends-on` and the relation-kind tables in §7 where they conflict. | Review, 2026-10-14 |
+| D-16 | *(Partly superseded by D-20: `carries` became the connection's own `type`.)* **Dependencies are ports and connections** under import, link or include protocols; there is no `depends_on`. **Connections carry types** (what actually crosses), within the protocol's message types; ports say what they *can* send or accept. **Every protocol message has a type**, often abstract. **A port has one job.** **Names are snake_case**, unique among siblings. **JSON payload types are JSON Schemas.** Details: [types.md](types.md). This supersedes `depends-on` and the relation-kind tables in §7 where they conflict. | Review, 2026-10-14 |
 | D-17 | *(Superseded by D-18.)* **Three core connection kinds**, `triggers`, `depends` and `abstracts`, as effects in the type system with permission semantics. Each has an **isolation** constraint over paths (A does not cause B, B is independent of A, B does not derive from A). **Ports are one-way.** Everything else is in topic plugins ([ADR 0012](../decisions/0012-core-connection-kinds.md)). Supersedes the `data` family of §7.1 and the three graphs of §4.4 | Review, 2026-10-15 |
-| D-18 | **Connection kinds are a field** (`trigger`, `data`, `unknown`); `abstracts` dropped. **Ports are one-way and single-typed**, and an output port's `affected_by` lists the inputs that may affect it, defaulting to all inputs plus `unmodelled`. **Parents wrap their children:** their ports are derived from children's external connections, they may own ports during top-down modelling, and they don't bind to code. **Isolation** in two forms is a record and is checked in slice 1 ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | Review, 2026-10-16 |
+| D-18 | *(Partly superseded by D-19.)* **Connection kinds are a field** (`trigger`, `data`, `unknown`); `abstracts` dropped. **Ports are one-way and single-typed**, and an output port's `affected_by` lists the inputs that may affect it, defaulting to all inputs plus `unmodelled`. **Parents wrap their children:** their ports are derived from children's external connections, they may own ports during top-down modelling, and they don't bind to code. **Isolation** in two forms is a record and is checked in slice 1 ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | Review, 2026-10-16 |
+| D-19 | **Kinds are sets, each a graph; kinds form one restricted type system** (hierarchies with `refines` and `includes`); `affected_by` has a list per kind; isolation is one shape of **invariant** ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | Review, 2026-10-21 |
+| D-20 | **Connections describe themselves; protocols constrain them.** A connection holds its own kinds and payload `type`, and, if it names a protocol, the one `message` it implements. A protocol lists `roles` and `messages` by name and constrains them with `role.<r>` and `message.<m>` tables. Outcomes are values of a message's type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | Review, 2026-10-22 |
 
 ## 1. Purpose and layering
 
@@ -50,8 +50,8 @@
 - **S1. Structure is formal.** An element or relation means only what its kind, its typed
   attributes and its references say. Names and titles are labels, not semantics.
 - **S2. Anything that can't be formalised goes in a requirement**, linked with `satisfies`.
-  A connection nobody has formalised yet is still recorded, with protocol `unspecified`
-  (§3.4), and reported as unformalised.
+  A connection nobody has formalised yet is still recorded, with nothing but its ports:
+  every check on it is then a possible mismatch until it is given kinds and a type.
 - **S3. Never shoehorn.** Every declaration is a set, and saying less means a larger set
   ([partial-knowledge.md](partial-knowledge.md)). Code that fits no specific building
   block is a `unit` with general ports, or is left unmapped (P9). The checker verifies
@@ -60,15 +60,17 @@
 
 ## 2. Core concepts and how their types fit together
 
-### 2.1 The five concepts
+### 2.1 The concepts
 
 | Concept | What it is | Where it lives |
 |---|---|---|
-| **Element** | A thing in the system: a component, store, thread, person, chip | `element` record |
-| **Port** | A named endpoint on an element, where it takes part in one protocol in one role (§2.3) | `port` record |
-| **Protocol** | A connection *type*: roles plus an ordered set of typed messages between them (§3) | pernocta protocol registry (packs, `protocols.toml`) |
+| **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | `element` record |
+| **Port** | A named endpoint on an element, one-way and single-typed: it produces or consumes, with kinds, a type, and optionally a protocol and role (§2.3) | `port` record |
+| **Connection** | An edge from a producing port to a consuming one, with its own kinds and payload type; if it names a protocol, it implements one of the protocol's messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | `connection` record |
+| **Kind** | A name in a hierarchy, for elements or for connections. A connection kind is a graph: `trigger`, `data`, and kinds from packs ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | `kind` records, from packs and `kinds.toml` |
+| **Protocol** | Constraints on the connections that implement it: its roles and messages, the kinds and types they require (§3) | `protocol` records, from packs and `protocols.toml` |
 | **Type source** | A file whose definitions types refer to: OpenAPI, `.proto`, a header, an X-macro manifest, a register map, a JSON Schema ([types.md §5](types.md#5-type-sources)) | A file in the repository, referenced from type expressions |
-| **Connection** | One *instance* of a protocol: it binds two ports to the protocol's roles and states what it carries | `connection` record (connectors with three or more roles, §3.3, are deferred) |
+| **Invariant** | A property of paths in one kind's graph: no path, or no cycle (§7.3) | `invariant` record |
 
 ### 2.2 Who declares compatibility: elements, protocols, or both?
 
@@ -85,15 +87,16 @@ port matches the role it fills.
 | Programming languages | a function's parameter types | the type a call site expects | type checking at the call site |
 
 Under this view, **elements are not primitive types that protocols build on.** Element
-kinds and protocols are two independent type families, joined by roles:
+kinds and protocols are two independent hierarchies, joined by roles:
 
-- A **protocol** is defined over abstract *roles* and never mentions element kinds.
-- An **element kind** can restrict which (protocol, role) pairs it may take part in. This
-  is category legality, as in AADL: a `store` only takes the passive role of shared-state
-  protocols; an `actor` only takes part in `ui.*` protocols.
-- A **building block** can be *defined* by its ports. A `mutex` is a resource that offers
-  `sync.lock` in the `lockable` role. A `queue` offers `mem.channel` as both `sink` and
-  `source`.
+- A **protocol** is defined over abstract *roles* and *messages*. It may require the
+  elements playing a role to have certain kinds (`role.<r>.kinds`, [ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §7): category
+  legality, as in AADL. A shared-state protocol can require its server to be a store.
+- A **connection** needn't implement a protocol at all. When it does, it names the
+  message it implements, and the protocol constrains its kinds and type ([ADR 0016](../decisions/0016-connections-describe-themselves.md)).
+- A **building block** can be *defined* by its ports. A mutex is a resource that offers a
+  lock protocol in the `lockable` role; a queue offers a channel protocol as both `sink`
+  and `source`.
 
 ### 2.3 Ports (named protocol endpoints)
 
@@ -121,7 +124,7 @@ id = "P-G1QRD5XN"
 element = "E-G1WEB7RQ"
 name = "orders"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "http@1.1" }
 role = { exact = "client" }
 
@@ -130,7 +133,7 @@ id = "P-G3PBC8KD"
 element = "E-G2APQ4TM"
 name = "public"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "http@1.1" }
 role = { exact = "server" }
 type = { exact = "openapi:@api/public.yaml#/components/schemas/OrderRequest" }
@@ -140,7 +143,7 @@ id = "P-G4ADM2VF"
 element = "E-G2APQ4TM"
 name = "admin"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "http@1.1" }
 role = { exact = "server" }
 type = { exact = "openapi:@api/admin.yaml#/components/schemas/AdminRequest" }
@@ -150,11 +153,14 @@ id = "P-G5BXG9RW"
 element = "E-G2APQ4TM"
 name = "billing"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "grpc@1" }
 role = { exact = "client" }
 type = { exact = "protobuf:@proto/billing.proto#billing.ChargeRequest" }
-affected_by = [
+affected_by.data = [
+  "P-G3PBC8KD",
+]
+affected_by.trigger = [
   "P-G3PBC8KD",
 ]
 
@@ -163,18 +169,21 @@ affected_by = [
 id = "C-G1WPH3ZT"
 from = "P-G1QRD5XN"
 to = "P-G3PBC8KD"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "http@1.1" }
+message = "request"
 ```
 
 Without ports, a connection from `web` to `orders_api` can't say whether the public or the
-admin API is meant. With them, the checker can verify that the connection's protocol and
-kind match both ports', and that `public` is bound to code serving `api/public.yaml`.
+admin API is meant. With them, the checker can verify that the connection's protocol,
+message and kinds agree with both ports', and that `public` is bound to code serving
+`api/public.yaml`.
 Ports are one-way ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), so the HTTP
 responses travel on data ports in the other direction; they are left out here.
 
 **Ports are always explicit (D-8).** Every connection attaches to a port at each end. The
-*most general port* (protocol `*`, role `*`, any payload) is the default when a user
+*most general port* (nothing declared: any protocol, role, kinds or payload possible) is
+the default when a user
 connects two elements without saying more, and each such connection gets its own fresh
 general port at each end (partial-knowledge.md, PT1–PT4). Binding an element to code
 narrows its ports to the real interface, which in turn constrains the protocols its
@@ -187,42 +196,47 @@ now only to illustrate relation kinds.
 
 ## 3. Protocols
 
-### 3.1 Messages are the primitive
+### 3.1 A protocol constrains connections
 
-A protocol is a set of **roles** and an ordered set of **messages** between them. A call
-is two messages: arguments from caller to callee, *then* the result back. An HTTP exchange
-is a request, then a status and body. That ordering is part of the protocol's definition.
+A protocol is a set of **roles** and **messages**, and the constraints a connection must
+meet to implement one of its messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)). An HTTP exchange is a request, then a
+response; a call is its arguments, then its result. That ordering is part of the protocol.
 
 | Field | Content |
 |---|---|
-| `name` | A registry name, owner first (`python.call@>=3.12`, `http@1.1`); see [record-format.md §2.1](record-format.md#21-ids-names-and-references) |
-| `refines` | The protocol it refines. Everything descends from one of two roots: `data` (something flows) or `dependency` (one side needs the other), §7 |
-| `roles` | Role names with multiplicity (`client 1..*`, `server 1`) |
-| `messages` | Each message: `from` role, `to` role, `type` (often abstract, [types.md](types.md)), `sync` (whether the sender waits for a later message) |
-| `sequence` | The allowed orders of messages: a sequence, choice or repetition. For example `request · (response \| error)`, or `open · data* · close`. Close to multiparty session types (Scribble), §13 |
-| `typing`, `arity` | `static`/`dynamic`/`untyped`; `fixed`/`variadic`/`keyword` (for invocation protocols) |
-| `medium`, `over` | `in-process`, `ipc`, `network`, `bus`, `shared-memory`, `human`; and stacking: `grpc` over `http@2` over `tls` over `tcp` |
-| `compatibility` | How versions on the two sides compare: `exact`, `semver`, `range` |
+| `name` | A registry name, owner first, with its version (`python.call@3.12`, `http@1.1`); see [record-format.md §2.1](record-format.md#21-ids-names-and-references) |
+| `refines` | The protocol it refines, if any. There are no core roots |
+| `over` | Stacking: `grpc` over `http@2` over `tls` over `tcp` |
+| `version_scheme`, `compatibility` | How versions are ordered, and how the two sides' versions compare: `exact`, `semver`, `range` |
+| `roles` | Role names |
+| `role.<r>` | What elements in the role must be: their `kinds` |
+| `messages` | Message names |
+| `message.<m>` | What connections implementing the message must be: they run `from` one role `to` another, have its `kinds` (a request is `data` and `trigger`), and carry a payload that fits its `type` (often abstract, [types.md](types.md)) |
+| `sequence` | The allowed orders of messages: a sequence, choice or repetition. For example `request · response`, or `open · data* · close`. Close to multiparty session types (Scribble), §13 |
 
-### 3.2 A connection is a whole protocol instance, not one message
+Calling conventions (static or dynamic typing, fixed or variadic arity) and media
+(in-process, network, bus) are the business of the packs that define each protocol,
+through its `refines`, `over` and the kinds and types of its messages.
 
-You asked whether a relation typed by a protocol must say which message it is. That would
-be needed if each message were a separate relation in the model. This draft proposes the
-opposite: **one connection = one protocol instance.** The message order lives once, in the
-protocol definition, and the checker expands each connection into its messages when it
-builds the graphs (§4).
+### 3.2 One connection, one message
 
-Modelling each message as its own relation would repeat the sequence for every
-connection, and allow half-modelled instances (a request without its response). The
-position-in-protocol idea is still essential. It's simply placed in the protocol type,
-where it's written once, rather than in every instance.
+Ports are one-way, so each connection carries one message of an exchange: a request and
+its reply are two connections, each naming its message ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0016](../decisions/0016-connections-describe-themselves.md)). The message's
+type covers every outcome: a reply that can succeed, refuse or fail is one message whose
+type includes all three, not three messages. The order of messages lives once, in the
+protocol's `sequence`.
+
+Which reply answers which request isn't recorded in v1. With the message names, the
+protocol still says how the exchange maps onto the graphs: which connection causes the
+other side to act, and which carries data back.
 
 ### 3.3 Two roles or more
 
 A connection has exactly two ends: a producing port and a consuming one. A two-role
 protocol flowing one way is one connection; a request and its reply are two (ADR 0013).
 With three or more roles, or when the reply goes to a different element than the
-requester, v1 records one connection per flow, and each port names its role. Here a
+requester, v1 records one connection per flow: each port names its role, and each
+connection the message it implements. Here a
 checkout asks a fraud scorer for a score over AMQP, and the score goes to a separate
 listener:
 
@@ -249,7 +263,7 @@ id = "P-H1REQ7NB"
 element = "E-H1CHK6MA"
 name = "score_requests"
 direction = "produces"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
 role = { exact = "requester" }
 type = { exact = "avro:@schemas/score.avsc#ScoreRequest" }
@@ -259,7 +273,7 @@ id = "P-H2REQ4KT"
 element = "E-H2FRD3QS"
 name = "requests"
 direction = "consumes"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
 role = { exact = "responder" }
 
@@ -268,11 +282,11 @@ id = "P-H2SCR9WD"
 element = "E-H2FRD3QS"
 name = "scores"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
 role = { exact = "responder" }
 type = { exact = "avro:@schemas/score.avsc#Score" }
-affected_by = [
+affected_by.data = [
   "P-H2REQ4KT",
 ]
 
@@ -281,7 +295,7 @@ id = "P-H3SCR2MG"
 element = "E-H3SC0RE5"
 name = "scores"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
 role = { exact = "reply_consumer" }
 
@@ -290,23 +304,25 @@ role = { exact = "reply_consumer" }
 id = "C-H1REQ8JX"
 from = "P-H1REQ7NB"
 to = "P-H2REQ4KT"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
+message = "request"
 
 [[connection]]
 id = "C-H2SCR5PV"
 from = "P-H2SCR9WD"
 to = "P-H3SCR2MG"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "amqp.request_reply@0.9.1" }
+message = "reply"
 ```
 
-That the two connections are one instance of the protocol isn't recorded yet. A **reified
+That the two connections belong to one exchange isn't recorded yet. A **reified
 connector**, an element of its own that each participant joins in its role
 (`plays-role`), is deferred (record-format §11). Pub/sub topics, buses with many devices,
 and the composite building blocks (MVC, §6) will use the same mechanism.
 
-### 3.4 Calling conventions, standard protocols, custom and unspecified
+### 3.4 Calling conventions, standard protocols and custom connections
 
 | Situation | Protocol name | Type source |
 |---|---|---|
@@ -318,30 +334,27 @@ and the composite building blocks (MVC, §6) will use the same mechanism.
 | SQL | `sql.postgres@16` | DDL |
 | I²C | `i2c@400k` | register map |
 | Project-defined | `custom.<name>` | as its definition says |
-| Not formalised yet | `unspecified` | none (reported as info) |
+| A connection no protocol describes | none: a custom connection | its own `type` |
 
-### 3.5 Representation: one canonical format, translators for the rest (D-4)
+### 3.5 Representation: protocol records and type sources (D-4)
 
-Protocol types are not drawn and have no runtime instances, so I see no reason to put them
-in LikeC4 either. LikeC4 holds instances; the protocol registry holds types.
+Protocols are pernocta records (record-format §3.5), from packs or the project. Their
+messages' shapes are types, and types refer into type sources: OpenAPI, `.proto`, JSON
+Schema, SQL DDL, C headers ([ADR 0011](../decisions/0011-type-sources.md)). So the formats
+that describe shapes are read as they are, by the packs whose domains understand them, and
+no format is translated wholesale into another.
 
-A canonical format has to cover five things: data shapes, operations and messages, roles
-and ordering, transport stacking, and in-process calling conventions. As far as I know, no
-single standard covers all five, so the choice is which standard to *extend*:
+What the records add is what those formats lack: roles, message kinds, ordering, and
+stacking. A pack may later translate a standard's operations into protocol records, for
+example an AsyncAPI document's operations into messages. The formats worth reading that
+way:
 
-| Candidate | Covers well | Lacks | Extensible? |
-|---|---|---|---|
-| **AsyncAPI 3** | Messages, send/receive operations, request/reply, transport *bindings* (HTTP, WebSocket, Kafka, AMQP, MQTT, …), pluggable payload schemas | In-process calls and ABIs; ordering beyond reply | `x-` extensions |
-| **Smithy** (AWS) | Protocol-agnostic services, operations and shapes; protocols as traits; a JSON AST; OpenAPI conversion | Roles beyond client/server; message ordering | Custom traits |
-| **TypeSpec** (Microsoft) | Operations and shapes; emitters to OpenAPI, JSON Schema and protobuf; TypeScript tooling | Same as Smithy | Decorators, libraries |
-| **WIT** (wasm component model) | Function-level interfaces and the canonical ABI, an exact fit for mtbf's host calls | Networks, buses | Limited |
-| **Scribble** (multiparty session types) | Roles and ordering, formally, with projection to each role | Data shapes, transports; academic tooling | n/a |
-
-My leaning: a two-part canonical model. Shapes and operations come from one standard IR
-(Smithy's JSON AST or TypeSpec are the strongest candidates); a small pernocta layer on
-top adds roles, sequence and calling convention, modelled on AsyncAPI operations and
-session types. Translators then map OpenAPI, protobuf, AsyncAPI, WIT, SQL DDL and C
-headers into it. This needs a spike against examples A–H before choosing (open question 1).
+| Format | Covers well | Lacks |
+|---|---|---|
+| **AsyncAPI 3** | Messages, send/receive operations, request/reply, transport bindings (HTTP, WebSocket, Kafka, AMQP, MQTT, …) | In-process calls and ABIs; ordering beyond reply |
+| **Smithy**, **TypeSpec** | Protocol-agnostic operations and shapes; emitters to OpenAPI, JSON Schema, protobuf | Roles beyond client/server; message ordering |
+| **WIT** (wasm component model) | Function-level interfaces and the canonical ABI, an exact fit for mtbf's host calls | Networks, buses |
+| **Scribble** (multiparty session types) | Roles and ordering, formally, with projection to each role | Data shapes, transports |
 
 ## 4. Graphs
 
@@ -364,9 +377,9 @@ mtbf showed both splits matter in practice. R-0A5B (layering) is a rule about
 ### 4.2 What "depends on" means
 
 **A depends on B** when A can't be built, linked, loaded, tested or developed unless B is
-present. It holds even if the code never runs. It is modelled as a connection whose
-protocol refines `dependency` (imports, links, includes, development requirements), at
-the level of detail that matters for the system. Dependencies in code (imports,
+present. It holds even if the code never runs. It is modelled as a `data` connection from
+the provider to the dependant, under an import, link or include protocol from a pack (or a
+dependency kind a pack defines), at the level of detail that matters for the system. Dependencies in code (imports,
 `#include`s, link lines, package manifests) are also *extracted* into the index, and
 checked against the authored ones.
 
@@ -389,72 +402,72 @@ stricter split is open question 3.
 
 ### 4.3 Is starting an interaction just moving data?
 
-Partly, and making that precise improves the model. Starting an interaction always sends
-the first message, so every initiation edge is also a data edge. But data edges also run
-the other way (results, responses) and there may be many of them. So initiation is a
-labelled *subset* of the data edges, and it can be **derived** rather than authored once
-messages are the primitive. The same holds for waiting.
+Not necessarily, and the model doesn't assume it. Starting an interaction sends the first
+message, so an initiating connection usually carries data too; but a pure signal carries
+none (its type is `nothing`), and whether every trigger also counts as information is a
+modelling choice. So `trigger` and `data` are independent kinds, and a project that wants
+every trigger to be data says so as a convention (`[conventions.kinds]`, [ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §7). The
+same holds for waiting, which a pack defines as a kind of its own.
 
-### 4.4 The revised graph set
+### 4.4 Kind graphs
 
-From the messages of every connection (§3), the checker derives:
+Every connection kind is a graph ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3): a connection is an edge of each kind it has,
+and of every kind those refine. Paths continue through an element only along its
+`affected_by.<kind>` lists, from an input to an output.
 
 | Graph | Edge a → b when | Answers |
 |---|---|---|
-| **G_data** (information flow) | some message goes from a to b | Can information from a reach b? (confidentiality, provenance, the R-E1FS kind of rule) |
-| **G_init** (initiation) | a sends the first message of an exchange with b | Who causes work to happen? (failure and load propagation, polling versus push) |
-| **G_wait** (waiting) | a sends a `sync` message and then waits for a later message from b | Who blocks on whom? (deadlock, latency, real-time rules such as "an interrupt handler never waits") |
+| `data` (information flow) | a connection of kind `data` goes from a to b | Can information from a reach b? (confidentiality, provenance, the R-E1FS kind of rule) |
+| `trigger` (initiation) | a connection of kind `trigger` goes from a to b | Who causes work to happen? (failure and load propagation, polling versus push) |
+| a waiting kind, from a pack | a connection a waits for goes from b to a | Who blocks on whom? (deadlock, latency, real-time rules such as "an interrupt handler never waits") |
+| a dependency kind or protocol, from a pack | a goes into building, linking or loading b | What must exist for b to be built or loaded? |
 
-These obey: **G_init ⊆ G_data**, and **every G_wait edge a → b implies a G_data edge
-b → a** (you can only wait for a message someone sends you).
-
-Authored or extracted separately:
-
-| Graph or mapping | Content |
-|---|---|
-| **G_dep** (dependency) | From connections whose protocol refines `dependency` (§4.2), plus extracted dependencies |
-| Containment | The element tree (`parent`) |
-| Allocation | A dependency-family connection type, once introduced |
-
-The two root protocols split the connections cleanly: `data` connections produce G_data,
-G_init and G_wait, while `dependency` connections produce G_dep.
+Graphs are related by what one connection is: a call's request is `data` and `trigger`; its
+reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment (the
+element tree, `parent`) is a separate hierarchy, and allocation (what runs where) awaits
+a kind of its own.
 
 Pull and push show why initiation and data direction differ. A reader *pulling* from a
-store initiates (G_init reader → store) while the data flows back (G_data store →
-reader). A producer *pushing* to a consumer has both in the same direction.
+store triggers the store (reader → store) while the data flows back (store → reader). A
+producer *pushing* to a consumer does both in the same direction.
 
 **How the graphs interact.** Rules can relate them. For example, when two elements exchange
 data whose type is defined in a type source, each side's bound code should conform to
 that definition. A side that holds its own hand-written copy (mtbf's Zig externs) is
 simply a second type source, and a mismatch is a graded finding (types.md §4).
 
-**Phases.** Each message also has a phase (build, load, run). The authoring/runtime split
+**Phases.** Each connection also has a phase (build, load, run). The authoring/runtime split
 is a statement about which phases may carry which edges.
 
 ## 5. Element kinds
 
+The core defines one element kind, `unit`: anything identifiable, the least stringent
+kind, which every kind refines. Every other kind comes from a pack, or from the project's
+`kinds.toml`, with `refines` and `includes` ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §1). For example, a `c4` pack after
+the C4 model, and topic packs for the rest:
+
 | Kind | What it is |
 |---|---|
-| `unit` | Anything identifiable. The least stringent kind; every kind refines it |
-| `system`, `component` | Groupings (a system has its own users and run phases) |
-| `actor` | A person or user role |
-| `external` | Outside the model's control: service, library, device |
-| `interface` | A named set of operations offered under a protocol |
-| `type` | A data type, schema or class (language adapters map constructs here) |
-| `state_machine` | States, events, transitions; its definition is a type source (e.g. SCXML) |
-| `store` | Data at rest |
-| `resource` | Something finite: bus, core, pool, port number, licence seat (`capacity`) |
-| `context` | An execution context: process, thread, task, event loop, interrupt |
-| `port` | A named protocol endpoint on its parent element (§2.3) |
-| `connector` | A reified protocol instance with three or more roles (§3.3, deferred) |
+| `c4.person`, `c4.software_system`, `c4.container`, `c4.component`, `c4.code` | C4's people and levels: the systems and the parts they are made of |
+| an external | Outside the model's control: service, library, device |
+| an interface | A named set of operations offered under a protocol |
+| a data type | A data type, schema or class (language packs map constructs here) |
+| a state machine | States, events, transitions; its definition is a type source (e.g. SCXML) |
+| a store | Data at rest |
+| a resource | Something finite: bus, core, pool, port number, licence seat (`capacity`) |
+| a context | An execution context: process, thread, task, event loop, interrupt |
+
+Ports are not a kind: they are records of their own (§2.3). Connectors with three or more
+roles are deferred (§3.3).
 
 ## 6. Building blocks
 
-A building block is a pre-made, best-practice kind that refines a base kind. Following
-P11, each is defined by: what it refines; its roles; required attributes; invariants;
-implied relations and constraints; a verification method; and optionally an external tool.
-Refinement, roles and invariants live in pernocta's kind registry, because LikeC4
-specifications have no refinement.
+A building block is a pre-made, best-practice kind that refines one or more base kinds.
+Following P11, each is defined by: what it refines; its roles; required attributes;
+invariants; implied relations and constraints; a verification method; and optionally an
+external tool. Building blocks come from packs ([ADR 0014](../decisions/0014-packs.md)):
+refinement and attribute declarations are `kind` records ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)); verification that data
+can't express will be pack code, once it has a declaring record.
 
 | Level | Examples |
 |---|---|
@@ -463,15 +476,16 @@ specifications have no refinement.
 | Concurrency / resource | `mutex`, `semaphore`, `rw_lock`, `queue`, `pool`, `rate_limiter`, `scheduler`, `lease` |
 
 - **Composite blocks bind roles with `plays-role`**, like connectors (§3.3).
-- **Patterns compile to constraints.** `mvc` implies `forbids(model → view, graph: dep)`.
+- **Patterns compile to invariants.** `mvc` implies that the model doesn't depend on the
+  view: a `no_path` invariant over a dependency kind.
 - **Never forced (S3).** Re-kinding upwards towards `unit` is always allowed. Re-kinding
   downwards is checked against the block's invariants.
 
 ## 7. Connection kinds and families
 
-Every connection has a **kind**, `trigger`, `data` or `unknown`
-([ADR 0013](../decisions/0013-ports-parents-isolation.md) §1), and a **protocol** that says
-how it works. The core defines the kinds and no protocols. Abstract protocols, and the
+Every connection has a set of **kinds**, each of which is a graph it belongs to
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3), and a **protocol** that says how it works. The core defines
+the kinds `trigger` and `data` and no protocols; packs define further kinds. Abstract protocols, and the
 concrete ones that refine them (`python.call`, `http`, `sql.sqlite`, …), come from topic
 packs, each organised around one idea.
 
@@ -487,8 +501,8 @@ For example, a messaging pack could define these abstract protocols:
 | `shared_state` | read: query · rows; write: write · ack |
 | `signal` | event (no payload) |
 
-Connections carry `carries.<message>` types, and may have `phase` and protocol-defined
-attributes (timing: `timeout_ms`, `period_ms`, `deadline_ms`).
+A connection implementing one of these names the message, carries its own `type`, and may
+have `phase` and attributes (timing: `timeout_ms`, `period_ms`, `deadline_ms`).
 
 ### 7.2 Dependencies
 
@@ -496,16 +510,17 @@ Imports, links, includes, and build, test or development requirements are `data`
 connections from the provider to the dependant (the example project's pydantic import is
 one); a topic pack for build and development dependencies defines their protocols. The other structural uses first listed for the old `depends-on` and relation
 kinds (`owns`, `allocated_to`, `specializes`, `instantiates`, `produces`,
-`derives_from`, `replaces`) are also connection types. Each is defined as a protocol
-when it is first needed, in whichever family fits.
+`derives_from`, `replaces`) are connection kinds, defined in a pack when each is first
+needed.
 
 Connectors with three or more roles bind participants with `plays_role` (§3.3); that is
 deferred.
 
 ### 7.3 Constraint relations (not MVP, D-3)
 
-Since ADR 0013, `forbids` with transitive scope is an **isolation** record
-(record-format §3.8), checked in slice 1; the rest of this section stays deferred.
+Since [ADR 0015](../decisions/0015-kinds-graphs-invariants.md), `forbids` with transitive scope is an **invariant** of shape
+`no_path`, and `only-via` is `no_path` with `unless_through` (record-format §3.8), checked
+in slice 1; the rest of this section stays deferred.
 
 These add no graph edges and are drawn only in rules views. Each names the graph it
 constrains and the `rule` (requirement) it formalises.
@@ -518,7 +533,7 @@ constrains and the `rule` (requirement) it formalises.
 - `s = direct`: an edge `a → b` in g.
 - With `d = both`, the same holds with A and B swapped.
 
-Here `g ∈ {dep, data, init, wait}`, and A and B must be disjoint subtrees.
+Here `g` is a connection kind, and A and B must be disjoint subtrees.
 
 **`only-via(A, B; graph g, via V)`.** Every g-path from `desc*(A)` to `desc*(B)` passes
 through `desc*(V)`. `forbids` with transitive scope is the case where no path is allowed.
@@ -559,7 +574,7 @@ id = "P-F1PCK6RS"
 element = "E-F1ATH5KN"
 name = "packed"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
 role = { exact = "writer" }
 
@@ -568,7 +583,7 @@ id = "P-F2AST9GH"
 element = "E-F2RTM8QW"
 name = "assets"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
 role = { exact = "reader" }
 
@@ -577,10 +592,10 @@ id = "P-F3AST7TB"
 element = "E-F3VAT4PJ"
 name = "assets"
 direction = "produces"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
 role = { exact = "file" }
-affected_by = [
+affected_by.data = [
   "P-F3PCK2NV",
 ]
 
@@ -589,7 +604,7 @@ id = "P-F3PCK2NV"
 element = "E-F3VAT4PJ"
 name = "packed"
 direction = "consumes"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
 role = { exact = "file" }
 
@@ -598,44 +613,73 @@ role = { exact = "file" }
 id = "C-F1PCK3WM"
 from = "P-F1PCK6RS"
 to = "P-F3PCK2NV"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
+message = "write"
 phase = "build"
 
 [[connection]]
 id = "C-F2AST6KD"
 from = "P-F3AST7TB"
 to = "P-F2AST9GH"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "fs.file@1" }
+message = "read"
 phase = "run"
 
-# model/isolations.toml
-[[isolation]]
+# model/invariants.toml
+[[invariant]]
 id = "I-F1DTA5RX"
-from = "E-F2RTM8QW"
-to = "E-F1ATH5KN"
 kind = "data"
+shape = "no_path"
+from = [
+  "E-F2RTM8QW",
+]
+to = [
+  "E-F1ATH5KN",
+]
 satisfies = [
   "R-E1FSWQ8B",
 ]
 
-[[isolation]]
+[[invariant]]
 id = "I-F2TRG8MZ"
-from = "E-F1ATH5KN"
-to = "E-F2RTM8QW"
 kind = "trigger"
+shape = "no_path"
+from = [
+  "E-F1ATH5KN",
+]
+to = [
+  "E-F2RTM8QW",
+]
+satisfies = [
+  "R-E1FSWQ8B",
+]
+
+[[invariant]]
+id = "I-F3VXA2QD"
+kind = "data"
+shape = "no_path"
+from = [
+  "E-F1ATH5KN",
+]
+to = [
+  "E-F2RTM8QW",
+]
+unless_through = [
+  "E-F3VAT4PJ",
+]
 satisfies = [
   "R-E1FSWQ8B",
 ]
 ```
 
-The two isolations are what R-E1FS means as paths. Nothing in the runtime affects
-authoring (`data`, which includes triggers), and authoring never causes the runtime to act
-(`trigger`). Authoring's data *does* reach the runtime, through the vault, so a `data`
-isolation in that direction would be violated by design. That path being the *only* one
-is `only-via(authoring, runtime; via vault)`, which has no v1 record yet, and neither does
-a `forbids` with direct scope.
+The three invariants are what R-E1FS means as paths
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §6). Nothing in the runtime
+affects authoring; authoring never causes the runtime to act; and authoring's data reaches
+the runtime only through the vault, which is `only-via` written as `no_path` with
+`unless_through`. A `forbids` with direct scope, about single edges rather than paths, has
+no record yet.
 
 ## 8. Concurrency and shared resources (not scheduled)
 
@@ -648,8 +692,8 @@ The split from draft 0 stands:
 
 Standard methods (mutex, queue, scheduler, rate limiter, pool) are building blocks that
 set these attributes. Checks: unarbitrated sharing, unguarded access, lock-order cycles,
-hold budgets. With messages as the primitive, the "waits" check (no waiting in an
-interrupt context) becomes a G_wait query. See examples C and D.
+hold budgets. The "waits" check (no waiting in an interrupt context) is an invariant over
+a waiting kind, and lock-order cycles a `no_cycle` invariant. See examples C and D.
 
 ## 9. Out of MVP scope (D-2, D-5)
 
@@ -658,7 +702,7 @@ interrupt context) becomes a G_wait query. See examples C and D.
   no binding (the glossary definition), so no stored status is needed for it.
 - Permissions, write policies, ownership and acceptance rules (draft 0 §9). The decision
   that a relation's owners include both endpoints' owners is kept for later.
-- Constraint relations (§7.3) and the concurrency checks (§8)
+- Constraint relations beyond invariants (§7.3), and the concurrency checks (§8)
 
 ## 10. Links between requirements and structure (D-6)
 
@@ -744,21 +788,11 @@ Examples in the workspace:
 
 ## 12. Checks
 
-| Code | Check | MVP |
-|---|---|---|
-| F1 | Unknown kind, relation kind, protocol or attribute; wrong attribute type | yes |
-| F2 | A protocol's `refines` chain doesn't reach `data` or `dependency` | yes |
-| F3 | A connection's `carries` lies outside its protocol's message type (types.md §4) | yes |
-| F4 | Port role or protocol doesn't match the relation or connector | yes |
-| F5 | Unformalised connection (`unspecified`): info | yes |
-| RL2, RL3 | Stale reverse-link block; broken heading reference | yes |
-| D8 | `forbids` / `only-via` violation | no |
-| CC1–CC4 | Concurrency checks | no |
-| B1 | Building-block invariant violated | no |
-
-These are in addition to D1–D7 from
-[phase-2-engine-cli-mcp.md](../phases/phase-2-engine-cli-mcp.md#components), and all are
-deterministic (P7).
+The checks and their codes are listed in [record-format.md §6](record-format.md#6-loading-and-validation):
+load errors; structural findings (S); broken references (D7); pack, registry and kind
+findings (K); and graded findings (G), graded as in partial-knowledge §5. Invariants
+(§7.3) and the flow checks of types.md §4 complete them. All are deterministic (P7).
+Requirement links add RL2 and RL3 (§10).
 
 ## 13. Prior art (P4)
 
@@ -769,21 +803,21 @@ deterministic (P7).
 | ACME / Wright | Ports, roles, attachments; connectors as first-class types |
 | Multiparty session types / Scribble | Roles and message ordering, projected to each participant |
 | SEI Views and Beyond; Kruchten 4+1 | Static, runtime and allocation views (§4.1) |
-| AsyncAPI, Smithy, TypeSpec, WIT | Canonical protocol format candidates (§3.5) |
+| AsyncAPI, Smithy, TypeSpec, WIT | Formats packs may read or translate into protocols (§3.5) |
 
 ## 14. Open questions
 
-1. **Canonical protocol format.** Run a spike: Smithy JSON AST or TypeSpec for
-   shapes/operations, plus a pernocta layer for roles and sequence; or AsyncAPI 3
-   extended to cover in-process calls. Judge each against examples A–H.
+1. ~~Canonical protocol format~~ **Decided:** protocol records, with shapes in type
+   sources (§3.5, ADR 0016). Open: which standards packs should translate into protocols
+   first.
 2. **Set semantics.** See the open questions in
    [partial-knowledge.md](partial-knowledge.md#10-open-questions).
 3. **Code units versus runtime instances.** One element for both (C4-style, current), or
-   separate module and instance elements so that G_dep and the interaction graphs have
-   different node sets?
+   separate module and instance elements, so that the dependency graph and the interaction
+   graphs have different node sets?
 4. **Sequence notation.** Is a regular-expression-like sequence enough (`request ·
    (response | error)`), or do protocols need full state machines (TCP, TLS handshakes)?
-5. **Phases on messages.** Is per-message phase enough to formalise build-time vs
-   run-time rules, or do elements also need declared phases?
+5. **Phases.** Connections and elements both have phases. Is that enough to formalise
+   build-time versus run-time rules, together with invariants?
 6. **Trust boundaries.** Should contexts have trust zones, and should crossings declare
    input validation (mtbf's untrusted wasm guests)?

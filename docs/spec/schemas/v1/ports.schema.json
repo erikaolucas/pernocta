@@ -40,12 +40,64 @@
             "consumes"
           ]
         },
-        "kind": {
-          "enum": [
-            "trigger",
-            "data",
-            "unknown"
-          ]
+        "kinds": {
+          "type": "object",
+          "description": "an interval of sets of connection kinds",
+          "properties": {
+            "exact": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "must": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "may": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
         },
         "protocol": {
           "type": "object",
@@ -186,14 +238,20 @@
           }
         },
         "affected_by": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "description": "a P- ID or 'unmodelled'",
-            "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8}|unmodelled)$"
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a P- ID or 'unmodelled'",
+              "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8}|unmodelled)$"
+            },
+            "uniqueItems": true
           },
-          "uniqueItems": true
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          }
         },
         "attrs": {
           "type": "object",

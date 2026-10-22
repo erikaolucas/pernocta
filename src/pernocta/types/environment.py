@@ -70,5 +70,4 @@ def named_from_type_def(record: TypeDef, owner: str = PROJECT) -> NamedType:
     if record.definition is not None:
         return NamedType(record.name, definition=parse_type(record.definition, owner))
     # `any` is the top of every hierarchy, so refining it is the same as refining nothing.
-    roots = (None, ANY_TYPE)
-    return NamedType(record.name, refines=() if record.refines in roots else (record.refines,))
+    return NamedType(record.name, refines=tuple(sorted(record.refines - {ANY_TYPE})))

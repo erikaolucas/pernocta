@@ -1,6 +1,6 @@
 # The pack API, version 1
 
-> **Status: draft (2026-10-20).** How a pack's code plugs its domains into pernocta. The
+> **Status: draft (2026-10-20, reviewed against ADRs 0015 and 0016 on 2026-10-22).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
 > [record-format.md §9](record-format.md#9-packs). The test pack
 > [`tests/packs/testkit/0.1.0/`](../../tests/packs/testkit/0.1.0/) is a complete example.
@@ -9,6 +9,14 @@ Most of a pack is data. Code is needed only where data can't say enough: decidin
 one set of values lies inside another, ordering versions, reading a type-source file. A
 pack's `domains.toml` declares each domain and its capabilities (record-format §3.10); its
 code implements them.
+
+Kinds, protocols and types are data only. What their names mean as sets is the core's
+business: kinds are closed-world sets of names in one hierarchy
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2), and protocols constrain
+connections through their records
+([ADR 0016](../decisions/0016-connections-describe-themselves.md)). So no pack code
+implements a kind or a protocol; a protocol's `version_scheme` is the one place a pack's
+code takes part (§6).
 
 ## 1. Where the code lives
 
@@ -79,7 +87,8 @@ def register(pack: Registrar) -> None:
   the rest are kept.
 - **A declared capability nothing implements** leaves its values *unknown* (K11, info).
 - **`binding`** can be declared but not yet implemented: language adapters get their
-  interface in a later slice, with the first language pack.
+  interface in a later slice, with the first language pack. A domain declared with it is
+  already what an element's `language` names (record-format §3.1).
 
 ## 5. Domains
 

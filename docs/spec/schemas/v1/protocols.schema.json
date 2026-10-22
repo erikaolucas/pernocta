@@ -60,15 +60,48 @@
         "messages": {
           "type": "array",
           "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a registry name",
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          },
+          "uniqueItems": true
+        },
+        "sequence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a message sequence"
+        },
+        "role": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "description": "a protocol role",
+            "properties": {
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "a registry name",
+                  "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+                },
+                "uniqueItems": true
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          }
+        },
+        "message": {
+          "type": "object",
+          "additionalProperties": {
             "type": "object",
             "description": "a protocol message",
             "properties": {
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "description": "a registry name",
-                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
-              },
               "from": {
                 "type": "string",
                 "minLength": 1,
@@ -81,15 +114,15 @@
                 "description": "a registry name",
                 "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
               },
-              "kind": {
-                "enum": [
-                  "trigger",
-                  "data",
-                  "unknown"
-                ]
-              },
-              "sync": {
-                "type": "boolean"
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "a registry name",
+                  "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+                },
+                "uniqueItems": true
               },
               "type": {
                 "type": "string",
@@ -97,20 +130,12 @@
                 "description": "a type expression"
               }
             },
-            "required": [
-              "name",
-              "from",
-              "to",
-              "sync",
-              "type"
-            ],
+            "required": [],
             "additionalProperties": false
+          },
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           }
-        },
-        "sequence": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a message sequence"
         }
       },
       "required": [

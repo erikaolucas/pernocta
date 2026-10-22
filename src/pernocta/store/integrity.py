@@ -54,18 +54,25 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
     for port in model.ports.values():
         if port.element not in model.elements:
             yield _broken(locate, port.id, "element", "element", port.element)
-        for ref in sorted((port.affected_by or frozenset()) - model.ports.keys() - {UNMODELLED}):
-            yield _broken(locate, port.id, "affected_by", "port", ref)
+        for kind, listed in sorted(port.affected_by.items()):
+            for ref in sorted(listed - model.ports.keys() - {UNMODELLED}):
+                yield _broken(locate, port.id, f"affected_by.{kind}", "port", ref)
     for connection in model.connections.values():
         if connection.from_port not in model.ports:
             yield _broken(locate, connection.id, "from", "port", connection.from_port)
         if connection.to_port not in model.ports:
             yield _broken(locate, connection.id, "to", "port", connection.to_port)
-    for isolation in model.isolations.values():
-        for field, ref in (("from", isolation.from_ref), ("to", isolation.to_ref)):
-            if ref not in model.elements and ref not in model.ports:
-                what = "element" if ref.startswith("E-") else "port"
-                yield _broken(locate, isolation.id, field, what, ref)
+    for invariant in model.invariants.values():
+        for field, refs in (
+            ("from", invariant.from_refs),
+            ("to", invariant.to_refs),
+            ("within", invariant.within),
+            ("unless_through", invariant.unless_through),
+        ):
+            for ref in sorted(refs):
+                if ref not in model.elements and ref not in model.ports:
+                    what = "element" if ref.startswith("E-") else "port"
+                    yield _broken(locate, invariant.id, field, what, ref)
     for view in model.views.values():
         for element_id in sorted(view.elements - model.elements.keys()):
             yield _broken(locate, view.id, "elements", "element", element_id)
@@ -167,10 +174,10 @@ def _ports_and_parents(model: Model, locate: Locate) -> Iterable[Finding]:
 
 
 def _affected_by(model: Model, port: Port, locate: Locate) -> Iterable[Finding]:
-    if port.affected_by is None:
+    if not port.affected_by:
         return
-    where = replace(locate(port.id), field="affected_by")
     if port.direction != "produces":
+        where = replace(locate(port.id), field="affected_by")
         yield Finding("S8", Severity.WARNING, "only producing ports list what affects them", where)
         return
     if port.element in model.elements and model.children(port.element):
@@ -178,14 +185,16 @@ def _affected_by(model: Model, port: Port, locate: Locate) -> Iterable[Finding]:
             "S9",
             Severity.WARNING,
             "lists what affects a port not yet delegated to a child: a claim no code backs yet",
-            where,
+            replace(locate(port.id), field="affected_by"),
         )
     allowed = model.inputs_within(port.element)
-    for ref in sorted(port.affected_by - {UNMODELLED}):
-        if ref in model.ports and ref not in allowed:
-            yield Finding(
-                "S8",
-                Severity.WARNING,
-                f"{ref} is not a consuming port of this element or of one inside it",
-                where,
-            )
+    for kind, listed in sorted(port.affected_by.items()):
+        where = replace(locate(port.id), field=f"affected_by.{kind}")
+        for ref in sorted(listed - {UNMODELLED}):
+            if ref in model.ports and ref not in allowed:
+                yield Finding(
+                    "S8",
+                    Severity.WARNING,
+                    f"{ref} is not a consuming port of this element or of one inside it",
+                    where,
+                )

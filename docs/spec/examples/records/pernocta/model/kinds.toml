@@ -3,4 +3,9 @@
 
 [[kind]]
 name = "custom.repository"
-refines = "c4.component"
+applies_to = [
+  "element",
+]
+refines = [
+  "c4.component",
+]

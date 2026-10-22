@@ -5,59 +5,67 @@
 id = "C-25TZ9P33"
 from = "P-NEK30SMB"
 to = "P-GB6TXYMQ"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "sql.sqlite@3" }
+message = "statement"
 
 [[connection]]
 id = "C-2CVHS08P"
 from = "P-W4C2CD3J"
 to = "P-DN10B1JQ"
-kind = "data"
+kinds = { exact = ["data"] }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
+message = "results"
 phase = "run"
 
 [[connection]]
 id = "C-E1KWA3JN"
 from = "P-Y8PM16W5"
 to = "P-CMXG6N28"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
+message = "call"
 
 [[connection]]
 id = "C-G315S0ZT"
 from = "P-VJ1KW5V5"
 to = "P-QK3RZN04"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = 'json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"}' }
 protocol = { exact = "custom.usgs_fdsn_event@2" }
+message = "query"
 phase = "run"
-carries.query = { exact = 'json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"}' }
 
 [[connection]]
 id = "C-HARJE8BY"
 from = "P-R6BVS9QM"
 to = "P-1NZVXZE8"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "ui.cli" }
+message = "command"
 
 [[connection]]
 id = "C-KQBMMYT2"
 from = "P-KPNN8NSW"
 to = "P-4XWX1WD3"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
+message = "call"
 
 [[connection]]
 id = "C-P1J5S9FP"
 from = "P-FV6830FG"
 to = "P-7FN4CQSA"
-kind = "data"
+kinds = { exact = ["data"] }
+type = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
 protocol = { exact = "python.import@>=3.12" }
+message = "provide"
 phase = "load"
-carries.provide = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
 
 [[connection]]
 id = "C-Z7X2D8M4"
 from = "P-19JQ1FRH"
 to = "P-RWHRNVST"
-kind = "trigger"
+kinds = { exact = ["data", "trigger"] }
 protocol = { exact = "python.call@>=3.12" }
+message = "call"

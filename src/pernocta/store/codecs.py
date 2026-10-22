@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, cast
 
-from pernocta.model.records import ALL_PHASES, AttrValue, Interval
+from pernocta.model.records import ALL_PHASES, AttrValue, Interval, NameSet
 from pernocta.store import toml_text
 
 Emitted = str | list[str]
@@ -186,6 +186,71 @@ class IntervalCodec(Codec[Interval]):
                 "exact": bound,
                 "must": bound,
                 "may": bound,
+                "basis": BASIS.json_schema(),
+            },
+            "additionalProperties": False,
+            "not": {"anyOf": [{"required": ["exact", "must"]}, {"required": ["exact", "may"]}]},
+        }
+
+
+class NameSetCodec(Codec[NameSet]):
+    """ADR 0015 §2: an interval of sets of names, written like an interval with arrays,
+    `{ exact = ["data", "trigger"] }` or `{ must = [...], may = [...] }`, sorted."""
+
+    def __init__(self, name: Text, what: str = "names") -> None:
+        self.what = what
+        self._name = name
+
+    def _names(self, raw: object) -> frozenset[str]:
+        return frozenset(_parse_items(self._name, raw))
+
+    def parse(self, raw: object) -> NameSet:
+        if not isinstance(raw, dict):
+            raise ValueError(f"expected an interval table of {self.what}, got {describe(raw)}")
+        table = cast(dict[str, object], raw)
+        unknown = sorted(set(table) - {"exact", "must", "may", "basis"})
+        if unknown:
+            raise ValueError(f"unknown interval key(s): {', '.join(unknown)}")
+        if "exact" in table and ("must" in table or "may" in table):
+            raise ValueError("`exact` cannot be combined with `must` or `may`")
+        basis = None if "basis" not in table else BASIS.parse(table["basis"])
+        if "exact" in table:
+            names = self._names(table["exact"])
+            return NameSet(names, names, cast(Any, basis))
+        must = frozenset[str]() if "must" not in table else self._names(table["must"])
+        may = None if "may" not in table else self._names(table["may"])
+        if may is not None and not must <= may:
+            raise ValueError(f"`must` names {sorted(must - may)} that `may` doesn't")
+        return NameSet(must, may, cast(Any, basis))
+
+    def _array(self, names: frozenset[str]) -> str:
+        return toml_text.inline_array(sorted(toml_text.string(n) for n in names))
+
+    def emit(self, value: NameSet) -> Emitted:
+        pairs: list[tuple[str, str]] = []
+        if value.exact is not None:
+            pairs.append(("exact", self._array(value.exact)))
+        else:
+            if value.must:
+                pairs.append(("must", self._array(value.must)))
+            if value.may is not None:
+                pairs.append(("may", self._array(value.may)))
+        if value.basis is not None:
+            pairs.append(("basis", toml_text.string(value.basis)))
+        return toml_text.inline_table(pairs)
+
+    def is_default(self, value: NameSet) -> bool:
+        return value.is_top
+
+    def json_schema(self) -> JsonSchema:
+        names = {"type": "array", "items": self._name.json_schema(), "uniqueItems": True}
+        return {
+            "type": "object",
+            "description": f"an interval of sets of {self.what}",
+            "properties": {
+                "exact": names,
+                "must": names,
+                "may": names,
                 "basis": BASIS.json_schema(),
             },
             "additionalProperties": False,
@@ -386,8 +451,16 @@ def emit_field_lines(
             value = table[name]
             if spec.codec.is_default(value):
                 continue
-            emitted = _inline(spec.codec.emit(value))
-            lines.append(f"{toml_text.key(spec.key)}.{toml_text.key(name)} = {emitted}")
+            emitted = spec.codec.emit(value)
+            dotted_key = f"{toml_text.key(spec.key)}.{toml_text.key(name)}"
+            if isinstance(emitted, list) and not emitted:
+                lines.append(f"{dotted_key} = []")
+            elif isinstance(emitted, list):
+                lines.append(f"{dotted_key} = [")
+                lines.extend(f"  {item}," for item in emitted)
+                lines.append("]")
+            else:
+                lines.append(f"{dotted_key} = {emitted}")
     return lines
 
 
@@ -414,8 +487,14 @@ class InlineRecord(Codec[Any]):
         for spec in self.fields:
             field_value = getattr(value, spec.attribute)
             if not spec.omitted(field_value):
-                pairs.append((spec.key, _inline(spec.codec.emit(field_value))))
+                emitted = spec.codec.emit(field_value)
+                text = toml_text.inline_array(emitted) if isinstance(emitted, list) else emitted
+                pairs.append((spec.key, text))
         return toml_text.inline_table(pairs)
+
+    def is_default(self, value: Any) -> bool:
+        """A table with nothing in it says nothing: `message.query = {}` is not written."""
+        return all(spec.omitted(getattr(value, spec.attribute)) for spec in self.fields)
 
     def json_schema(self) -> JsonSchema:
         return {

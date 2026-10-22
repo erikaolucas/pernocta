@@ -11,9 +11,9 @@ roles = [
   "server",
 ]
 messages = [
-  { name = "query", from = "client", to = "server", kind = "trigger", sync = true, type = "messaging.request" },
-  { name = "result", from = "server", to = "client", kind = "data", sync = false, type = "custom.usgs_events_documented" },
-  { name = "bad_request", from = "server", to = "client", kind = "data", sync = false, type = "messaging.error" },
-  { name = "unavailable", from = "server", to = "client", kind = "data", sync = false, type = "messaging.error" },
+  "query",
+  "results",
 ]
-sequence = "query . (result | bad_request | unavailable)"
+sequence = "query . results"
+message.query = { from = "client", to = "server", kinds = ["data", "trigger"], type = "messaging.request" }
+message.results = { from = "server", to = "client", kinds = ["data"], type = "custom.usgs_events_documented | messaging.error" }

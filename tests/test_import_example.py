@@ -12,7 +12,7 @@ from pathlib import Path
 
 from conftest import REPO
 
-from pernocta.model import Connection, Element, Interval, Model, Port
+from pernocta.model import Connection, Element, Interval, Model, NameSet, Port
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.sets.bounds import Bounds, Grade, bounds_from_interval, grade_flow
 from pernocta.store import ModelStore
@@ -35,7 +35,7 @@ def _model(provide: Interval) -> Model:
                 B,
                 "exports",
                 "produces",
-                kind="data",
+                kinds=NameSet.exactly("data"),
                 protocol=PROTOCOL,
                 role=Interval.exactly("exporter"),
                 type=Interval.exactly(EXPORTED),
@@ -46,7 +46,7 @@ def _model(provide: Interval) -> Model:
                 A,
                 "imports_b",
                 "consumes",
-                kind="data",
+                kinds=NameSet.exactly("data"),
                 protocol=PROTOCOL,
                 role=Interval.exactly("importer"),
             ),
@@ -56,10 +56,11 @@ def _model(provide: Interval) -> Model:
                 IMPORT,
                 EXPORTS,
                 IMPORTS,
-                kind="data",
+                kinds=NameSet.exactly("data"),
                 protocol=PROTOCOL,
                 phase="load",
-                carries={"provide": provide},
+                type=provide,
+                message="provide",
             )
         },
     )
@@ -87,12 +88,12 @@ class _Checks:
 
     @property
     def carried(self) -> Bounds[TypeExpr]:
-        return self.bounds(self.model.connections[IMPORT].carries["provide"])
+        return self.bounds(self.model.connections[IMPORT].type)
 
     def message_type(self) -> Bounds[TypeExpr]:
         [protocol] = self.registry.protocol_matches(PROTOCOL.exact or "")
-        [provide] = self.registry.protocols[protocol].record.messages
-        return self.bounds(Interval.exactly(provide.type))
+        provide = self.registry.protocols[protocol].record.message["provide"]
+        return self.bounds(Interval.exactly(provide.type or "any"))
 
     def port_type(self, port: str) -> Bounds[TypeExpr]:
         return self.bounds(self.model.ports[port].type)
@@ -107,12 +108,14 @@ def test_stage_2_is_safe_everywhere(tmp_path: Path, empty_project: Path) -> None
     # Within what B exports: both are among its three symbols.
     exported = checks.port_type(EXPORTS)
     assert checks.engine.leq(checks.carried.may, exported.may).yes
-    # Into A: its port's type is absent, ⊤. types.md §6 reads that as "accepts anything",
-    # which holds for its upper bound. As an interval it is [⊥, ⊤], though: nothing is known
-    # to be accepted, so the grade is only "possible" (an open question, types.md §7).
+    # Into A: its port's type is absent, the interval [⊥, ⊤]. Nothing is known to be
+    # accepted, so the flow is only a possible mismatch (types.md T-11).
     accepted = checks.port_type(IMPORTS)
     assert checks.engine.leq(checks.carried.may, accepted.may).yes
     assert grade_flow(checks.engine, checks.carried, accepted).grade is Grade.POSSIBLE
+    # Typed `any`, as types.md §6 now has it, A accepts anything: safe.
+    anything = checks.bounds(Interval.exactly("any"))
+    assert grade_flow(checks.engine, checks.carried, anything).grade is Grade.SAFE
 
 
 def test_stage_1_is_open_but_rules_out_variables(tmp_path: Path, empty_project: Path) -> None:

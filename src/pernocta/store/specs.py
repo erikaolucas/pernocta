@@ -8,39 +8,41 @@ from typing import Any
 
 from pernocta.model import names
 from pernocta.model.records import (
+    ANY_NAMES,
     CAPABILITIES,
+    SHAPES,
     TOP,
     AttrDecl,
     Connection,
     DomainDef,
     Element,
-    Isolation,
+    Invariant,
     Kind,
     Message,
     Phase,
     Port,
     Position,
     Protocol,
+    Role,
     TypeDef,
     View,
 )
 from pernocta.store.codecs import (
     PHASE,
     AttrValueCodec,
-    Boolean,
     Choice,
     DottedSpec,
     FieldSpec,
     InlineRecord,
     Integer,
     IntervalCodec,
-    ListOf,
+    NameSetCodec,
     PhaseSet,
     SetOf,
     Text,
 )
 from pernocta.types.parser import TypeSyntaxError, parse_type
-from pernocta.vocabulary import CONNECTION_KINDS, ISOLATION_KINDS, UNIT, UNKNOWN, UNMODELLED
+from pernocta.vocabulary import KIND_SORTS, UNIT, UNMODELLED
 
 
 def _id(prefix: str) -> Text:
@@ -96,7 +98,8 @@ BINDING = Text(what="a binding", check=_check_binding)
 TYPES = Text(what="a type expression", check=_check_type)
 ICON = Text(pattern=r"[^\\]+\.svg", what="a path to an .svg file", check=_check_owned_path)
 DESCRIPTION = Text(what="a description")
-CONNECTION_KIND = Choice(*CONNECTION_KINDS)  # ADR 0013
+KINDS = NameSetCodec(REGISTRY, what="connection kinds")  # ADR 0015 §3
+KIND_LIST = SetOf(REGISTRY)
 DIRECTION = Choice("produces", "consumes")
 AFFECTING = Text(
     pattern=rf"P-[0-9A-HJKMNP-TV-Z]{{8}}|{UNMODELLED}", what=f"a P- ID or {UNMODELLED!r}"
@@ -106,15 +109,18 @@ REQUIREMENT_REF = Text(
     pattern=r"R-[0-9A-HJKMNP-TV-Z]{8}(#[^\s#]+)?", what="a requirement reference"
 )
 
+ROLE = InlineRecord(
+    Role,
+    (FieldSpec("kinds", KIND_LIST, default=frozenset[str]()),),
+    what="a protocol role",
+)
 MESSAGE = InlineRecord(
     Message,
     (
-        FieldSpec("name", REGISTRY, required=True),
-        FieldSpec("from", REGISTRY, required=True, attr="from_role"),
-        FieldSpec("to", REGISTRY, required=True, attr="to_role"),
-        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
-        FieldSpec("sync", Boolean(), required=True),
-        FieldSpec("type", TYPES, required=True),
+        FieldSpec("from", REGISTRY, attr="from_role"),
+        FieldSpec("to", REGISTRY, attr="to_role"),
+        FieldSpec("kinds", KIND_LIST, default=frozenset[str]()),
+        FieldSpec("type", TYPES),
     ),
     what="a protocol message",
 )
@@ -145,9 +151,31 @@ class RecordSpec:
     owned: bool = False
 
 
-def _one_of_refines_or_definition(record: TypeDef) -> str | None:
-    if (record.refines is None) == (record.definition is None):
-        return "a type has exactly one of `refines` (abstract) or `definition` (alias)"
+def _message_with_protocol(record: Connection) -> str | None:
+    """ADR 0016 §1: the message name is what maps a protocol onto the graph."""
+    names_protocol = record.protocol.must is not None or record.protocol.may is not None
+    if names_protocol and record.message is None:
+        return "a connection that names a protocol names the message it implements"
+    if record.message is not None and not names_protocol:
+        return "a connection names a `message` only with a `protocol`"
+    return None
+
+
+def _protocol_structure(record: Protocol) -> str | None:
+    for role in sorted(set(record.role) - record.roles):
+        return f"`role.{role}` describes a role not in `roles`"
+    for message in sorted(set(record.message) - record.messages):
+        return f"`message.{message}` describes a message not in `messages`"
+    for name, message in sorted(record.message.items()):
+        for end, role in (("from", message.from_role), ("to", message.to_role)):
+            if role is not None and role not in record.roles:
+                return f"`message.{name}` has {end} = {role!r}, which is not in `roles`"
+    return None
+
+
+def _abstract_or_alias(record: TypeDef) -> str | None:
+    if record.refines and record.definition is not None:
+        return "a type is abstract (`refines`) or an alias (`definition`), not both"
     return None
 
 
@@ -200,13 +228,17 @@ PORT = RecordSpec(
         FieldSpec("element", _id("E"), required=True),
         FieldSpec("name", SNAKE, required=True),
         FieldSpec("direction", DIRECTION, required=True),
-        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
+        FieldSpec("kinds", KINDS, default=ANY_NAMES),
         FieldSpec("protocol", PROTOCOLS, default=TOP),
         FieldSpec("role", ROLES, default=TOP),
         FieldSpec("type", TYPE_INTERVAL, default=TOP),
-        FieldSpec("affected_by", SetOf(AFFECTING, empty_is_default=False)),
     ),
-    dotted=(ATTRS,),
+    dotted=(
+        DottedSpec(
+            "affected_by", SetOf(AFFECTING, empty_is_default=False), key_check=_check_dotted_key
+        ),
+        ATTRS,
+    ),
 )
 
 CONNECTION = RecordSpec(
@@ -219,11 +251,14 @@ CONNECTION = RecordSpec(
         FieldSpec("id", _id("C"), required=True),
         FieldSpec("from", _id("P"), required=True, attr="from_port"),
         FieldSpec("to", _id("P"), required=True, attr="to_port"),
-        FieldSpec("kind", CONNECTION_KIND, default=UNKNOWN),
+        FieldSpec("kinds", KINDS, default=ANY_NAMES),
+        FieldSpec("type", TYPE_INTERVAL, default=TOP),
         FieldSpec("protocol", PROTOCOLS, default=TOP),
+        FieldSpec("message", REGISTRY),
         FieldSpec("phase", PHASE),
     ),
-    dotted=(DottedSpec("carries", TYPE_INTERVAL, key_check=_check_dotted_key), ATTRS),
+    dotted=(ATTRS,),
+    validate=_message_with_protocol,
 )
 
 VIEW = RecordSpec(
@@ -257,9 +292,14 @@ PROTOCOL = RecordSpec(
         FieldSpec("version_scheme", REGISTRY),
         FieldSpec("compatibility", Choice("exact", "semver", "range")),
         FieldSpec("roles", SetOf(REGISTRY), required=True),
-        FieldSpec("messages", ListOf(MESSAGE), required=True),
+        FieldSpec("messages", SetOf(REGISTRY), required=True),
         FieldSpec("sequence", Text(what="a message sequence")),
     ),
+    dotted=(
+        DottedSpec("role", ROLE, key_check=_check_dotted_key),
+        DottedSpec("message", MESSAGE, key_check=_check_dotted_key),
+    ),
+    validate=_protocol_structure,
     owned=True,
 )
 
@@ -271,7 +311,9 @@ KIND = RecordSpec(
     id_prefix=None,
     fields=(
         FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a kind name"), required=True),
-        FieldSpec("refines", REGISTRY, required=True),
+        FieldSpec("applies_to", SetOf(Choice(*KIND_SORTS)), default=frozenset[str]()),
+        FieldSpec("refines", KIND_LIST, default=frozenset[str]()),
+        FieldSpec("includes", KIND_LIST, default=frozenset[str]()),
         FieldSpec("icon", ICON),
         FieldSpec("description", DESCRIPTION),
     ),
@@ -287,10 +329,10 @@ TYPE = RecordSpec(
     id_prefix=None,
     fields=(
         FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a type name"), required=True),
-        FieldSpec("refines", REGISTRY),
+        FieldSpec("refines", KIND_LIST, default=frozenset[str]()),
         FieldSpec("definition", TYPES),
     ),
-    validate=_one_of_refines_or_definition,
+    validate=_abstract_or_alias,
     owned=True,
 )
 
@@ -318,19 +360,33 @@ DOMAIN = RecordSpec(
     owned=True,
 )
 
-ISOLATION = RecordSpec(
-    type="isolation",
-    stem="isolations",
-    cls=Isolation,
+
+def _shape_fields(record: Invariant) -> str | None:
+    if record.shape == "no_path" and (not record.from_refs or not record.to_refs or record.within):
+        return "a `no_path` invariant has `from` and `to`, and no `within`"
+    if record.shape == "no_cycle" and (not record.within or record.from_refs or record.to_refs):
+        return "a `no_cycle` invariant has `within`, and no `from` or `to`"
+    return None
+
+
+REFERENCES = SetOf(ELEMENT_OR_PORT)
+INVARIANT = RecordSpec(
+    type="invariant",
+    stem="invariants",
+    cls=Invariant,
     key="id",
     id_prefix="I",
     fields=(
         FieldSpec("id", _id("I"), required=True),
-        FieldSpec("from", ELEMENT_OR_PORT, required=True, attr="from_ref"),
-        FieldSpec("to", ELEMENT_OR_PORT, required=True, attr="to_ref"),
-        FieldSpec("kind", Choice(*ISOLATION_KINDS), required=True),
+        FieldSpec("kind", REGISTRY, required=True),
+        FieldSpec("shape", Choice(*SHAPES), required=True),
+        FieldSpec("from", REFERENCES, default=frozenset[str](), attr="from_refs"),
+        FieldSpec("to", REFERENCES, default=frozenset[str](), attr="to_refs"),
+        FieldSpec("within", REFERENCES, default=frozenset[str]()),
+        FieldSpec("unless_through", REFERENCES, default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
     ),
+    validate=_shape_fields,
 )
 
 # What a project's `model/` holds, and what a pack holds (ADR 0014 §1).
@@ -339,7 +395,7 @@ MODEL_SPECS: tuple[RecordSpec, ...] = (
     PORT,
     CONNECTION,
     VIEW,
-    ISOLATION,
+    INVARIANT,
     PROTOCOL,
     KIND,
     TYPE,

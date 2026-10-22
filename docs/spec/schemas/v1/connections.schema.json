@@ -34,12 +34,108 @@
           "description": "a P- ID",
           "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
         },
-        "kind": {
-          "enum": [
-            "trigger",
-            "data",
-            "unknown"
-          ]
+        "kinds": {
+          "type": "object",
+          "description": "an interval of sets of connection kinds",
+          "properties": {
+            "exact": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "must": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "may": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a registry name",
+                "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+              },
+              "uniqueItems": true
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
+        },
+        "type": {
+          "type": "object",
+          "description": "an interval of types",
+          "properties": {
+            "exact": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "must": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "may": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
         },
         "protocol": {
           "type": "object",
@@ -88,62 +184,18 @@
             ]
           }
         },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a registry name",
+          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+        },
         "phase": {
           "enum": [
             "build",
             "load",
             "run"
           ]
-        },
-        "carries": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "description": "an interval of types",
-            "properties": {
-              "exact": {
-                "type": "string",
-                "minLength": 1,
-                "description": "a type expression"
-              },
-              "must": {
-                "type": "string",
-                "minLength": 1,
-                "description": "a type expression"
-              },
-              "may": {
-                "type": "string",
-                "minLength": 1,
-                "description": "a type expression"
-              },
-              "basis": {
-                "enum": [
-                  "open",
-                  "external"
-                ]
-              }
-            },
-            "additionalProperties": false,
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "exact",
-                    "must"
-                  ]
-                },
-                {
-                  "required": [
-                    "exact",
-                    "may"
-                  ]
-                }
-              ]
-            }
-          },
-          "propertyNames": {
-            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
-          }
         },
         "attrs": {
           "type": "object",

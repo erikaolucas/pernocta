@@ -9,10 +9,10 @@ Text syntax: `*` (everything), `nothing`, or names joined by ` | `.
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Iterable, Mapping
 
 from pernocta.sets.domain import Domain
+from pernocta.sets.hierarchy import Hierarchy
 from pernocta.sets.logic import Answer
 
 Value = frozenset[str]
@@ -22,28 +22,13 @@ class FinitePoset(Domain[Value]):
     def __init__(self, id: str, refines: Mapping[str, Iterable[str]]) -> None:
         """`refines` maps each name to the names it refines (its parents)."""
         self.id = id
-        parents = {name: frozenset(ps) for name, ps in refines.items()}
-        universe = set(parents) | {p for ps in parents.values() for p in ps}
-        children: defaultdict[str, set[str]] = defaultdict(set)
-        for name, ps in parents.items():
-            for parent in ps:
-                children[parent].add(name)
-        self._down: dict[str, frozenset[str]] = {}
-        for name in universe:
-            self._down[name] = self._descendants(name, children)
-        self._universe = frozenset(universe)
-
-    def _descendants(self, name: str, children: Mapping[str, set[str]]) -> frozenset[str]:
-        seen = {name}
-        stack = [name]
-        while stack:
-            for child in children.get(stack.pop(), ()):
-                if child == name:
-                    raise ValueError(f"{self.id}: `refines` cycle through {name!r}")
-                if child not in seen:
-                    seen.add(child)
-                    stack.append(child)
-        return frozenset(seen)
+        self.hierarchy = Hierarchy(refines)
+        universe = self.hierarchy.names
+        for name in sorted(universe):
+            if self.hierarchy.cyclic(name):
+                raise ValueError(f"{self.id}: `refines` cycle through {name!r}")
+        self._down = {name: self.hierarchy.descendants(name) for name in universe}
+        self._universe = universe
 
     @property
     def names(self) -> frozenset[str]:

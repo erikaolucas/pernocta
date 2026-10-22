@@ -8,10 +8,12 @@ roles = [
   "caller",
 ]
 messages = [
-  { name = "call", from = "caller", to = "callee", kind = "trigger", sync = true, type = "testkit.request" },
-  { name = "result", from = "callee", to = "caller", kind = "data", sync = false, type = "testkit.response" },
+  "call",
+  "result",
 ]
 sequence = "call . result"
+message.call = { from = "caller", to = "callee", kinds = ["data", "trigger"], type = "testkit.request" }
+message.result = { from = "callee", to = "caller", kinds = ["data"], type = "testkit.response" }
 
 [[protocol]]
 name = "testkit.feed@1"
@@ -21,8 +23,9 @@ roles = [
   "source",
 ]
 messages = [
-  { name = "item", from = "source", to = "sink", kind = "data", sync = false, type = "testkit.message" },
+  "item",
 ]
+message.item = { from = "source", to = "sink", kinds = ["data"], type = "testkit.message" }
 
 [[protocol]]
 name = "testkit.import@1"
@@ -32,5 +35,6 @@ roles = [
   "importer",
 ]
 messages = [
-  { name = "provide", from = "exporter", to = "importer", kind = "data", sync = false, type = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" },
+  "provide",
 ]
+message.provide = { from = "exporter", to = "importer", kinds = ["data"], type = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }

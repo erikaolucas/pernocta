@@ -7,13 +7,13 @@ It also implements `SetOps`, so intervals of types grade like intervals of any d
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Sequence
 from functools import reduce
 from pathlib import Path
 from typing import Any
 
 from pernocta.sets.domain import Domain, DomainFailure
+from pernocta.sets.hierarchy import Hierarchy
 from pernocta.sets.logic import NO, YES, Answer, Verdict, all_of, any_of
 from pernocta.types.ast import (
     ANY,
@@ -45,13 +45,12 @@ class TypeEngine:
     def __init__(self, env: Environment) -> None:
         self.env = env
         self._values: dict[DomainValue | DomainRef, Resolved | Verdict] = {}
-        children: defaultdict[str, set[str]] = defaultdict(set)
+        parents: dict[str, tuple[str, ...]] = {}
         for name in env.names():
             named = env.named(name)
             if named is not None:
-                for parent in named.refines:
-                    children[parent].add(name)
-        self._children = children
+                parents[name] = named.refines
+        self.hierarchy = Hierarchy(parents)  # abstract payload types (ADR 0015 §1)
 
     # ---- SetOps
 
@@ -161,27 +160,10 @@ class TypeEngine:
     # ---- names
 
     def _ancestors(self, name: str) -> frozenset[str]:
-        """The name and everything it refines, transitively."""
-        seen = {name}
-        stack = [name]
-        while stack:
-            named = self.env.named(stack.pop())
-            for parent in named.refines if named else ():
-                if parent not in seen:
-                    seen.add(parent)
-                    stack.append(parent)
-        return frozenset(seen)
+        return self.hierarchy.ancestors(name)
 
     def _descendants(self, name: str) -> frozenset[str]:
-        """The name and everything that refines it, transitively."""
-        seen = {name}
-        stack = [name]
-        while stack:
-            for child in self._children.get(stack.pop(), ()):
-                if child not in seen:
-                    seen.add(child)
-                    stack.append(child)
-        return frozenset(seen)
+        return self.hierarchy.descendants(name)
 
     def _expand(
         self, expr: TypeExpr, seen: frozenset[str]

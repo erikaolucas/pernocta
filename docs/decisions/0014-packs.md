@@ -1,6 +1,7 @@
 # ADR 0014: Packs: pre-modelled ideas, with optional code
 
-**Status:** accepted (2026-10-17, project owner).
+**Status:** accepted (2026-10-17, project owner). Amended by [ADR 0015](0015-kinds-graphs-invariants.md): packs also provide
+connection kinds, and `kind` records gain `applies_to`, `includes` and set-valued `refines`.
 **Amends:**
 - [ADR 0009](0009-core-is-format-agnostic.md): "plugins" become **packs**, which are data
   first, with optional code

@@ -16,14 +16,15 @@ thing:
 
 - Creating an element chooses a set of possible programs (or people, devices, services).
 - Declaring a port chooses a set of possible endpoints: protocols, roles, payload types.
-- Declaring a connection chooses a set of possible protocol instances.
+- Declaring a connection chooses a set of possible connections: kinds, payload types and,
+  if it implements one, a protocol message.
 
 Rules:
 
 - **K1. Legitimacy is satisfiability.** A model is legitimate as long as at least one
   concrete system satisfies every declaration in it.
-- **K2. Defaults are the top set (⊤).** Saying nothing means "anything". An element with no
-  kind is a `unit`; a port with no protocol speaks `*`. This is what makes "never
+- **K2. Defaults are the top set (⊤).** Saying nothing means "anything is possible". An
+  element with no kind is a `unit`; a port with no protocol may speak any. This is what makes "never
   shoehorn" (S3) precise: under-specifying is always legitimate.
 - **K3. Knowledge narrows sets.** Binding an element to real code, or to a documented
   external service, narrows its sets to what that implementation actually offers. Those
@@ -39,7 +40,7 @@ The principle also gives existing pernocta ideas a precise meaning:
 | Planned element (P9) | An element with no binding; its sets are only what has been declared |
 | Implementation conforms to structure (P1) | The bound code's actual interface is a member of the declared set |
 | Drift (P2) | The bound code's actual interface is *outside* the declared set |
-| `unspecified` protocol, `unit` kind | ⊤ in their domains |
+| Absent protocol or type, `unit` kind | ⊤ in their domains: nothing known |
 
 ## 2. Two levels of "set"
 
@@ -91,13 +92,15 @@ it, and the checker treats `unknown` like "possible" (§5), giving the reason.
 
 ### 3.1 Initial domains
 
-All rows except the first come from packs.
+The first four are generic machinery in the core, filled with names from records; the
+rest come from packs.
 
 | Domain | Representation | Inclusion decidable? |
 |---|---|---|
-| Element kinds | The kind registry's refinement order | yes (finite) |
-| Protocols | Registry names ordered by `refines`, then version ranges: `any` ⊐ `data` ⊐ `call` ⊐ `python.call` ⊐ `python.call@>=3.10` ⊐ `python.call@3.12` | yes |
-| Roles | Finite set per protocol, plus `*` | yes |
+| Element kinds, connection kinds | Sets of kind names, closed upwards through the kind hierarchies (`refines`, `includes`), closed world ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2) | yes, unknown only where a kind's pack is unavailable |
+| Protocols | Registry names ordered by `refines`, then version ranges: `messaging.call` ⊐ `python.call` ⊐ `python.call@>=3.10` ⊐ `python.call@3.12` | yes |
+| Roles | Finite set per protocol | yes |
+| Payload types | Type expressions over the domains below ([types.md](types.md)) | sound but incomplete: unknown where the rules can't decide |
 | JSON payloads | A JSON Schema subset: types, `null`, unions, enums, numeric ranges, records (required/optional, open/closed), arrays | yes for the subset; full JSON Schema needs a tool such as `jsonsubschema` |
 | Strings | Regular languages (from regexes) | yes |
 | Strings | Context-free grammars (EBNF) | **no**: membership yes, inclusion no, so the answer is `unknown` |
@@ -127,9 +130,9 @@ expressible. The core only handles intervals over that order.
 
 | Concept | Denotes | Narrowed by |
 |---|---|---|
-| Element | Kind interval × set of ports × bindings. Programs are never represented, only constraints on what pernocta can observe of them (an abstraction, as in abstract interpretation) | Binding: extracted ports become exact |
-| Port | Protocol interval × role interval × one payload interval per message direction | Declarations; the binding's extracted signature; documentation or observation (external) |
-| Connection | Protocol interval; the ports at each end | Its endpoints (§4) |
+| Element | Kind × set of ports × bindings × per-kind `affected_by` relations. Programs are never represented, only constraints on what pernocta can observe of them (an abstraction, as in abstract interpretation) | Binding: extracted ports become exact |
+| Port | Direction × kinds interval × protocol interval × role interval × one payload interval | Declarations; the binding's extracted signature; documentation or observation (external) |
+| Connection | Kinds interval × payload interval × protocol interval and message; the ports at each end | Its endpoints (§4) and its protocol message ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) |
 
 ### 3.4 Why breadth exists: `basis`
 
@@ -151,11 +154,15 @@ quakelog samples show (§7.4).
 Connections create two kinds of constraint, and they propagate differently. Mixing them up
 is the main way this design could go wrong.
 
-**Equality constraints: protocol and role.** Both ends must speak the same protocol in
-complementary roles. Propagation is symmetric: both ends' `may` bounds narrow to their
+**Equality constraints: protocol and role.** Both ends must speak the same protocol, in the
+roles their connection's message runs between (`from` and `to`). Propagation is symmetric: both ends' `may` bounds narrow to their
 meet, and their `must` bounds widen to their join. If the result has `must ⊄ may`, or an
 empty `may`, the model is **contradictory** (K1 fails), and the checker reports the
 smallest set of declarations that conflict.
+
+**Containment constraints: kinds.** A connection's kinds must lie within each port's, and
+include its message's (ADR 0015 §3). Kinds are closed world, so these are checked, and
+graded, like a flow.
 
 **Flow constraints: payloads.** Values flow from producer to consumer. This is
 subset-compatibility, not equality, so it is **checked, not unified** (§5). It doesn't
@@ -172,18 +179,20 @@ Rules:
 - **PR3. Flow through an element is not assumed.** A set arriving at one port of an element
   says nothing about what leaves another port, unless the element declares a transfer
   (for example a validator, whose output is narrower than its input). The default is ⊤.
-  Since [ADR 0013](../decisions/0013-ports-parents-isolation.md), which inputs *may affect*
-  an output is declared in the output port's `affected_by` list; the default is every
-  input plus `unmodelled`. Declaring how *types* transform through an element is still
-  future work.
+  Since [ADR 0013](../decisions/0013-ports-parents-isolation.md) and
+  [ADR 0015](../decisions/0015-kinds-graphs-invariants.md), which inputs *may affect* an
+  output is declared, per connection kind, in the output port's `affected_by.<kind>`
+  lists; the default is every input plus `unmodelled`. Declaring how *types* transform
+  through an element is still future work.
 
 ## 5. Checking a flow: four grades
 
-Since the 2026-10-14 review, a connection states what it actually carries
-([types.md](types.md)). The grades below are applied between the connection's `carries`
-type and each of its ports (types.md §4). When `carries` is absent, they are applied
-between the two ports directly, as written here. For a producer port P and consumer port
-C on one message:
+A connection states what it actually carries, in its own `type`
+([types.md](types.md) T-2, [ADR 0016](../decisions/0016-connections-describe-themselves.md)).
+The grades below are applied between the connection's type and each of its ports
+(types.md §4). When the connection's type is absent, the effective type is derived from
+its message and its producing port (types.md §1), as written here for a producer P and a
+consumer C:
 
 | Grade | Condition | Meaning | Default report |
 |---|---|---|---|
@@ -195,16 +204,19 @@ C on one message:
 `unknown` from a domain is graded as **possible mismatch**, with the reason "undecidable
 in domain X".
 
-**Handled rejection.** If the protocol contains an explicit rejection message (an error
-response, an exception, a validation failure), values outside C's accepted set go there.
-That is a legitimate protocol outcome, so the grade drops to info. Validation at a
+**Handled rejection.** If the protocol answers this message with a reply whose type
+includes a rejection (an error response, an exception, a validation failure, typically an
+abstract `messaging.error`), values outside C's accepted set lead there. That is a
+legitimate protocol outcome, so the grade drops to info. Validation at a
 boundary (for example pydantic) is the standard real-world way to narrow a set on purpose.
 
 ## 6. Ports are always explicit
 
 - **PT1.** Every connection attaches to ports. There are no implicit ports.
-- **PT2. The most general port** has protocol `*`, role `*` and payload ⊤. It accepts any
-  connection.
+- **PT2. The most general port** has protocol, role and type absent: anything is
+  possible. It can be connected to anything without a check failing, but flows into it
+  are possible mismatches until it is given a type (types.md T-11). A port that is known to
+  accept anything says `type = { exact = "any" }`.
 - **PT3. Fresh per connection, written out.** If a user connects two elements without
   naming ports, pernocta creates a *new* general port at each end and writes it into the
   files. There is no shorthand: the loader only accepts fully written-out ports
@@ -215,8 +227,9 @@ boundary (for example pydantic) is the standard real-world way to narrow a set o
   extracted interface. A general port that matches nothing real becomes a finding (the
   connection names an endpoint the code doesn't have).
 
-Example K is the unconstrained case: two units, two general ports, and a `*` connection.
-It is legitimate, and says as little as possible.
+Example K is the unconstrained case: two units, two general ports, and a connection with
+nothing declared. It is legitimate, says as little as possible, and every check on it is a
+possible mismatch.
 
 ## 7. Worked examples
 
@@ -225,8 +238,8 @@ It is legitimate, and says as little as possible.
 | Stage | UI sends | Parser accepts | Grade |
 |---|---|---|---|
 | 1. Grammar undecided | `str` (exact) | `basis open`: `[⊥, str]` | **Possible mismatch, info.** Obligation: the grammar you choose must accept every string the UI can send, or the UI must narrow its output, or the protocol needs a rejection path |
-| 2. Grammar chosen as a regex R | `str` | `R` (exact) | **Known mismatch.** Witness: `"hello"`. Either add input validation in the UI (narrow its port to R) or add a `ParseError` message to the protocol (handled rejection, info) |
-| 2b. Rejection added | `str` | `R`, with `ParseError` in the protocol | **Info** (handled rejection) |
+| 2. Grammar chosen as a regex R | `str` | `R` (exact) | **Known mismatch.** Witness: `"hello"`. Either add input validation in the UI (narrow its port to R) or let the protocol's reply carry a `ParseError` (handled rejection, info) |
+| 2b. Rejection added | `str` | `R`, with `ParseError` in the reply's type | **Info** (handled rejection) |
 | 3. Grammar becomes context-free (EBNF) and the UI validates with regex R′ | `R′` | `L(G)` | **Possible mismatch, "undecidable"**: inclusion of a regular language in a context-free one is undecidable. The checker can sample R′ and test membership in G |
 
 ### 7.2 External service, partly known (example J)
@@ -279,7 +292,7 @@ hidden or treated as an error.
   intervals or sets explicitly; they write ordinary declarations, and the defaults are ⊤.
   Every finding carries witnesses and the conflicting declarations.
 - Decidability limits: handled by three-valued answers.
-- Ceremony (P12): only `basis` and the occasional `_must` bound are new syntax.
+- Ceremony (P12): only `basis` and the occasional `must`/`may` bound are new syntax.
 
 **Cost of adding it later.** The *semantics* are cheap to adopt now and expensive to
 retrofit:
@@ -296,7 +309,9 @@ exists from the start.
 
 **Recommendation:** adopt K1–K4, PT1–PT4, intervals and the four grades now. Ship the MVP
 with the finite domains (kinds, protocols, roles) and the JSON subset; add regular
-languages, grammars and language-native type domains later.
+languages, grammars and language-native type domains later. (Adopted: the four grades,
+intervals and the finite domains are implemented in `src/pernocta/sets/`; domains tied to a
+technology come from packs.)
 
 ## 9. Prior art
 
@@ -313,9 +328,8 @@ languages, grammars and language-native type domains later.
 
 ## 10. Open questions
 
-1. **Syntax for payload sets.** A small inline type notation in metadata
-   (`'{result: number | null}'`, used provisionally in the examples), references to
-   schemas in the protocol registry, or both?
+1. ~~Syntax for payload sets~~ **Decided:** type expressions, with named types and type
+   sources ([types.md](types.md), ADR 0011).
 2. ~~Shorthand~~ **Decided: no shorthand** (ADR 0010).
 3. **Transfers through elements (PR3).** Should elements be able to declare how input sets
    map to output sets (validators, decoders, pass-throughs)? That would extend payload

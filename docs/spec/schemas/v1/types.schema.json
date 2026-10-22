@@ -23,10 +23,14 @@
           "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
         },
         "refines": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a registry name",
-          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a registry name",
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          },
+          "uniqueItems": true
         },
         "definition": {
           "type": "string",
@@ -38,18 +42,12 @@
         "name"
       ],
       "additionalProperties": false,
-      "oneOf": [
-        {
-          "required": [
-            "refines"
-          ]
-        },
-        {
-          "required": [
-            "definition"
-          ]
-        }
-      ]
+      "not": {
+        "required": [
+          "refines",
+          "definition"
+        ]
+      }
     }
   }
 }

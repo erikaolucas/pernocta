@@ -22,6 +22,10 @@ ui = "*"
 [pack.python]
 include = ["src/**/*.py"]
 
+# A call carries its arguments: every trigger here is also data (ADR 0015 §7).
+[conventions.kinds]
+trigger = ["data"]
+
 [unmapped]
 exclude = ["tests/fixtures/**"]
 

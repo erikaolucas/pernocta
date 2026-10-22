@@ -2,14 +2,39 @@
 
 [[kind]]
 name = "testkit.component"
-refines = "unit"
+applies_to = [
+  "element",
+]
 icon = "icons/component.svg"
 description = "A part of a system that has code of its own."
 
 [[kind]]
+name = "testkit.interrupt"
+applies_to = [
+  "connection",
+]
+refines = [
+  "testkit.wait",
+  "trigger",
+]
+description = "Preempts the consumer, which waits for it to finish."
+
+[[kind]]
 name = "testkit.queue"
-refines = "testkit.component"
+applies_to = [
+  "element",
+]
+refines = [
+  "testkit.component",
+]
 icon = "icons/queue.svg"
 description = "Holds messages until they are taken."
 attrs.capacity = { type = "testkit.count", default = 16 }
 attrs.ordered = { type = "testkit.flag" }
+
+[[kind]]
+name = "testkit.wait"
+applies_to = [
+  "connection",
+]
+description = "The consumer blocks until this arrives."

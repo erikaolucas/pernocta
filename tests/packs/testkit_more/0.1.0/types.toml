@@ -2,7 +2,9 @@
 
 [[type]]
 name = "testkit_more.job"
-refines = "testkit.request"
+refines = [
+  "testkit.request",
+]
 
 [[type]]
 name = "testkit_more.payload"

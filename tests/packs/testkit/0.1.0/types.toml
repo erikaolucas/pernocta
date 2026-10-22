@@ -2,7 +2,6 @@
 
 [[type]]
 name = "testkit.class"
-refines = "any"
 
 [[type]]
 name = "testkit.count"
@@ -14,15 +13,12 @@ definition = "testkit.int:0..1"
 
 [[type]]
 name = "testkit.function"
-refines = "any"
 
 [[type]]
 name = "testkit.message"
-refines = "any"
 
 [[type]]
 name = "testkit.module"
-refines = "any"
 
 [[type]]
 name = "testkit.record"
@@ -30,12 +26,15 @@ definition = "testkit.schema:@types/record.json#/item"
 
 [[type]]
 name = "testkit.request"
-refines = "testkit.message"
+refines = [
+  "testkit.message",
+]
 
 [[type]]
 name = "testkit.response"
-refines = "testkit.message"
+refines = [
+  "testkit.message",
+]
 
 [[type]]
 name = "testkit.variable"
-refines = "any"

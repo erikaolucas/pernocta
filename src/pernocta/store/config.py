@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta.model.names import is_registry_name
 from pernocta.semver import check_range
 from pernocta.store.manifest import check_pack_id
 from pernocta.store.problems import LoadError, Location, Problem
@@ -25,6 +26,8 @@ class Config:
     shards: Mapping[str, int]  # record type → shard key length
     packs: Mapping[str, str]  # pack ID → version range (ADR 0014 §6)
     pack_config: Mapping[str, Mapping[str, Any]]  # `[pack.<id>]`, validated by each pack
+    # `[conventions.kinds]`: whatever has the key kind must also have these (ADR 0015 §7).
+    kind_conventions: Mapping[str, frozenset[str]]
     raw: Mapping[str, Any]
 
 
@@ -99,6 +102,7 @@ def load_config(pernocta_dir: Path) -> Config:
             shards[record_type] = length
 
     packs, pack_config = _packs(data, problems, location)
+    conventions = _kind_conventions(data, problems, location)
 
     if problems:
         raise LoadError(problems)
@@ -109,6 +113,7 @@ def load_config(pernocta_dir: Path) -> Config:
         shards=shards,
         packs=packs,
         pack_config=pack_config,
+        kind_conventions=conventions,
         raw=data,
     )
 
@@ -145,3 +150,26 @@ def _packs(
         else:
             pack_config[pack_id] = cast(dict[str, Any], table)
     return packs, pack_config
+
+
+def _kind_conventions(
+    data: Mapping[str, object], problems: list[Problem], location: Location
+) -> dict[str, frozenset[str]]:
+    conventions = _table(data.get("conventions"), "conventions", problems, location)
+    for key in sorted(set(conventions) - {"kinds"}):
+        problems.append(Problem(location, f"`conventions.{key}` is not a known convention"))
+    found: dict[str, frozenset[str]] = {}
+    table = _table(conventions.get("kinds"), "conventions.kinds", problems, location)
+    for kind, required in table.items():
+        names: list[object] = cast(list[object], required) if isinstance(required, list) else []
+        if (
+            not is_registry_name(kind)
+            or not isinstance(required, list)
+            or not all(isinstance(n, str) and is_registry_name(n) for n in names)
+        ):
+            problems.append(
+                Problem(location, f"`conventions.kinds.{kind}` must list connection kind names")
+            )
+            continue
+        found[kind] = frozenset(cast(list[str], names))
+    return found

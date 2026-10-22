@@ -9,6 +9,8 @@
 | K4 | A cycle: kinds or protocols refining each other, or types defined through each other |
 | K5 | A name of the wrong category, such as a kind refining a protocol |
 | K6 | A domain used for a capability it doesn't declare |
+| K14 | A kind inheriting different defaults for one attribute, without its own (ADR 0015 §8) |
+| K13 | A pack listed in `[packs]` whose names the project doesn't use (info) |
 
 Packs' namespaces don't overlap (§3), so assembly never has to choose between two
 definitions, and the result doesn't depend on the order packs are given in.
@@ -22,7 +24,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pernocta.model.names import owner_of
-from pernocta.model.records import DomainDef, Interval, Kind, Protocol, TypeDef
+from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, Protocol, TypeDef
 from pernocta.registry.registry import Entry, Origin, Registry
 from pernocta.sets.domain import Domain
 from pernocta.store.packs import Pack
@@ -40,10 +42,21 @@ from pernocta.types.ast import (
     render,
 )
 from pernocta.types.parser import parse_type
-from pernocta.vocabulary import ANY_TYPE, CORE_NAMES, PROJECT
+from pernocta.vocabulary import ANY_TYPE, CORE_NAMES, KIND_SORTS, PROJECT, KindSort
 
-Category = Literal["kind", "protocol", "type", "domain"]
-CATEGORIES: tuple[Category, ...] = ("kind", "protocol", "type", "domain")
+# "kind" is either sort: a kind that applies to both names its parents as kinds of either.
+Category = Literal["element kind", "connection kind", "kind", "protocol", "type", "domain"]
+CATEGORIES: tuple[Category, ...] = (
+    "element kind",
+    "connection kind",
+    "protocol",
+    "type",
+    "domain",
+)
+SORT_CATEGORY: Mapping[KindSort, Category] = {
+    "element": "element kind",
+    "connection": "connection kind",
+}
 CONFIG = Path("pernocta.toml")
 
 
@@ -79,6 +92,7 @@ def assemble(
     checker.definitions()
     checker.model(project)
     findings += checker.findings
+    findings += _unused(project, checker.used)
     findings += _cycles(registry)
     ordered = sorted(dict.fromkeys(findings), key=finding_order)
     return RegistryResult(registry, tuple(ordered))
@@ -187,6 +201,7 @@ class _Checker:
         self.listed = listed
         self.installed = installed
         self.findings: list[Finding] = []
+        self.used: set[str] = set()  # owners of the names the project uses
 
     def _add(self, code: str, severity: Severity, message: str, where: Location) -> None:
         self.findings.append(Finding(code, severity, message, where))
@@ -200,8 +215,12 @@ class _Checker:
 
     def _defined(self, category: Category, name: str) -> bool:
         match category:
+            case "element kind":
+                return self.registry.has_kind(name, "element")
+            case "connection kind":
+                return self.registry.has_kind(name, "connection")
             case "kind":
-                return self.registry.has_kind(name)
+                return any(self.registry.has_kind(name, sort) for sort in KIND_SORTS)
             case "protocol":
                 return bool(self.registry.protocol_matches(name))
             case "type":
@@ -211,12 +230,15 @@ class _Checker:
 
     def name(self, name: str, category: Category, where: Location, user: _User) -> bool:
         """Check one reference. True if it names something of `category`."""
+        if user.is_project:
+            self.used.add(owner_of(name))
         if self._defined(category, name):
             self._declared(name, where, user)
             return True
         for other in CATEGORIES:
             if other != category and self._defined(other, name):
-                self._add("K5", Severity.ERROR, f"{name!r} is a {other}, not a {category}", where)
+                message = f"{name!r} is {_a(other)}, not {_a(category)}"
+                self._add("K5", Severity.ERROR, message, where)
                 return False
         if self.registry.is_unavailable(name):
             self._declared(name, where, user)  # unknown, and covered by its pack's K2
@@ -295,13 +317,16 @@ class _Checker:
         registry = self.registry
         for entry in registry.kinds.values():
             kind, where, user = entry.record, entry.origin.location, self._user(entry.origin.owner)
-            self.name(kind.refines, "kind", replace(where, field="refines"), user)
+            for field, names in (("refines", kind.refines), ("includes", kind.includes)):
+                for name in sorted(names):
+                    self.kind_name(name, kind.sorts, replace(where, field=field), user)
             for key, declaration in sorted(kind.attrs.items()):
                 self.type_expr(declaration.type, replace(where, field=f"attrs.{key}"), user)
+            self._default_conflicts(kind, where)
         for entry in registry.types.values():
             named, where, user = entry.record, entry.origin.location, self._user(entry.origin.owner)
-            if named.refines is not None and named.refines != ANY_TYPE:
-                self.name(named.refines, "type", replace(where, field="refines"), user)
+            for parent in sorted(named.refines - {ANY_TYPE}):
+                self.name(parent, "type", replace(where, field="refines"), user)
             if named.definition is not None:
                 self.type_expr(named.definition, replace(where, field="definition"), user)
         for entry in registry.protocols.values():
@@ -318,15 +343,32 @@ class _Checker:
                     replace(where, field="version_scheme"),
                     user,
                 )
-            for message in protocol.messages:
-                self.type_expr(message.type, replace(where, field="messages"), user)
+            for name, message in sorted(protocol.message.items()):
+                at = replace(where, field=f"message.{name}")
+                if message.type is not None:
+                    self.type_expr(message.type, at, user)
+                for kind in sorted(message.kinds):
+                    self.name(kind, "connection kind", at, user)
+            for name, role in sorted(protocol.role.items()):
+                at = replace(where, field=f"role.{name}")
+                for kind in sorted(role.kinds):
+                    self.name(kind, "element kind", at, user)
 
     def model(self, project: LoadResult) -> None:
         user = self._user(PROJECT)
         model = project.model
         for element in sorted(model.elements.values(), key=lambda e: e.id):
             where = project.locate("element", element.id)
-            self.name(element.kind, "kind", replace(where, field="kind"), user)
+            self.name(element.kind, "element kind", replace(where, field="kind"), user)
+            if element.language is not None:
+                # A language is what a language pack provides: a domain its code binds to.
+                self.capability(
+                    element.language,
+                    "binding",
+                    "an element's language",
+                    replace(where, field="language"),
+                    user,
+                )
             for field, interval in (
                 ("language_version", element.language_version),
                 ("version", element.version),
@@ -348,13 +390,98 @@ class _Checker:
                 self.name(bound, "protocol", replace(where, field="protocol"), user)
             for bound in _bounds(port.type):
                 self.type_expr(bound, replace(where, field="type"), user)
+            for kind in sorted(_named(port.kinds)):
+                self.name(kind, "connection kind", replace(where, field="kinds"), user)
+            for kind in sorted(port.affected_by):
+                at = replace(where, field=f"affected_by.{kind}")
+                self.name(kind, "connection kind", at, user)
         for connection in sorted(model.connections.values(), key=lambda c: c.id):
             where = project.locate("connection", connection.id)
             for bound in _bounds(connection.protocol):
                 self.name(bound, "protocol", replace(where, field="protocol"), user)
-            for key, interval in sorted(connection.carries.items()):
-                for bound in _bounds(interval):
-                    self.type_expr(bound, replace(where, field=f"carries.{key}"), user)
+            for bound in _bounds(connection.type):
+                self.type_expr(bound, replace(where, field="type"), user)
+            self._message(connection.protocol.exact, connection.message, where)
+            for kind in sorted(_named(connection.kinds)):
+                self.name(kind, "connection kind", replace(where, field="kinds"), user)
+        for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
+            where = project.locate("invariant", invariant.id)
+            self.name(invariant.kind, "connection kind", replace(where, field="kind"), user)
+        for kind, required in sorted(project.config.kind_conventions.items()):
+            at = Location(file=CONFIG, field=f"conventions.kinds.{kind}")
+            for name in sorted({kind, *required}):
+                self.name(name, "connection kind", at, user)
+
+    def _message(self, protocol: str | None, message: str | None, where: Location) -> None:
+        """D7: a connection implementing a message its protocol doesn't have."""
+        if protocol is None or message is None:
+            return
+        matches = self.registry.protocol_matches(protocol)
+        if len(matches) != 1:
+            return  # unknown or ambiguous: the protocol reference itself is checked
+        record = self.registry.protocols[matches[0]].record
+        if message not in record.messages:
+            self._add(
+                "D7",
+                Severity.ERROR,
+                f"protocol {record.name} has no message {message!r}",
+                replace(where, field="message"),
+            )
+
+    def _default_conflicts(self, kind: Kind, where: Location) -> None:
+        """K14 where two ancestors' defaults first meet, not again in every descendant."""
+        registry = self.registry
+        for key in sorted(registry.attributes(kind.name)):
+            own = kind.attrs.get(key)
+            if own is not None and own.default is not None:
+                continue
+            from_parents: dict[str, AttrValue] = {}
+            for sort in kind.sorts:
+                for parent in registry.hierarchy(sort).parents(kind.name):
+                    inherited = registry.attributes(parent).get(key)
+                    if inherited is not None and inherited.default is not None:
+                        from_parents[parent] = inherited.default
+            if len(set(from_parents.values())) > 1:
+                sources = ", ".join(f"{v!r} from {k}" for k, v in sorted(from_parents.items()))
+                self._add(
+                    "K14",
+                    Severity.ERROR,
+                    f"inherits different defaults for attrs.{key} ({sources}): declare one here",
+                    replace(where, field=f"attrs.{key}"),
+                )
+
+    def kind_name(
+        self, name: str, sorts: frozenset[KindSort], where: Location, user: _User
+    ) -> None:
+        """A kind named in another kind's `refines` or `includes`: of one of its sorts."""
+        if any(self.registry.has_kind(name, sort) for sort in sorts):
+            if user.is_project:
+                self.used.add(owner_of(name))
+            self._declared(name, where, user)
+            return
+        category: Category = SORT_CATEGORY[next(iter(sorts))] if len(sorts) == 1 else "kind"
+        self.name(name, category, where, user)
+
+
+def _unused(project: LoadResult, used: set[str]) -> list[Finding]:
+    return [
+        Finding(
+            "K13",
+            Severity.INFO,
+            f"pack {pack_id!r} is listed, but nothing in this project uses its names",
+            Location(file=CONFIG, field=f"packs.{pack_id}"),
+        )
+        for pack_id in sorted(set(project.config.packs) - used)
+    ]
+
+
+def _a(category: str) -> str:
+    return ("an " if category[0] in "aeiou" else "a ") + category
+
+
+def _named(kinds: NameSet) -> frozenset[str]:
+    """Every name a kind interval mentions."""
+    return kinds.must | (kinds.may or frozenset())
 
 
 def _bounds(interval: Interval) -> list[str]:
@@ -382,9 +509,12 @@ def _atoms(expr: TypeExpr) -> Iterator[Named | DomainValue | DomainRef]:
 
 def _cycles(registry: Registry) -> list[Finding]:
     kinds: dict[str, list[str]] = {
-        name: [entry.record.refines] if entry.record.refines in registry.kinds else []
+        name: sorted(entry.record.refines & registry.kinds.keys())
         for name, entry in registry.kinds.items()
     }
+    for name, entry in sorted(registry.kinds.items()):
+        for member in sorted(entry.record.includes & registry.kinds.keys()):
+            kinds[member].append(name)
     protocols: dict[str, list[str]] = {}
     for name, entry in registry.protocols.items():
         parent = entry.record.refines
@@ -392,8 +522,7 @@ def _cycles(registry: Registry) -> list[Finding]:
         protocols[name] = list(matches) if len(matches) == 1 else []
     types: dict[str, list[str]] = {}
     for name, entry in registry.types.items():
-        refines = entry.record.refines
-        edges = [refines] if refines is not None and refines in registry.types else []
+        edges = sorted(entry.record.refines & registry.types.keys())
         if entry.record.definition is not None:
             owner = entry.origin.owner or PROJECT
             for atom in _atoms(parse_type(entry.record.definition, owner)):

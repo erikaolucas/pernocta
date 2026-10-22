@@ -27,7 +27,8 @@ X_OUT, X_IN = "P-XXXXXXX1", "P-XXXXXXX2"
 def _port(
     id: str, element: str, direction: Direction, affected_by: frozenset[str] | None = None
 ) -> Port:
-    return Port(id, element, id[2:].lower(), direction, affected_by=affected_by)
+    lists = {} if affected_by is None else {"data": affected_by}
+    return Port(id, element, id[2:].lower(), direction, affected_by=lists)
 
 
 def _connect(*pairs: tuple[str, str]) -> dict[str, Connection]:
@@ -81,17 +82,17 @@ def test_exposure_follows_the_lowest_common_ancestor() -> None:
 
 def test_leaf_relations_come_from_the_lists() -> None:
     model = _model()
-    assert model.affects(A1) == {A1_OUT: {A1_IN}, A1_FREE: {A1_IN, UNMODELLED}}
-    assert model.affects(B1) == {B1_OUT: {B1_IN, UNMODELLED}}
-    assert model.affects(X) == {X_OUT: {X_IN, UNMODELLED}}
+    assert model.affects(A1, "data") == {A1_OUT: {A1_IN}, A1_FREE: {A1_IN, UNMODELLED}}
+    assert model.affects(B1, "data") == {B1_OUT: {B1_IN, UNMODELLED}}
+    assert model.affects(X, "data") == {X_OUT: {X_IN, UNMODELLED}}
 
 
 def test_parent_relations_are_composed_along_internal_connections() -> None:
     model = _model()
-    assert model.affects(A) == {A1_OUT: {A1_IN}}
-    assert model.affects(B) == {B1_OUT: {B1_IN, UNMODELLED}}
+    assert model.affects(A, "data") == {A1_OUT: {A1_IN}}
+    assert model.affects(B, "data") == {B1_OUT: {B1_IN, UNMODELLED}}
     # b1_out ← b1_in ← a1_out ← a1_in, and b1_out's absent list adds unmodelled.
-    assert model.affects(T) == {B1_OUT: {A1_IN, UNMODELLED}}
+    assert model.affects(T, "data") == {B1_OUT: {A1_IN, UNMODELLED}}
 
 
 def test_regrouping_changes_exposure_but_not_the_outer_relation() -> None:
@@ -103,8 +104,8 @@ def test_regrouping_changes_exposure_but_not_the_outer_relation() -> None:
     assert model.exposed_by(B1_IN) == (B, G)
     assert model.exposed_by(B1_OUT) == (B, G, T)
     assert model.boundary(G) == (B1_IN, B1_OUT)
-    assert model.affects(G) == {B1_OUT: {B1_IN, UNMODELLED}}
-    assert model.affects(T) == _model().affects(T)
+    assert model.affects(G, "data") == {B1_OUT: {B1_IN, UNMODELLED}}
+    assert model.affects(T, "data") == _model().affects(T, "data")
 
 
 def test_unlisted_ports_owned_by_a_parent_are_conservative() -> None:
@@ -130,8 +131,8 @@ def test_unlisted_ports_owned_by_a_parent_are_conservative() -> None:
     assert model.boundary(P) == (C_OUT, P_IN, P_OUT)
     # p_out has no list: every input and unmodelled. p_in may affect every output, so
     # even the constant c_out is, seen from outside the parent, possibly affected by it.
-    assert model.affects(P) == {C_OUT: {P_IN}, P_OUT: {P_IN, UNMODELLED}}
-    assert model.affects(C) == {C_OUT: frozenset()}
+    assert model.affects(P, "data") == {C_OUT: {P_IN}, P_OUT: {P_IN, UNMODELLED}}
+    assert model.affects(C, "data") == {C_OUT: frozenset()}
 
 
 def test_a_partly_delegated_parent_uses_its_own_lists() -> None:
@@ -165,7 +166,7 @@ def test_a_partly_delegated_parent_uses_its_own_lists() -> None:
     )
     assert model.boundary(P) == (C_IN, D_OUT, P_IN, P_OUT)
     # d_out comes from the children; the undelegated p_in may still reach it.
-    assert model.affects(P) == {D_OUT: {C_IN, P_IN}, P_OUT: {C_IN}}
+    assert model.affects(P, "data") == {D_OUT: {C_IN, P_IN}, P_OUT: {C_IN}}
 
 
 def test_cycles_and_dangling_references_do_not_break_derivation() -> None:
@@ -179,7 +180,7 @@ def test_cycles_and_dangling_references_do_not_break_derivation() -> None:
     )
     assert model.descendants("E-AAAAAAAA") == ("E-BBBBBBBB",)
     assert model.exposed_by("P-AAAAAAAA") == ()
-    assert model.affects("E-AAAAAAAA") == {"P-AAAAAAAA": {UNMODELLED}}
+    assert model.affects("E-AAAAAAAA", "data") == {"P-AAAAAAAA": {UNMODELLED}}
 
 
 def test_example_system_relation() -> None:
@@ -189,4 +190,29 @@ def test_example_system_relation() -> None:
     assert model.exposed_by("P-1NZVXZE8") == (quakelog,)
     assert model.exposed_by("P-19JQ1FRH") == ()  # cli → sync stays inside quakelog
     # The query to USGS depends only on CLI commands: cli → sync → fetcher, no unmodelled.
-    assert model.affects(quakelog) == {"P-VJ1KW5V5": {"P-1NZVXZE8"}}
+    assert model.affects(quakelog, "data") == {"P-VJ1KW5V5": {"P-1NZVXZE8"}}
+
+
+def test_each_kind_has_its_own_relation() -> None:
+    # One element: `out` follows `a` along triggers, `b` along data; nothing for waits.
+    E, A, B, OUT = "E-AAAAAAAA", "P-AAAAAAA1", "P-AAAAAAA2", "P-AAAAAAA3"
+    ports = [
+        Port(A, E, "a", "consumes"),
+        Port(B, E, "b", "consumes"),
+        Port(
+            OUT,
+            E,
+            "out",
+            "produces",
+            affected_by={
+                "trigger": frozenset({A}),
+                "data": frozenset({B, UNMODELLED}),
+                "testkit.wait": frozenset(),
+            },
+        ),
+    ]
+    model = Model(elements={E: Element(E, "e")}, ports={p.id: p for p in ports})
+    assert model.affects(E, "trigger") == {OUT: {A}}
+    assert model.affects(E, "data") == {OUT: {B, UNMODELLED}}
+    assert model.affects(E, "testkit.wait") == {OUT: frozenset()}
+    assert model.affects(E, "other.kind") == {OUT: {A, B, UNMODELLED}}  # no list: everything

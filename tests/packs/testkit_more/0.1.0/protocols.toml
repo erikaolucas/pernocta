@@ -9,7 +9,9 @@ roles = [
   "caller",
 ]
 messages = [
-  { name = "submit", from = "caller", to = "callee", kind = "trigger", sync = false, type = "testkit_more.job" },
-  { name = "done", from = "callee", to = "caller", kind = "data", sync = false, type = "testkit.response" },
+  "done",
+  "submit",
 ]
 sequence = "submit . done"
+message.done = { from = "callee", to = "caller", kinds = ["data"], type = "testkit.response" }
+message.submit = { from = "caller", to = "callee", kinds = ["data", "trigger"], type = "testkit_more.job" }

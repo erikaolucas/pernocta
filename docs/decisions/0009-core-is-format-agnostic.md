@@ -2,7 +2,8 @@
 
 **Status:** accepted (2026-10-13, project owner). Amended by [ADR 0014](0014-packs.md):
 plugins are replaced by packs, data first with optional code; the plugin types below
-become pack contents and domain capabilities.
+become pack contents and domain capabilities. Amended by [ADR 0015](0015-kinds-graphs-invariants.md): connection kinds join the
+vocabulary packs provide.
 **Amends:** FOUNDING **P10** (language-neutral by design), which it strengthens.
 
 ## Context
