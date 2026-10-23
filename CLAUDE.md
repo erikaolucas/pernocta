@@ -10,9 +10,9 @@ interface is an MCP server; a CLI and a VS Code extension are clients of it.
 Status: core implementation, slice 1 steps 1–3 done (data model and TOML store; type
 expressions and set domains; packs, registry and core vocabulary); step 4 (kinds, graded
 checks and invariants) in progress, with 4a (record-format revision 5) and 4b (kind checks)
-done, and 4d (record-format revisions 7 and 8: ADR 0017's several parents, element kinds
-and templates, with protocols removed) done; 4e (template mapping and conformance checks)
-next; see
+done, 4d (record-format revisions 7 and 8: ADR 0017's several parents, element kinds and
+templates, with protocols removed) done, and 4e (template mapping, conformance and flow
+checks) done; 4f (invariants) next; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and

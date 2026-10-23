@@ -10,6 +10,7 @@ from pernocta.sets import (
     Grade,
     bounds_from_interval,
     consistent,
+    contained,
     grade_flow,
     unify,
 )
@@ -68,3 +69,14 @@ def test_unify_narrows_and_detects_contradictions() -> None:
 def test_consistency() -> None:
     assert consistent(OPS, b("int", "int | str")).yes
     assert consistent(OPS, b("int | str", "int")).no
+
+
+def test_containment_of_intervals() -> None:
+    # ADR 0017 §3: everything the inner interval allows, the outer allows.
+    template = b("int", "int | float | null")
+    assert contained(OPS, exact("int"), template).yes
+    assert contained(OPS, b("int", "int | float"), template).yes
+    assert contained(OPS, exact("str"), template).no  # nothing in common
+    assert contained(OPS, b("", "int | str"), template).unknown_  # some members fit
+    assert contained(OPS, b("", "float"), template).no  # can never include the required int
+    assert contained(OPS, template, template).yes

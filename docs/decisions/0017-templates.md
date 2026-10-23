@@ -317,7 +317,7 @@ templates = [
 - **Findings:**
   - G2 and G3 and the message part of D7 are replaced by mapping findings (§2) and
     conformance findings (§3–§6)
-  - codes are assigned in revision 7
+  - the codes are M1–M3 for the mapping and G5–G8 for conformance (record-format §6)
 - **Building blocks become templates.** A kind names what something is; a template gives
   its parts, ports and invariants. MVC's "the model doesn't depend on the view" is an
   invariant in the MVC template.

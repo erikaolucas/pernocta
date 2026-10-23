@@ -21,6 +21,7 @@ from pernocta.store import ModelStore
 from pernocta.types import TypeEngine, TypeExpr, parse_type
 
 A, B, ROOT = "E-AAAAAAAA", "E-BBBBBBBB", "E-CCCCCCCC"
+COMPONENT = NameSet.exactly("testkit.component")
 EXPORTS, IMPORTS, IMPORT = "P-BBBBBBBB", "P-AAAAAAAA", "C-AAAAAAAA"
 
 
@@ -42,8 +43,20 @@ def _model(provide: Interval) -> Model:
                 Element(
                     ROOT, "a_imports_b", templates=frozenset({TemplateEntry("testkit:E-TKM00000")})
                 ),
-                Element(A, "a", parents=frozenset({ROOT}), templates=_image("E-TKM00002")),
-                Element(B, "b", parents=frozenset({ROOT}), templates=_image("E-TKM00001")),
+                Element(
+                    A,
+                    "a",
+                    kinds=COMPONENT,
+                    parents=frozenset({ROOT}),
+                    templates=_image("E-TKM00002"),
+                ),
+                Element(
+                    B,
+                    "b",
+                    kinds=COMPONENT,
+                    parents=frozenset({ROOT}),
+                    templates=_image("E-TKM00001"),
+                ),
             )
         },
         ports={
@@ -117,7 +130,10 @@ class _Checks:
 
 def test_stage_2_is_safe_everywhere(tmp_path: Path, empty_project: Path) -> None:
     result = _load(tmp_path, empty_project, STAGE_2)
-    assert [f.code for f in result.findings] == ["K11"]  # testkit's binding: later slice
+    # testkit's binding comes in a later slice (K11). A's port has no type, so it is only
+    # possibly within the template's port (G6), and the flow into it only possibly
+    # accepted (G9): nothing is known to be accepted (types.md T-11).
+    assert [f.code for f in result.findings] == ["G9", "G6", "K11"]
     checks = _Checks(result)
     # Within the template: testkit.symbol knows x and z are functions.
     assert checks.engine.leq(checks.carried.may, checks.template_type().may).yes

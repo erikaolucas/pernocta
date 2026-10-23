@@ -8,6 +8,7 @@ from pernocta.sets.bounds import (
     SetOps,
     bounds_from_interval,
     consistent,
+    contained,
     grade_flow,
     unify,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "any_of",
     "bounds_from_interval",
     "consistent",
+    "contained",
     "grade_flow",
     "unify",
 ]

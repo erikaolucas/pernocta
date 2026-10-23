@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 from pernocta.sets.domain import Domain
-from pernocta.sets.logic import Verdict
+from pernocta.sets.logic import Answer, Verdict
 
 if TYPE_CHECKING:  # annotations only: sets sits below the model at runtime
     from pernocta.model.records import Basis, Interval
@@ -89,6 +89,22 @@ def unify[T](ops: SetOps[T], a: Bounds[T], b: Bounds[T]) -> tuple[Bounds[T], Ver
     basis = a.basis if a.basis == b.basis else (a.basis or b.basis)
     verdict = ops.leq(must, may) & ~ops.is_empty(may)
     return Bounds(must=must, may=may, basis=basis), verdict
+
+
+def contained[T](ops: SetOps[T], inner: Bounds[T], outer: Bounds[T]) -> Verdict:
+    """Whether every set `inner` allows is one `outer` allows: `outer`'s `must` within
+    `inner`'s, and `inner`'s `may` within `outer`'s (ADR 0017 §3).
+
+    NO when the two allow no set in common: the join of the `must`s isn't within the meet of
+    the `may`s. UNKNOWN otherwise, including where a question is undecidable.
+    """
+    within = ops.leq(outer.must, inner.must) & ops.leq(inner.may, outer.may)
+    if within.yes:
+        return within
+    overlap = ops.leq(ops.join(inner.must, outer.must), ops.meet(inner.may, outer.may))
+    if overlap.no:
+        return overlap
+    return Verdict(Answer.UNKNOWN, within.reasons | overlap.reasons)
 
 
 class Grade(StrEnum):

@@ -428,7 +428,7 @@ templates = [
 ]
 ```
 
-**Rules of the mapping** (ADR 0017 §2), checked from slice 1 step 4e:
+**Rules of the mapping** (ADR 0017 §2), checked entry by entry (findings M1–M3, §6):
 - `of` names a record of the same type; only elements may name a template root, so every
   port, connection and invariant entry has a `root` (an error otherwise, at load).
 - Within an instance, each template record has exactly one image: none is a warning (the
@@ -441,10 +441,13 @@ templates = [
 - A record may not follow a template whose subtree contains it, directly or through other
   templates.
 
-**Conformance** (ADR 0017 §3–§6): every interval of an image lies within its template's
-(kinds as in §2.3, types by containment); an output's `affected_by` relation lies within
-its template's, the template's `unmodelled` admitting inputs that image nothing; an
-invariant's copy is at least as strong as its template. Graded as in partial-knowledge §5.
+**Conformance** (ADR 0017 §3–§6; findings G5–G8, §6): every interval of an image lies
+within its template's (kinds as in §2.3, types by containment); an output's `affected_by`
+relation lies within its template's, the template's `unmodelled` admitting inputs that
+image nothing; an invariant's copy is at least as strong as its template: the same shape,
+the template's kind or a broader one, at least the images of its `from`, `to` and
+`within`, and at most the images of its `unless_through`. Graded as in partial-knowledge
+§5.
 
 **Using a template** writes the instance in full, with `templates` entries to conform to
 it, or without them as a starting point. Sequences of a template's connections are
@@ -691,8 +694,20 @@ Two outcomes are distinguished:
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
+| A `templates` entry naming a template record nothing defines, or a pack not listed in `[packs]` | finding **D7** (error severity). A pack that is listed but unavailable makes the entry *unknown* instead |
+| A broken mapping (§3.5): an entry with a `root` where it names a template root, or without one where it names a part; a `root` that is no instance of that template; two images of one template record in one instance; an image not in its template's place (an element outside the image of its template's parent, a port on another element or with another `direction`, a connection between other ports) | finding **M1** (error severity) |
+| An instance with no image of some of its template's records | finding **M2** (warning), once per instance, listing them |
+| A template that follows itself, directly or through other templates | finding **M3** (error severity) |
+| An image's kinds that don't lie within its template's (§2.3) | finding **G5** |
+| An image's type that doesn't lie within its template's | finding **G6** |
+| An image's output that may be affected by more than its template's allows | finding **G7** (warning: lists are upper bounds, so never an error) |
+| An invariant's copy weaker than its template | finding **G8** (error severity; warning where whether its kind is broader is unknown) |
+| A connection's type against its ports' types (types.md §4): what the producing port may produce, and what the consuming port accepts. An absent connection type is derived from the producing port's, met with its template connection's if it follows one | finding **G9**: impossible is an error, a known mismatch a warning, a possible mismatch a warning, or info when the doubt is an open decision |
 | Inside a template context: any finding above of error severity, located in `templates/` | as above; findings of lower severity are not reported there (§3.5) |
 | A name, domain value, type reference or binding from a pack that isn't available, or whose domain isn't implemented | no finding of its own: it is *unknown* (P14), and the pack's K2 or the capability's K11 says why |
+
+G2 and G3, which checked protocols' role and message kinds, are retired with protocols
+(ADR 0017); their codes aren't reused.
 
 **Graded findings (G).** Kinds are closed world, closed upwards through the hierarchy
 ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2). A problem that holds for every
