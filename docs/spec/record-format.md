@@ -1,14 +1,15 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 8 (2026-10-22).** This is the concrete format that ADRs
+> **Status: draft v1, revision 9 (2026-10-22).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
 > [0010](../decisions/0010-tool-written-model-files.md),
 > [0013](../decisions/0013-ports-parents-isolation.md),
 > [0014](../decisions/0014-packs.md), [0015](../decisions/0015-kinds-graphs-invariants.md) and
-> [0016](../decisions/0016-connections-describe-themselves.md) and
-> [0017](../decisions/0017-templates.md) decided, revised by the 2026-10-14 review
+> [0016](../decisions/0016-connections-describe-themselves.md),
+> [0017](../decisions/0017-templates.md) and
+> [0018](../decisions/0018-affected-by-lists-are-exact.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -20,6 +21,13 @@
 > slice of quakelog. pernocta's store loads it with no findings and re-renders every model
 > file byte for byte (`tests/test_store_example.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
+- A written `affected_by` list is exact in the model: an output is affected by exactly the
+  inputs it lists. An absent list says nothing. In templates, lists are upper bounds on
+  their images' (§3.2, §3.5).
+- So invariants can be definitely violated through elements (§3.8), parents' relations
+  have a definite and a possible part (§3.9), and G7 is an error for a written list (§6).
 
 **Revision 8 changes** ([ADR 0017](../decisions/0017-templates.md), the template parts):
 - Templates: a project's `templates/` and a pack's are template contexts, holding element,
@@ -302,7 +310,7 @@ one type. Its `kinds` bound the connections it can take part in.
 | `kinds` | interval of connection kinds | | The kinds of connection this port can take part in (§2.3). Default `[∅, ⊤]` |
 | `type` | interval of types | | What the port can produce or consume. Default `[⊥, ⊤]`: nothing known (types.md T-11); a port that accepts anything says `{ exact = "any" }`. A pure trigger has type `nothing` |
 | `templates` | set of `{ of, root }` | | What the port is an image of (§3.5). Every entry names its `root` |
-| `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind may continue to this output, and `unmodelled` for anything the model doesn't show. **For each kind, absent means every input of the element plus `unmodelled`**, which promises nothing; `[]` means none. A dotted kind name is quoted: `affected_by."concurrency.wait"` |
+| `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind continue to this output, and `unmodelled` for anything the model doesn't show. **A written list is exact** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md)): the output is affected by exactly the inputs it lists, and `[]` means none, a constant. **For each kind, an absent list says nothing**: the output is affected by some of the element's inputs and `unmodelled`, perhaps all. In a template, a list is an upper bound on its images' lists (§3.5). A dotted kind name is quoted: `affected_by."concurrency.wait"` |
 | `attrs.<key>` | per kind | | Attributes the port's kinds give meaning to |
 
 ### 3.3 `connection`
@@ -528,16 +536,17 @@ are never filtered by type.
 
 **How an invariant is checked** (finding G10, §6). Paths run over ports: along a
 connection that is definitely or possibly an edge of the kind's graph, and through an
-element from an input to an output that the output's `affected_by` lists for the kind, or
-for kinds refining it, permit (an absent list permits every input). An input a parent owns
-may reach every output its children provide (§3.9). Paths through `unless_through` don't
-count. Then:
+element from an input to an output. A step through an element is definite along an entry
+of the output's written `affected_by` list for the kind, or for a kind refining it (lists
+are exact, [ADR 0018](../decisions/0018-affected-by-lists-are-exact.md)), and possible from any input where the output has no list. An
+input a parent owns may reach every output its children provide, possibly (§3.9). Paths
+through `unless_through` don't count. Then:
 - **No path:** the invariant holds.
-- **A definite connection running straight from `from` to `to`:** it is violated (error).
-- **Any other path:** it may be violated (warning). Lists are upper bounds, so a path
-  through an element is only ever possible; a definite violation through one needs
-  definite information, such as dependencies extracted from code (ADR 0017 §5). A
-  `no_cycle` violation therefore can't be definite yet.
+- **A path of definite connections and definite steps:** it is violated (error).
+- **Any other path:** it may be violated (warning).
+
+In a template context, lists are upper bounds, so every step through an element is only
+possible there.
 
 The finding shows the shortest such path. Inside template contexts only violations are
 reported (§3.5).
@@ -562,9 +571,11 @@ never stored:
   `unmodelled` may affect it. As an input, it may affect every output of the parent that
   the children provide. Delegating the port to a child replaces this with the child's
   list.
-- **The relation is an upper bound,** like the lists it is composed from. Regrouping
-  children under a new intermediate parent changes which elements expose a port, but not
-  the relation of any element around the group.
+- **The relation has a definite and a possible part.** An input is definitely in an
+  output's relation along a path of definite connections and written list entries, which
+  are exact; possibly, along any other path. Regrouping children under a new intermediate
+  parent changes which elements expose a port, but not the relation of any element around
+  the group.
 
 ### 3.10 `domain` (packs only)
 
@@ -716,9 +727,9 @@ Two outcomes are distinguished:
 | A template that follows itself, directly or through other templates | finding **M3** (error severity) |
 | An image's kinds that don't lie within its template's (§2.3) | finding **G5** |
 | An image's type that doesn't lie within its template's | finding **G6** |
-| An image's output that may be affected by more than its template's allows | finding **G7** (warning: lists are upper bounds, so never an error) |
+| An image's output affected by more than its template's allows | finding **G7**: error for a written list, which is exact; warning for an absent one, which may name more |
 | An invariant's copy weaker than its template | finding **G8** (error severity; warning where whether its kind is broader is unknown) |
-| An invariant violated, or possibly violated (§3.8) | finding **G10**: error when a definite connection runs straight from `from` to `to`; otherwise a warning, with the path |
+| An invariant violated, or possibly violated (§3.8) | finding **G10**: error along a path of definite connections and written list entries; otherwise a warning. With the path |
 | A connection's type against its ports' types (types.md §4): what the producing port may produce, and what the consuming port accepts. An absent connection type is derived from the producing port's, met with its template connection's if it follows one | finding **G9**: impossible is an error, a known mismatch a warning, a possible mismatch a warning, or info when the doubt is an open decision |
 | Inside a template context: any finding above of error severity, located in `templates/` | as above; findings of lower severity are not reported there (§3.5) |
 | A name, domain value, type reference or binding from a pack that isn't available, or whose domain isn't implemented | no finding of its own: it is *unknown* (P14), and the pack's K2 or the capability's K11 says why |

@@ -7,14 +7,15 @@
 Paths run over ports. A connection is an edge of kind *k*'s graph when its kinds include *k*
 or a kind refining it: definitely, if its `must` kinds do; possibly, if only its `may`
 kinds can. A path passes through an element from an input to an output whose
-`affected_by` lists for *k*, or for kinds refining *k*, name that input; an absent list
-names every input. A port owned by a parent takes part as record-format §3.9 says.
+`affected_by` lists for *k*, or for kinds refining *k*, name that input. A port owned by a
+parent takes part as record-format §3.9 says.
 
-Lists are upper bounds ("may affect"), so a path through an element is only ever possible
-(ADR 0017 §5): a definite violation needs definite information, such as dependencies
-extracted from code. Today that leaves one definite violation, a definite connection
-running straight from `from` to `to`. Everything else a path finds is a possible violation,
-and an invariant no path breaks holds.
+In the model a written list is exact (ADR 0018), so a step along one of its entries is
+definite; an absent list says nothing, so a step from any input is possible. In a template
+context lists are upper bounds, so every step through an element is possible there.
+
+A path of definite connections and definite steps violates the invariant (error); any other
+path may violate it (warning); an invariant no path breaks holds.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ def invariant_findings(project: LoadResult, registry: Registry) -> list[Finding]
         *((c.model, c.locate, True) for _, c in sorted(registry.templates.items())),
     ]
     for model, locate, definite_only in spaces:
-        checker = _Checker(model, domain)
+        checker = _Checker(model, domain, exact_lists=not definite_only)
         for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
             for finding in checker.check(invariant, locate):
                 if not definite_only or finding.severity is Severity.ERROR:
@@ -56,9 +57,10 @@ def invariant_findings(project: LoadResult, registry: Registry) -> list[Finding]
 
 
 class _Checker:
-    def __init__(self, model: Model, domain: NameSets) -> None:
+    def __init__(self, model: Model, domain: NameSets, exact_lists: bool) -> None:
         self.model = model
         self.domain = domain
+        self.exact_lists = exact_lists  # in the model; in templates, lists are upper bounds
         self.graphs: dict[str, _Graph] = {}
 
     # ---- the graph of one kind
@@ -90,10 +92,11 @@ class _Checker:
                 )
                 edges[connection.from_port][connection.to_port] = definite
         for port in model.ports.values():
-            # Through an element, from an input to an output: always only possible.
+            # Through an element, from an input to an output.
             if port.direction == "produces":
+                listed = self._listed(port, kind) is not None and self.exact_lists
                 for source in self._affecting(port, kind):
-                    edges[source].setdefault(port.id, False)
+                    edges[source][port.id] = edges[source].get(port.id, False) or listed
             elif model.children(port.element):
                 # An input a parent owns may reach every output its children provide.
                 owned = set(model.ports_of(port.element))
@@ -158,32 +161,9 @@ class _Checker:
         blocked: set[str],
         where: Location,
     ) -> list[Finding]:
-        starts = self._ports(invariant.from_refs) - blocked
+        starts = sorted(self._ports(invariant.from_refs) - blocked)
         ends = self._ports(invariant.to_refs) - blocked
-        for start in sorted(starts):
-            for end, definite in sorted(edges.get(start, {}).items()):
-                if definite and end in ends:
-                    return [
-                        Finding(
-                            "G10",
-                            Severity.ERROR,
-                            f"is violated: connection {self._show(start)} → {self._show(end)} "
-                            f"is definitely of kind {invariant.kind!r}",
-                            replace(where, field="from"),
-                        )
-                    ]
-        path = self._search(sorted(starts), ends, edges, blocked)
-        if path is None:
-            return []
-        return [
-            Finding(
-                "G10",
-                Severity.WARNING,
-                f"may be violated along kind {invariant.kind!r}: "
-                + " → ".join(self._show(p) for p in path),
-                replace(where, field="from"),
-            )
-        ]
+        return self._graded(invariant, starts, ends, edges, blocked, replace(where, field="from"))
 
     def _no_cycle(
         self,
@@ -198,19 +178,41 @@ class _Checker:
             for source, targets in edges.items()
             if source in inside
         }
-        for start in sorted(inside):
-            path = self._search([start], {start}, among, blocked)
-            if path is not None:
-                return [
-                    Finding(
-                        "G10",
-                        Severity.WARNING,
-                        f"may be violated along kind {invariant.kind!r}: "
-                        + " → ".join(self._show(p) for p in path),
-                        replace(where, field="within"),
-                    )
-                ]
+        where = replace(where, field="within")
+        definite = {s: {t: d for t, d in ts.items() if d} for s, ts in among.items()}
+        for graph, severity in ((definite, Severity.ERROR), (among, Severity.WARNING)):
+            for start in sorted(inside):
+                path = self._search([start], {start}, graph, blocked)
+                if path is not None:
+                    return [self._finding(invariant, severity, path, where)]
         return []
+
+    def _graded(
+        self,
+        invariant: Invariant,
+        starts: list[str],
+        ends: set[str],
+        edges: dict[str, dict[str, bool]],
+        blocked: set[str],
+        where: Location,
+    ) -> list[Finding]:
+        """A definite path is a violation; failing that, a possible one may be."""
+        definite = {s: {t: d for t, d in ts.items() if d} for s, ts in edges.items()}
+        for graph, severity in ((definite, Severity.ERROR), (edges, Severity.WARNING)):
+            path = self._search(starts, ends, graph, blocked)
+            if path is not None:
+                return [self._finding(invariant, severity, path, where)]
+        return []
+
+    def _finding(
+        self, invariant: Invariant, severity: Severity, path: list[str], where: Location
+    ) -> Finding:
+        shown = " → ".join(self._show(p) for p in path)
+        if severity is Severity.ERROR:
+            message = f"is violated along kind {invariant.kind!r}: {shown}"
+        else:
+            message = f"may be violated along kind {invariant.kind!r}: {shown}"
+        return Finding("G10", severity, message, where)
 
     @staticmethod
     def _search(

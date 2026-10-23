@@ -10,6 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
+from typing import Literal
 
 from pernocta.model.records import (
     Connection,
@@ -21,6 +22,16 @@ from pernocta.model.records import (
     View,
 )
 from pernocta.vocabulary import UNMODELLED
+
+type Step = Literal["definite", "possible"]
+
+
+@dataclass(frozen=True, slots=True)
+class Relation:
+    """What affects an output: definitely, and possibly (`definite` ⊆ `possible`)."""
+
+    definite: frozenset[str]
+    possible: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -211,7 +222,7 @@ class Model:
         return self._boundaries.get(element_id, ())
 
     @cached_property
-    def _relations(self) -> dict[tuple[str, str], Mapping[str, frozenset[str]]]:
+    def _relations(self) -> dict[tuple[str, str], Mapping[str, Relation]]:
         return {}
 
     def affects(
@@ -221,65 +232,93 @@ class Model:
         is_edge: Callable[[Connection], bool] | None = None,
     ) -> Mapping[str, frozenset[str]]:
         """Each producing port on the boundary → what on the boundary may affect it along
-        connection kind `kind` (ADR 0015 §5).
+        connection kind `kind`: the possible part of `affects_bounds`.
 
-        Values are consuming ports on the boundary, and UNMODELLED. All are upper bounds
-        ("may affect"). For a leaf they are its `affected_by.<kind>` lists, an absent list
-        meaning every input plus UNMODELLED. For a parent they are composed from its
-        descendants' lists along the connections inside it that may be edges of the kind's
-        graph. A port owned by a parent may have a list too, naming consuming ports of the
-        parent or of elements inside it. An input owned by a parent may affect every output
-        of the parent that its children provide.
+        `is_edge` decides which connections may be edges; by default, those whose kinds may
+        name `kind` literally.
+        """
+        if is_edge is None:
+            relations = self.affects_bounds(element_id, kind)
+        else:
+            test = is_edge
 
-        `is_edge` decides which connections are edges; by default, those whose kinds may
-        name `kind` literally. The registry, which knows how kinds refine each other,
+            def possibly(connection: Connection) -> Step | None:
+                return "possible" if test(connection) else None
+
+            relations = self.affects_bounds(element_id, kind, possibly)
+        return {output: relation.possible for output, relation in relations.items()}
+
+    def affects_bounds(
+        self,
+        element_id: str,
+        kind: str,
+        edge: Callable[[Connection], Step | None] | None = None,
+    ) -> Mapping[str, Relation]:
+        """Each producing port on the boundary → what on the boundary affects it along
+        connection kind `kind` (ADR 0015 §5, ADR 0018): definitely, and possibly.
+
+        Values are consuming ports on the boundary, and UNMODELLED. For a leaf they are its
+        `affected_by.<kind>` lists: a written list is exact, so its entries are definite; an
+        absent list says nothing, so every input and UNMODELLED are possible. For a parent
+        they are composed from its descendants' lists along the connections inside it that
+        are edges of the kind's graph: definite along definite edges and written entries,
+        possible otherwise. A port owned by a parent may have a list too, naming consuming
+        ports of the parent or of elements inside it. An input owned by a parent may affect
+        every output of the parent that its children provide.
+
+        `edge` says whether a connection is an edge, definitely or possibly; by default, by
+        the kinds it names literally. The registry, which knows how kinds refine each other,
         supplies its own.
         """
-        if is_edge is not None:
-            return self._compose(element_id, kind, is_edge)
+        if edge is not None:
+            return self._compose(element_id, kind, edge)
         cached = self._relations.get((element_id, kind))
         if cached is None:
-            cached = self._compose(element_id, kind, lambda c: _may_name(c, kind))
+            cached = self._compose(element_id, kind, lambda c: _names(c, kind))
             self._relations[element_id, kind] = cached
         return cached
 
     def _compose(
-        self, element_id: str, kind: str, is_edge: Callable[[Connection], bool]
-    ) -> Mapping[str, frozenset[str]]:
+        self, element_id: str, kind: str, edge: Callable[[Connection], Step | None]
+    ) -> Mapping[str, Relation]:
         scope = {element_id, *self.descendants(element_id)}
-        inward: defaultdict[str, set[str]] = defaultdict(set)  # port → its direct influences
+        # Port → its direct influences, each definite (True) or only possible (False).
+        inward: defaultdict[str, dict[str, bool]] = defaultdict(dict)
+
+        def add(port: str, influence: str, definite: bool) -> None:
+            inward[port][influence] = inward[port].get(influence, False) or definite
+
         for connection in self.connections.values():
             source = self.ports.get(connection.from_port)
             target = self.ports.get(connection.to_port)
             inside = source and target and source.element in scope and target.element in scope
-            if inside and is_edge(connection):
-                inward[connection.to_port].add(connection.from_port)
+            step = edge(connection) if inside else None
+            if step is not None:
+                add(connection.to_port, connection.from_port, step == "definite")
         for owner in scope:
             inputs, outputs = self._inputs_outputs(self.boundary(owner))
             owned = set(self.ports_of(owner))
             for port_id in outputs & owned:
                 listed = self.ports[port_id].affected_by.get(kind)
                 if listed is None:
-                    inward[port_id] |= inputs | {UNMODELLED}
+                    for influence in inputs | {UNMODELLED}:
+                        add(port_id, influence, False)
                 else:
-                    inward[port_id] |= listed & (self.inputs_within(owner) | {UNMODELLED})
+                    for influence in listed & (self.inputs_within(owner) | {UNMODELLED}):
+                        add(port_id, influence, True)
             if self.children(owner):
                 # An input the parent owns hasn't been delegated, so it may reach any of the
                 # parent's outputs whose relation comes from its children.
                 for port_id in inputs & owned:
                     for output in outputs - owned:
-                        inward[output].add(port_id)
+                        add(output, port_id, False)
         inputs, outputs = self._inputs_outputs(self.boundary(element_id))
-        relation: dict[str, frozenset[str]] = {}
+        ends = inputs | {UNMODELLED}
+        relation: dict[str, Relation] = {}
         for output in sorted(outputs):
-            reached: set[str] = set()
-            pending = [output]
-            while pending:
-                for influence in inward.get(pending.pop(), ()):
-                    if influence not in reached:
-                        reached.add(influence)
-                        pending.append(influence)
-            relation[output] = frozenset(reached & (inputs | {UNMODELLED}))
+            possible = _reach(output, inward, definite_only=False)
+            definite = _reach(output, inward, definite_only=True)
+            relation[output] = Relation(frozenset(definite & ends), frozenset(possible & ends))
         return relation
 
     def inputs_within(self, element_id: str) -> set[str]:
@@ -296,6 +335,22 @@ class Model:
         return inputs, set(port_ids) - inputs
 
 
-def _may_name(connection: Connection, kind: str) -> bool:
-    """Whether a connection's kinds may include `kind`, by name alone."""
-    return connection.kinds.may is None or kind in connection.kinds.may
+def _names(connection: Connection, kind: str) -> Step | None:
+    """Whether a connection's kinds include `kind`, by name alone."""
+    if kind in connection.kinds.must:
+        return "definite"
+    if connection.kinds.may is None or kind in connection.kinds.may:
+        return "possible"
+    return None
+
+
+def _reach(start: str, inward: Mapping[str, Mapping[str, bool]], definite_only: bool) -> set[str]:
+    """Everything that reaches `start` along `inward`, or along its definite steps only."""
+    reached: set[str] = set()
+    pending = [start]
+    while pending:
+        for influence, definite in inward.get(pending.pop(), {}).items():
+            if (definite or not definite_only) and influence not in reached:
+                reached.add(influence)
+                pending.append(influence)
+    return reached

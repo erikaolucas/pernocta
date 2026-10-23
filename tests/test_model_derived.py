@@ -6,7 +6,8 @@ import dataclasses
 
 from conftest import EXAMPLE
 
-from pernocta.model import UNMODELLED, Connection, Direction, Element, Model, Port
+from pernocta.model import UNMODELLED, Connection, Direction, Element, Model, NameSet, Port
+from pernocta.model.model import Relation
 from pernocta.store import ModelStore
 
 # Elements: top T contains A and B; A contains leaf a1, B contains leaf b1; X is a
@@ -263,3 +264,29 @@ def test_overlapping_parents() -> None:
     )
     assert model.path(A) == "w.a_b.a"  # through X (E-X…) before Z (E-Z…)
     assert model.path(deep) == "w.b_c.d"  # through Y before Z
+
+
+def test_written_lists_are_definite() -> None:
+    # ADR 0018: a written list is exact, an absent one says nothing. a1 lists its input,
+    # b1 doesn't; the connections between them name no kinds, so they are only possible.
+    model = _model()
+    assert model.affects_bounds(A1, "data")[A1_OUT] == Relation(
+        frozenset({A1_IN}), frozenset({A1_IN})
+    )
+    assert model.affects_bounds(B1, "data")[B1_OUT] == Relation(
+        frozenset(), frozenset({B1_IN, UNMODELLED})
+    )
+    assert model.affects_bounds(A, "data")[A1_OUT].definite == {A1_IN}
+    # Through t: a1's written list, then a possible connection: possible only.
+    assert model.affects_bounds(T, "data")[B1_OUT].definite == frozenset()
+    # Make the connection a definite data edge and b1's list written: t's relation is definite.
+    data = dataclasses.replace(model.connections["C-00000001"], kinds=NameSet.exactly("data"))
+    b1_out = dataclasses.replace(model.ports[B1_OUT], affected_by={"data": frozenset({B1_IN})})
+    model = dataclasses.replace(
+        model,
+        connections={**model.connections, data.id: data},
+        ports={**model.ports, B1_OUT: b1_out},
+    )
+    assert model.affects_bounds(T, "data")[B1_OUT] == Relation(
+        frozenset({A1_IN}), frozenset({A1_IN})
+    )

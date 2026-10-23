@@ -182,10 +182,12 @@ Rules:
 - **PR3. Flow through an element is not assumed.** A set arriving at one port of an element
   says nothing about what leaves another port, unless the element declares a transfer
   (for example a validator, whose output is narrower than its input). The default is ⊤.
-  Since [ADR 0013](../decisions/0013-ports-parents-isolation.md) and
-  [ADR 0015](../decisions/0015-kinds-graphs-invariants.md), which inputs *may affect* an
+  Since [ADR 0013](../decisions/0013-ports-parents-isolation.md),
+  [ADR 0015](../decisions/0015-kinds-graphs-invariants.md) and
+  [ADR 0018](../decisions/0018-affected-by-lists-are-exact.md), which inputs affect an
   output is declared, per connection kind, in the output port's `affected_by.<kind>`
-  lists; the default is every input plus `unmodelled`. Declaring how *types* transform
+  lists: a written list is exact, and an absent one, the default, says nothing (any of the
+  inputs and `unmodelled`). In templates, lists are upper bounds. Declaring how *types* transform
   through an element is still future work.
 
 ## 5. Checking a flow: four grades

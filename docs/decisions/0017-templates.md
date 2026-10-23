@@ -2,7 +2,9 @@
 
 **Status:** accepted (2026-10-22, project owner). §4 was revised the same day, while
 implementing it: kinds within a bound use the same closed-world inclusion as everywhere
-else, rather than a separate rule that admitted specialisations.
+else, rather than a separate rule that admitted specialisations. Amended by
+[ADR 0018](0018-affected-by-lists-are-exact.md): an image's written
+`affected_by` list naming an input its template doesn't allow is an error (§5).
 **Supersedes:**
 - [ADR 0016](0016-connections-describe-themselves.md) §2 and §3 (protocols constrain
   connections), and the protocol fields of its §1. Its central point stands: a connection

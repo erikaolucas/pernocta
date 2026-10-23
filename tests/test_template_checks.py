@@ -304,6 +304,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
         },
         ports={
             "P-TTTTTTT1": Port("P-TTTTTTT1", "E-TTTTTTT1", "in", "consumes"),
+            "P-TTTTTTT3": Port("P-TTTTTTT3", "E-TTTTTTT1", "control", "consumes"),
             "P-TTTTTTT2": Port(
                 "P-TTTTTTT2",
                 "E-TTTTTTT1",
@@ -342,14 +343,35 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
             ),
         },
     )
-    piped = dataclasses.replace(piped, ports={p.id: p for p in piped.ports.values()})
-    # No list: the output may depend on anything, which the template rules out. Never an error.
+    control = Port(
+        "P-SSSSSSS4",
+        "E-SSSSSSS1",
+        "control",
+        "consumes",
+        templates=frozenset({TemplateEntry("custom:P-TTTTTTT3", "E-SSSSSSS0")}),
+    )
+    piped = dataclasses.replace(piped, ports={p.id: p for p in (*piped.ports.values(), control)})
+    # No list: the output may depend on anything, which the template rules out: possible.
     assert _found(_load(empty_project, packs, piped, project_template), "G7") == [
         (
             "G7",
             "warning",
             "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
-            "may be affected along kind 'data' by unmodelled, which port out (custom:P-TTTTTTT2) "
+            "may be affected along kind 'data' by P-SSSSSSS4, unmodelled, which port out "
+            "(custom:P-TTTTTTT2) doesn't allow (instance E-SSSSSSS0)",
+        )
+    ]
+    # A written list is exact (ADR 0018): depending on the image of the template's control
+    # input, which the template's output doesn't list, is definite.
+    out = piped.ports["P-SSSSSSS3"]
+    listed = dataclasses.replace(out, affected_by={"data": frozenset({"P-SSSSSSS4"})})
+    piped = dataclasses.replace(piped, ports={**piped.ports, out.id: listed})
+    assert _found(_load(empty_project, packs, piped, project_template), "G7") == [
+        (
+            "G7",
+            "error",
+            "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
+            "is affected along kind 'data' by P-SSSSSSS4, which port out (custom:P-TTTTTTT2) "
             "doesn't allow (instance E-SSSSSSS0)",
         )
     ]

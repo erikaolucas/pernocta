@@ -80,8 +80,8 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   element may have several parents ([ADR 0017](docs/decisions/0017-templates.md)).
 - Kinds form one restricted type system: names in hierarchies (`refines`, `includes`),
   values as intervals of sets. Elements, ports and connections have `kinds`, each connection kind a
-  graph; an output's `affected_by.<kind>` lists the inputs a path of that kind may come
-  through; invariants (`no_path`, `no_cycle`) are properties of paths in one kind's graph
+  graph; an output's `affected_by.<kind>` lists exactly the inputs a path of that kind comes
+  through (absent: unknown; in templates, an upper bound, [ADR 0018](docs/decisions/0018-affected-by-lists-are-exact.md)); invariants (`no_path`, `no_cycle`) are properties of paths in one kind's graph
   ([ADR 0015](docs/decisions/0015-kinds-graphs-invariants.md)).
 - Connections describe themselves: each has its own `kinds` and payload `type`
   ([ADR 0016](docs/decisions/0016-connections-describe-themselves.md)).

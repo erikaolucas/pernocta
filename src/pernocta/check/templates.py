@@ -9,7 +9,8 @@
 | M3 | A template that follows itself, directly or through other templates (error) |
 | G5 | An image's kinds outside its template's |
 | G6 | An image's type outside its template's |
-| G7 | An image's output affected by more than its template's allows (never an error) |
+| G7 | An image's output affected by more than its template's allows: an error for a |
+|    | written list, which is exact (ADR 0018), a warning for an absent one |
 | G8 | An invariant's copy weaker than its template |
 | G9 | A connection's type against its producing and consuming ports' types |
 
@@ -469,8 +470,12 @@ class _Checker:
         described: str,
         root: str,
     ) -> None:
-        """G7: what may affect the image's output lies within what may affect its template's,
-        the template's `unmodelled` admitting inputs that image nothing here (ADR 0017 §5)."""
+        """G7: what affects the image's output lies within what may affect its template's,
+        the template's `unmodelled` admitting inputs that image nothing here (ADR 0017 §5).
+
+        In the model, a written list is exact (ADR 0018): an input it names that the template
+        doesn't allow is definite, an error. An absent list may name more: a warning. In a
+        template context lists are upper bounds, so nothing there is definite."""
         if template.direction != "produces" or image.direction != "produces":
             return
         images_here = set(mapped.values())
@@ -481,21 +486,32 @@ class _Checker:
         }
         for kind in sorted(template.affected_by):
             allowed_template = context.model.affects(template.element, kind).get(template.id)
-            actual = space.model.affects(image.element, kind).get(image.id)
+            actual = space.model.affects_bounds(image.element, kind).get(image.id)
             if allowed_template is None or actual is None:
                 continue
             allowed = {mapped[i] for i in allowed_template if i in mapped}
             if UNMODELLED in allowed_template:
                 allowed |= {UNMODELLED} | {i for i in inputs if i not in images_here}
-            extra = sorted(actual - allowed)
-            if extra:
+            definite: set[str] = set() if space.definite_only else set(actual.definite - allowed)
+            possible = actual.possible - allowed - definite
+            where = self._where(space, "port", image.id, f"affected_by.{kind}")
+            if definite:
+                self._add(
+                    space,
+                    "G7",
+                    Severity.ERROR,
+                    f"is affected along kind {kind!r} by {', '.join(sorted(definite))}, which "
+                    f"{described} doesn't allow (instance {root})",
+                    where,
+                )
+            elif possible:
                 self._add(
                     space,
                     "G7",
                     Severity.WARNING,
-                    f"may be affected along kind {kind!r} by {', '.join(extra)}, which "
-                    f"{described} doesn't allow (instance {root})",
-                    self._where(space, "port", image.id, f"affected_by.{kind}"),
+                    f"may be affected along kind {kind!r} by {', '.join(sorted(possible))}, "
+                    f"which {described} doesn't allow (instance {root})",
+                    where,
                 )
 
     def _strength(

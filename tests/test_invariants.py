@@ -1,7 +1,7 @@
-"""Invariants (slice 1 step 4f; ADR 0015 §6): paths in one kind's graph, three-valued.
+"""Invariants (slice 1 step 4f; ADR 0015 §6, ADR 0018): paths in one kind's graph, graded.
 
 A, M and B are elements in a row: A's `out` feeds M's `in`, M's `out` feeds B's `in`. M
-lists what affects its output, or doesn't.
+lists what affects its output, exactly, or doesn't list it at all.
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ def _check(project: Path, model: Model, *invariants: Invariant) -> list[tuple[st
     return [(f.severity, str(f.location), f.message) for f in result.findings if f.code == "G10"]
 
 
-def test_a_path_through_an_element_is_possible(empty_project: Path) -> None:
-    # M's output lists nothing, so every input may affect it.
+def test_a_path_through_an_unlisted_element_is_possible(empty_project: Path) -> None:
+    # M's output has no list: nothing is known, so every input may affect it.
     assert _check(empty_project, _row(), _no_path()) == [
         (
             "warning",
@@ -71,6 +71,22 @@ def test_a_path_through_an_element_is_possible(empty_project: Path) -> None:
             "may be violated along kind 'trigger': a:out → m:in → m:out → b:in",
         )
     ]
+
+
+def test_a_written_list_is_exact(empty_project: Path) -> None:
+    # M's output is affected by exactly its input, so the path is definite (ADR 0018).
+    listed = _row({"trigger": frozenset({M_IN})})
+    assert _check(empty_project, listed, _no_path()) == [
+        (
+            "error",
+            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "is violated along kind 'trigger': a:out → m:in → m:out → b:in",
+        )
+    ]
+    # Along a connection that is only possibly a trigger, it is only possible.
+    perhaps = NameSet(frozenset({"data"}), frozenset({"data", "trigger"}))
+    listed = _row({"trigger": frozenset({M_IN})}, kinds=perhaps)
+    assert [s for s, _, _ in _check(empty_project, listed, _no_path())] == ["warning"]
 
 
 def test_lists_rule_paths_out(empty_project: Path) -> None:
@@ -106,7 +122,7 @@ def test_a_direct_definite_connection_violates(empty_project: Path) -> None:
         (
             "error",
             "model/invariants.toml:4 [I-AAAAAAA1].from",
-            "is violated: connection a:out → b:in is definitely of kind 'trigger'",
+            "is violated along kind 'trigger': a:out → b:in",
         )
     ]
 
@@ -145,6 +161,21 @@ def test_no_cycle(empty_project: Path) -> None:
     assert message == (
         "may be violated along kind 'trigger': a:out → m:in → m:out → b:in → b:out → a:in → a:out"
     )
+    # Written lists make the cycle definite.
+    exact = dataclasses.replace(
+        model,
+        ports={
+            **model.ports,
+            M_OUT: Port(M_OUT, M, "out", "produces", affected_by={"trigger": frozenset({M_IN})}),
+            B_OUT: Port(B_OUT, B, "out", "produces", affected_by={"trigger": frozenset({B_IN})}),
+            "P-AAAAAAA1": Port(
+                "P-AAAAAAA1", A, "out", "produces", affected_by={"trigger": frozenset({A_IN})}
+            ),
+        },
+    )
+    [(severity, _, message)] = _check(empty_project, exact, cycle)
+    assert severity == "error"
+    assert message.startswith("is violated along kind 'trigger': a:out → m:in")
     # Without the middle element, the loop is open.
     assert _check(empty_project, model, dataclasses.replace(cycle, within=frozenset({A, B}))) == []
 
@@ -190,7 +221,6 @@ def test_example_f_without_the_vault(empty_project: Path) -> None:
         (
             "error",
             "I-F3VXA2QD",
-            "is violated: connection authoring:packed → runtime:assets is definitely of kind "
-            "'data'",
+            "is violated along kind 'data': authoring:packed → runtime:assets",
         )
     ]
