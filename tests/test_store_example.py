@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import EXAMPLE, REPO
 
-from pernocta.model import UNMODELLED, Interval, Model, NameSet
+from pernocta.model import UNMODELLED, Interval, Model, NameSet, TemplateEntry
 from pernocta.store import ModelStore
 
 
@@ -15,12 +15,16 @@ def test_example_loads_without_findings() -> None:
     result = ModelStore(EXAMPLE).load()
     assert result.findings == ()
     model = result.model
-    assert len(model.elements) == 10
+    assert len(model.elements) == 14  # 10, and an instance root per call and for USGS
     assert len(model.ports) == 16
     assert len(model.connections) == 8
     assert len(model.invariants) == 1
+    templates = result.templates
+    assert (len(templates.elements), len(templates.ports), len(templates.connections)) == (6, 6, 3)
     assert model.path("E-D70BVZM8") == "quakelog.event_store"
-    assert model.port_path("P-W4C2CD3J") == "usgs_event_service:results"
+    # sync is in quakelog and in three call instances; the shortest path is shown.
+    assert model.path("E-4V92381F") == "quakelog.sync"
+    assert model.port_path("P-W4C2CD3J") == "usgs_exchange.usgs_event_service:results"
 
 
 def test_example_values() -> None:
@@ -31,14 +35,21 @@ def test_example_values() -> None:
     )
     imports = model.connections["C-P1J5S9FP"]
     assert imports.phase == "load"
-    assert imports.message == "provide"
+    assert imports.templates == frozenset()  # no import template until a Python pack exists
     assert imports.type.exact == (
         "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}"
     )
     assert model.elements["E-8JRH24SB"].phases == frozenset({"run"})
-    usgs = model.protocols["custom.usgs_fdsn_event@2"]
-    assert usgs.messages == {"query", "results"}
-    assert usgs.message["query"].from_role == "client"
+    exchange = "E-5WQX2E9N"
+    assert model.elements[exchange].templates == {TemplateEntry("custom:E-9T4FD3RB")}
+    assert model.connections["C-G315S0ZT"].templates == {
+        TemplateEntry("custom:C-9T4FD3RG", exchange)
+    }
+    assert model.elements["E-4V92381F"].templates == {
+        TemplateEntry("custom:E-6Q2CA7KY", "E-3MCS7Q1A"),  # the callee of cli's call
+        TemplateEntry("custom:E-6Q2CA7KX", "E-3MCS7Q1B"),  # the caller to fetcher
+        TemplateEntry("custom:E-6Q2CA7KX", "E-3MCS7Q1C"),  # the caller to event_store
+    }
     assert usgs_port.affected_by == {"data": frozenset({"P-QK3RZN04", UNMODELLED})}
     assert model.ports["P-FV6830FG"].affected_by == {"data": frozenset()}
     assert model.ports["P-CMXG6N28"].affected_by == {}
@@ -50,10 +61,12 @@ def test_example_values() -> None:
 
 def test_render_reproduces_every_file_byte_for_byte() -> None:
     store = ModelStore(EXAMPLE)
-    rendered = store.render(store.load().model)
+    loaded = store.load()
+    rendered = store.render(loaded.model, templates=loaded.templates)
     on_disk = {
         path.relative_to(EXAMPLE): path.read_text(encoding="utf-8")
-        for path in (EXAMPLE / "model").glob("*.toml")
+        for directory in ("model", "templates")
+        for path in (EXAMPLE / directory).glob("*.toml")
     }
     assert rendered == on_disk
 
@@ -65,7 +78,7 @@ def test_save_of_an_unchanged_model_touches_nothing(example_copy: Path) -> None:
 
 def test_spec_excerpts_are_verbatim_from_the_example() -> None:
     spec = (REPO / "docs" / "spec" / "record-format.md").read_text(encoding="utf-8")
-    sections = (("## 4. Example", "## 5."), ("### 3.5 `protocol`", "### 3.6 `kind`"))
+    sections = (("## 4. Example", "## 5."), ("### 3.5 Templates", "### 3.6 `kind`"))
     excerpts = [
         excerpt
         for start, end in sections
@@ -73,9 +86,11 @@ def test_spec_excerpts_are_verbatim_from_the_example() -> None:
             r"```toml\n(.*?)```", spec[spec.index(start) : spec.index(end)], flags=re.DOTALL
         )
     ]
-    assert len(excerpts) == 5
+    assert len(excerpts) == 8
     files = "\n".join(
-        path.read_text(encoding="utf-8") for path in (EXAMPLE / "model").glob("*.toml")
+        path.read_text(encoding="utf-8")
+        for directory in ("model", "templates")
+        for path in (EXAMPLE / directory).glob("*.toml")
     )
     for excerpt in excerpts:
         assert excerpt in files, excerpt

@@ -6,8 +6,8 @@
 | K2 | A pack listed or required but not available; what it would provide is unknown |
 | K3 | A name from a pack its user doesn't declare: in `[packs]` (project: error), or in |
 |    | `requires` (pack: warning) |
-| K4 | A cycle: kinds or protocols refining each other, or types defined through each other |
-| K5 | A name of the wrong category, such as a kind refining a protocol |
+| K4 | A cycle: kinds refining each other, or types defined through each other |
+| K5 | A name of the wrong category, such as a kind refining a type |
 | K6 | A domain used for a capability it doesn't declare |
 | K14 | A kind inheriting different defaults for one attribute, without its own (ADR 0015 §8) |
 | K13 | A pack listed in `[packs]` whose names the project doesn't use (info) |
@@ -18,14 +18,15 @@ definitions, and the result doesn't depend on the order packs are given in.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
+from pernocta.model.model import Model
 from pernocta.model.names import owner_of
-from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, Protocol, TypeDef
-from pernocta.registry.registry import Entry, Origin, Registry
+from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, TypeDef
+from pernocta.registry.registry import Entry, Origin, Registry, TemplateContext
 from pernocta.sets.domain import Domain
 from pernocta.store.packs import Pack
 from pernocta.store.problems import Finding, Location, Severity, finding_order
@@ -45,14 +46,8 @@ from pernocta.types.parser import parse_type
 from pernocta.vocabulary import ANY_TYPE, CORE_NAMES, KIND_SORTS, PROJECT, KindSort
 
 # "kind" is either sort: a kind that applies to both names its parents as kinds of either.
-Category = Literal["element kind", "connection kind", "kind", "protocol", "type", "domain"]
-CATEGORIES: tuple[Category, ...] = (
-    "element kind",
-    "connection kind",
-    "protocol",
-    "type",
-    "domain",
-)
+Category = Literal["element kind", "connection kind", "kind", "type", "domain"]
+CATEGORIES: tuple[Category, ...] = ("element kind", "connection kind", "type", "domain")
 SORT_CATEGORY: Mapping[KindSort, Category] = {
     "element": "element kind",
     "connection": "connection kind",
@@ -138,7 +133,6 @@ def _registry(
     implementations: Mapping[str, Domain[Any]],
 ) -> Registry:
     kinds: dict[str, Entry[Kind]] = {}
-    protocols: dict[str, Entry[Protocol]] = {}
     types: dict[str, Entry[TypeDef]] = {}
     domains: dict[str, Entry[DomainDef]] = {}
     roots = {PROJECT: project.config.root}
@@ -150,9 +144,6 @@ def _registry(
             return Origin(pack.manifest.id, pack.manifest.version, location)
 
         kinds |= {name: Entry(r, origin("kind", name)) for name, r in pack.kinds.items()}
-        protocols |= {
-            name: Entry(r, origin("protocol", name)) for name, r in pack.protocols.items()
-        }
         types |= {name: Entry(r, origin("type", name)) for name, r in pack.types.items()}
         domains |= {name: Entry(r, origin("domain", name)) for name, r in pack.domains.items()}
 
@@ -161,18 +152,20 @@ def _registry(
 
     model = project.model
     kinds |= {name: Entry(r, project_origin("kind", name)) for name, r in model.kinds.items()}
-    protocols |= {
-        name: Entry(r, project_origin("protocol", name)) for name, r in model.protocols.items()
-    }
     types |= {name: Entry(r, project_origin("type", name)) for name, r in model.types.items()}
+    templates = {
+        pack_id: TemplateContext(pack_id, pack.templates, pack.template_locations)
+        for pack_id, pack in sorted(packs.items())
+    }
+    templates[PROJECT] = TemplateContext(PROJECT, project.templates, project.template_locations)
     return Registry(
         kinds=dict(sorted(kinds.items())),
-        protocols=dict(sorted(protocols.items())),
         types=dict(sorted(types.items())),
         domains=dict(sorted(domains.items())),
         roots=roots,
         unavailable=frozenset(unavailable),
         implementations=dict(sorted(implementations.items())),
+        templates=templates,
     )
 
 
@@ -221,8 +214,6 @@ class _Checker:
                 return self.registry.has_kind(name, "connection")
             case "kind":
                 return any(self.registry.has_kind(name, sort) for sort in KIND_SORTS)
-            case "protocol":
-                return bool(self.registry.protocol_matches(name))
             case "type":
                 return name in self.registry.types
             case "domain":
@@ -329,36 +320,23 @@ class _Checker:
                 self.name(parent, "type", replace(where, field="refines"), user)
             if named.definition is not None:
                 self.type_expr(named.definition, replace(where, field="definition"), user)
-        for entry in registry.protocols.values():
-            protocol, where = entry.record, entry.origin.location
-            user = self._user(entry.origin.owner)
-            for field, reference in (("refines", protocol.refines), ("over", protocol.over)):
-                if reference is not None:
-                    self.name(reference, "protocol", replace(where, field=field), user)
-            if protocol.version_scheme is not None:
-                self.capability(
-                    protocol.version_scheme,
-                    "version_scheme",
-                    "protocol versions",
-                    replace(where, field="version_scheme"),
-                    user,
-                )
-            for name, message in sorted(protocol.message.items()):
-                at = replace(where, field=f"message.{name}")
-                if message.type is not None:
-                    self.type_expr(message.type, at, user)
-                for kind in sorted(message.kinds):
-                    self.name(kind, "connection kind", at, user)
-            for name, role in sorted(protocol.role.items()):
-                at = replace(where, field=f"role.{name}")
-                for kind in sorted(role.kinds):
-                    self.name(kind, "element kind", at, user)
 
     def model(self, project: LoadResult) -> None:
         user = self._user(PROJECT)
-        model = project.model
+        self.records(project.model, project.locate, user)
+        self.records(project.templates, project.locate_template, user)
+        for pack_id, pack in sorted(self.packs.items()):
+            context = self.registry.templates[pack_id]
+            self.records(pack.templates, context.locate, self._user(pack_id))
+        for kind, required in sorted(project.config.kind_conventions.items()):
+            at = Location(file=CONFIG, field=f"conventions.kinds.{kind}")
+            for name in sorted({kind, *required}):
+                self.name(name, "connection kind", at, user)
+
+    def records(self, model: Model, locate: Callable[[str, str], Location], user: _User) -> None:
+        """The names a model or a template context uses."""
         for element in sorted(model.elements.values(), key=lambda e: e.id):
-            where = project.locate("element", element.id)
+            where = locate("element", element.id)
             for kind in sorted(_named(element.kinds)):
                 self.name(kind, "element kind", replace(where, field="kinds"), user)
             if element.language is not None:
@@ -386,9 +364,7 @@ class _Checker:
                         scheme, "binding", "bindings", replace(where, field="binds"), user
                     )
         for port in sorted(model.ports.values(), key=lambda p: p.id):
-            where = project.locate("port", port.id)
-            for bound in _bounds(port.protocol):
-                self.name(bound, "protocol", replace(where, field="protocol"), user)
+            where = locate("port", port.id)
             for bound in _bounds(port.type):
                 self.type_expr(bound, replace(where, field="type"), user)
             for kind in sorted(_named(port.kinds)):
@@ -397,37 +373,14 @@ class _Checker:
                 at = replace(where, field=f"affected_by.{kind}")
                 self.name(kind, "connection kind", at, user)
         for connection in sorted(model.connections.values(), key=lambda c: c.id):
-            where = project.locate("connection", connection.id)
-            for bound in _bounds(connection.protocol):
-                self.name(bound, "protocol", replace(where, field="protocol"), user)
+            where = locate("connection", connection.id)
             for bound in _bounds(connection.type):
                 self.type_expr(bound, replace(where, field="type"), user)
-            self._message(connection.protocol.exact, connection.message, where)
             for kind in sorted(_named(connection.kinds)):
                 self.name(kind, "connection kind", replace(where, field="kinds"), user)
         for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
-            where = project.locate("invariant", invariant.id)
+            where = locate("invariant", invariant.id)
             self.name(invariant.kind, "connection kind", replace(where, field="kind"), user)
-        for kind, required in sorted(project.config.kind_conventions.items()):
-            at = Location(file=CONFIG, field=f"conventions.kinds.{kind}")
-            for name in sorted({kind, *required}):
-                self.name(name, "connection kind", at, user)
-
-    def _message(self, protocol: str | None, message: str | None, where: Location) -> None:
-        """D7: a connection implementing a message its protocol doesn't have."""
-        if protocol is None or message is None:
-            return
-        matches = self.registry.protocol_matches(protocol)
-        if len(matches) != 1:
-            return  # unknown or ambiguous: the protocol reference itself is checked
-        record = self.registry.protocols[matches[0]].record
-        if message not in record.messages:
-            self._add(
-                "D7",
-                Severity.ERROR,
-                f"protocol {record.name} has no message {message!r}",
-                replace(where, field="message"),
-            )
 
     def _default_conflicts(self, kind: Kind, where: Location) -> None:
         """K14 where two ancestors' defaults first meet, not again in every descendant."""
@@ -516,11 +469,6 @@ def _cycles(registry: Registry) -> list[Finding]:
     for name, entry in sorted(registry.kinds.items()):
         for member in sorted(entry.record.includes & registry.kinds.keys()):
             kinds[member].append(name)
-    protocols: dict[str, list[str]] = {}
-    for name, entry in registry.protocols.items():
-        parent = entry.record.refines
-        matches = registry.protocol_matches(parent) if parent is not None else ()
-        protocols[name] = list(matches) if len(matches) == 1 else []
     types: dict[str, list[str]] = {}
     for name, entry in registry.types.items():
         edges = sorted(entry.record.refines & registry.types.keys())
@@ -532,13 +480,11 @@ def _cycles(registry: Registry) -> list[Finding]:
         types[name] = edges
     locations: dict[str, Mapping[str, Location]] = {
         "kind": {name: entry.origin.location for name, entry in registry.kinds.items()},
-        "protocol": {name: entry.origin.location for name, entry in registry.protocols.items()},
         "type": {name: entry.origin.location for name, entry in registry.types.items()},
     }
     findings: list[Finding] = []
     for category, graph, field in (
         ("kind", kinds, "refines"),
-        ("protocol", protocols, "refines"),
         ("type", types, None),
     ):
         for members in _strongly_connected(graph):

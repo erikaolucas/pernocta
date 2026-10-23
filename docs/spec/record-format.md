@@ -1,14 +1,14 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 7 (2026-10-22).** This is the concrete format that ADRs
+> **Status: draft v1, revision 8 (2026-10-22).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
 > [0010](../decisions/0010-tool-written-model-files.md),
 > [0013](../decisions/0013-ports-parents-isolation.md),
 > [0014](../decisions/0014-packs.md), [0015](../decisions/0015-kinds-graphs-invariants.md) and
-> [0016](../decisions/0016-connections-describe-themselves.md) decided, with the first part of
-> [0017](../decisions/0017-templates.md), revised by the 2026-10-14 review
+> [0016](../decisions/0016-connections-describe-themselves.md) and
+> [0017](../decisions/0017-templates.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -20,6 +20,16 @@
 > slice of quakelog. pernocta's store loads it with no findings and re-renders every model
 > file byte for byte (`tests/test_store_example.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 8 changes** ([ADR 0017](../decisions/0017-templates.md), the template parts):
+- Templates: a project's `templates/` and a pack's are template contexts, holding element,
+  port, connection and invariant records, referenced as `<owner>:<ID>` (§1, §2.1, §3.5).
+- Elements, ports, connections and invariants gain `templates`, a set of
+  `{ of, root }` entries saying what they are images of (§3.1–§3.3, §3.5, §3.8).
+- Protocols are gone: the `protocol` record and `protocols.toml`, protocol values (§2.4),
+  `protocol` and `role` on ports, and `protocol` and `message` on connections. A leftover
+  `protocols.toml` is an error. G2 and G3 are retired (§6).
+- A pack's `templates/` replaces its `protocols.toml` (§9.1).
 
 **Revision 7 changes** ([ADR 0017](../decisions/0017-templates.md), its parts that don't
 concern templates; templates and the removal of protocols follow in revision 8):
@@ -92,7 +102,9 @@ pernocta/
   requirements/R-XXXXXXXX-slug.md  # §7, hand-editable
   model/                           # §2–§5, written by pernocta only
     elements.toml  ports.toml  connections.toml  views.toml  invariants.toml
-    protocols.toml kinds.toml  types.toml
+    kinds.toml  types.toml
+  templates/                       # the project's templates (§3.5), written by pernocta only
+    elements.toml  ports.toml  connections.toml  invariants.toml
   types/                           # type sources pernocta writes (ADR 0011)
   icons/                           # SVG icons for the project's kinds (§3.6)
   packs.lock                       # pins the packs in use, written by pernocta (§9.5)
@@ -106,11 +118,12 @@ pernocta/
 | `connections.toml` | `connection` | `id` (`C-`) |
 | `views.toml` | `view` | `id` (`V-`) |
 | `invariants.toml` | `invariant` | `id` (`I-`) |
-| `protocols.toml` | `protocol` (project-local definitions) | `name` |
 | `kinds.toml` | `kind` (project-local definitions) | `name` |
 | `types.toml` | `type` (project-local named types) | `name` |
 
-`domains.toml` (`domain` records, §3.10) exists only in packs.
+`domains.toml` (`domain` records, §3.10) exists only in packs. `templates/` holds the
+element, port, connection and invariant files of the project's template context (§3.5),
+in the same form; views, kinds and types stay in `model/`.
 
 - **Missing files** mean "no records of that type".
 - **Shards.** A record type may instead be stored as several files in a directory named
@@ -120,6 +133,7 @@ pernocta/
     k = 2), with *k* set in `pernocta.toml` (§8). Name-keyed types are never sharded.
   - The loader reads every shard. The writer places each record in the shard its key
     determines.
+- **Shards** apply to `model/` only; template files are always single files.
 - **Each model file contains records of its one type only**, as a TOML array of tables
   named after the type (`[[element]]`), plus the fixed header comment (§5).
 
@@ -131,29 +145,33 @@ pernocta/
 |---|---|
 | ID | `^[EPCRVI]-[0-9A-HJKMNP-TV-Z]{8}$`. The prefix must match the record type ([ADR 0003](../decisions/0003-ids.md)) |
 | Record name (`element`, `port`, `view`) | snake_case: `^[a-z][a-z0-9]*(_[a-z0-9]+)*$` |
-| Registry name (protocols, kinds, types, roles, messages, domains) | Dot-separated snake_case segments: `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`. Protocol names may add `@<version-range>`, with no whitespace (§2.4) |
+| Registry name (kinds, types, domains) | Dot-separated snake_case segments: `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` |
+| Template reference | `<owner>:<ID>`: a pack ID, or `custom` for the project, then the ID of a record in that owner's template context (§3.5), such as `custom:E-9T4FD3RB` |
 | Pack ID | One snake_case segment, not reserved (below) |
 | Requirement reference | `R-XXXXXXXX` or `R-XXXXXXXX#<slug>`. The slug names a heading in that requirement (§7.3) |
 
 **Registry names put the owner first.**
-- The first segment is the pack that defines the name (`python.call`, `python.import`,
-  `sql.sqlite`), or `custom` for the project's own (`custom.usgs_fdsn_event`).
+- The first segment is the pack that defines the name (`python.function`, `sql.database`,
+  `c4.component`), or `custom` for the project's own (`custom.repository`).
 - Single-segment names belong to the core or to the pack with that ID:
   - the core vocabulary ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §4): the types `any` and `nothing`, the element kind
     `unit`, the connection kinds `trigger` and `data`, and the virtual input `unmodelled`
-  - a pack's own ID, such as the protocol `http` from the pack `http`
+  - a pack's own ID, such as the domain `json` from the pack `json`
 - **No pack may take a core name, `custom` or `path` as its ID**, so pack names never
   collide with the core's, the project's or the `path` binding scheme.
 - **A file defines only names its owner owns** ([ADR 0014](../decisions/0014-packs.md) §3).
-  A project's `protocols.toml`, `kinds.toml` and `types.toml` define `custom` or `custom.*`;
+  A project's `kinds.toml` and `types.toml` define `custom` or `custom.*`;
   a pack's files define its ID or `<id>.*`. Anything else is an error.
-- **Hierarchy is never inferred from a name.** `python.call` is a kind of call because it
-  says `refines` with a messaging pack's abstract call protocol, not because of how it's
-  spelled.
+- **Hierarchy is never inferred from a name.** `custom.repository` is a component because
+  it says `refines` with `c4.component`, not because of how it's spelled.
 
-The cost: all calls can't be listed by name prefix; that takes a registry query. The gain:
-names say who owns them, packs can't collide, and protocol names line up with the
-domains (`python.type`, `python.symbol`) and bindings (`python:…`) of the same pack.
+The cost: all components can't be listed by name prefix; that takes a registry query. The
+gain: names say who owns them, packs can't collide, and a pack's kinds and types line up
+with its domains (`python.type`, `python.symbol`) and bindings (`python:…`).
+
+**IDs are unique within a project,** across its model and its template context, so a bare
+ID never names two things. A pack's template IDs belong to the pack and are always
+qualified with its ID.
 
 **Uniqueness:**
 - element names are unique among each parent's children, and among top-level elements
@@ -199,8 +217,6 @@ It is written as an inline table with these keys, in this order:
 - **The bound values depend on the field:**
   - type fields (port `type`, connection `type`) hold type expressions
     ([types.md §2](types.md#2-type-expressions))
-  - `protocol` fields hold protocol values (§2.4)
-  - `role` fields hold role names
   - version fields hold version values (§2.4)
   - `kinds` fields hold **sets of kind names**, as inline arrays:
     `{ exact = ["data", "trigger"] }`, or `{ must = ["data"], may = ["data", "trigger"] }`.
@@ -220,12 +236,8 @@ It is written as an inline table with these keys, in this order:
 - The writer stores each value's canonical rendering, which is how "`must = may`" is
   decided.
 
-### 2.4 Protocol and version values
+### 2.4 Version values
 
-- **Protocol values** are registry names with an optional version range:
-  `python.call@>=3.12`, `python.import@>=3.12`, `http@1.1`, `custom.usgs_fdsn_event@2`. The
-  range uses the protocol's version scheme. The value denotes the set of protocols the
-  port or connection can speak.
 - **Version values** (element `version`, `language_version`) are `<scheme>:<range>`, for
   example `semver:>=2.0.0 <3.0.0` or `pep440:>=2.7`. The scheme is a domain with the
   `version_scheme` capability (§3.10), and the range syntax is its pack's.
@@ -269,10 +281,11 @@ Columns:
 | `phases` | set of `build`, `load`, `run` | | When the element exists or runs. Absent means all |
 | `binds` | set of bindings | | Code the element is bound to (§2.5). **Leaf elements only**: a parent's code is its children's ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) |
 | `satisfies` | set of requirement references | | Requirements, or sections of them, this element satisfies |
+| `templates` | set of `{ of, root }` | | What the element is an image of (§3.5). `root` is omitted exactly when `of` is a template root: the element is then that instance's root |
 | `attrs.<key>` | per kind | | Kind-defined attributes, written as dotted keys |
 
-Dependencies are not an element field. They are ports and connections under an import,
-link or include protocol (types.md T-1). Glue code that belongs to no child (wiring, a
+Dependencies are not an element field. They are ports and connections: a `data` connection
+from the provider to the dependant (types.md T-1). Glue code that belongs to no child (wiring, a
 `main`) is modelled as a child element of its own.
 
 ### 3.2 `port`
@@ -287,11 +300,10 @@ one type. Its `kinds` bound the connections it can take part in.
 | `name` | name | yes | Unique within its element |
 | `direction` | `produces` or `consumes` | yes | |
 | `kinds` | interval of connection kinds | | The kinds of connection this port can take part in (§2.3). Default `[∅, ⊤]` |
-| `protocol` | interval of protocols | | Default ⊤: the most general port (partial-knowledge PT2) |
-| `role` | interval of role names | | The protocol role this port plays. Default ⊤ |
 | `type` | interval of types | | What the port can produce or consume. Default `[⊥, ⊤]`: nothing known (types.md T-11); a port that accepts anything says `{ exact = "any" }`. A pure trigger has type `nothing` |
+| `templates` | set of `{ of, root }` | | What the port is an image of (§3.5). Every entry names its `root` |
 | `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind may continue to this output, and `unmodelled` for anything the model doesn't show. **For each kind, absent means every input of the element plus `unmodelled`**, which promises nothing; `[]` means none. A dotted kind name is quoted: `affected_by."concurrency.wait"` |
-| `attrs.<key>` | per protocol | | Protocol-defined attributes |
+| `attrs.<key>` | per kind | | Attributes the port's kinds give meaning to |
 
 ### 3.3 `connection`
 
@@ -300,17 +312,17 @@ one type. Its `kinds` bound the connections it can take part in.
 | `id` | `C-` ID | yes | |
 | `from` | `P-` id | yes | A producing port |
 | `to` | `P-` id | yes | A consuming port |
-| `kinds` | interval of connection kinds | | Which kinds' graphs the connection is an edge of (§2.3). Must lie within both ports' kinds, and include the kinds of the message it implements. Default `[∅, ⊤]` |
-| `type` | interval of types | | What *actually* crosses the connection (types.md §1). Must lie within the producing port's type, is graded against the consuming port's, and must be a subtype of its message's type. Default `[⊥, ⊤]` |
-| `protocol` | interval of protocols | | Optional: the protocol the connection implements, narrowed by both ports' protocols (an equality constraint, partial-knowledge §4). A connection without one is a custom connection that no protocol constrains |
-| `message` | name | with `protocol` | The protocol message this connection implements: required when the connection names a protocol, and only then. It is what maps a protocol onto the graph |
+| `kinds` | interval of connection kinds | | Which kinds' graphs the connection is an edge of (§2.3). Must lie within both ports' kinds. Default `[∅, ⊤]` |
+| `type` | interval of types | | What *actually* crosses the connection (types.md §1). Must lie within the producing port's type, and is graded against the consuming port's. Default `[⊥, ⊤]` |
 | `phase` | `build`, `load` or `run` | | When the connection is used. Absent means any |
-| `attrs.<key>` | per protocol | | Protocol-defined attributes |
+| `templates` | set of `{ of, root }` | | What the connection is an image of (§3.5). Every entry names its `root`. A connection without one is a custom connection that no template constrains |
+| `attrs.<key>` | per kind | | Attributes the connection's kinds give meaning to |
 
 Connections always join two ports, from a producing one to a consuming one. There is no
 form that joins elements directly ([ADR 0010](../decisions/0010-tool-written-model-files.md)).
-A request and its response are two connections, each implementing its own message. Which
-response answers which request is not recorded in v1.
+A request and its response are two connections. A reply that can succeed or fail is one
+connection whose type covers both outcomes ([ADR 0016](../decisions/0016-connections-describe-themselves.md)).
+Which response answers which request is not recorded in v1.
 
 ### 3.4 `view`
 
@@ -321,55 +333,122 @@ response answers which request is not recorded in v1.
 | `elements` | set of `E-` ids | | Elements shown. Their ports, and connections between shown elements, are included |
 | `positions` | set of `{ element, x, y }` | | Manual positions (integers) for some shown elements. The others are laid out automatically |
 
-### 3.5 `protocol`
+### 3.5 Templates
 
-Packs provide most protocols. A project defines its own in `protocols.toml`.
+A template is ordinary structure that other structure follows ([ADR 0017](../decisions/0017-templates.md)): an element with
+its descendants, their ports, the connections between them, and invariants over them.
 
-| Field | Kind | Req. | Meaning |
-|---|---|---|---|
-| `name` | registry name | yes | In the owner's namespace (§2.1), including `@<version>` |
-| `refines` | registry name | | A protocol this one refines, if any. There are no core roots |
-| `over` | protocol value | | The protocol this one is carried over |
-| `version_scheme` | registry name | | How this protocol's versions are ordered |
-| `compatibility` | `exact`, `semver`, `range` | | How versions on the two sides are compared |
-| `roles` | set of names | yes | The protocol's roles |
-| `messages` | set of names | yes | The protocol's messages. Their order is in `sequence` |
-| `sequence` | string | | Allowed message orders (grammar below). Default: any order |
-| `role.<r>` | `{ kinds }` | | What elements playing role *r* must be: `kinds`, element kinds each must have, all of them |
-| `message.<m>` | `{ from, to, kinds, type }` | | What connections implementing message *m* must be. `from` and `to` are the roles of the producing and consuming ports; `kinds` are connection kinds each must have, all of them; `type` is a type each payload must be a subtype of (absent: `any`). Every key is optional |
+**Template contexts.** Templates live apart from the model, in a context of their own:
+- the project's `pernocta/templates/`, referenced as `custom:<ID>`
+- a pack's `templates/` (§9.1), referenced as `<pack>:<ID>`
 
-A `role.<r>` or `message.<m>` for a name the protocol doesn't list, or a message naming a
-role it doesn't list, is an error. A message's possible outcomes (a result, a refusal, an
-error) are values of its one type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)). For example:
+A context holds `element`, `port`, `connection` and `invariant` files, with the same
+fields and canonical form as the model's. Its top-level elements are **template roots**.
+Template elements have no `binds`, are never planned, orphaned or unmapped, and form graphs
+of their own: the model's invariants never see them. Inside a context only definite
+errors are reported (§6), since templates are general on purpose. A template's `version`
+is its own; it says nothing about its instances' versions.
+
+**Instances.** An element whose `templates` names a template root is an **instance root**.
+Every record that follows a template inside that instance says so in its own `templates`,
+with an entry `{ of, root }`: the template record it is an image of, and the instance
+root. For example, the project's template of the USGS service, a client and a server:
 
 ```toml
-[[protocol]]
-name = "custom.usgs_fdsn_event@2"
-over = "http@1.1"
-version_scheme = "semver"
-compatibility = "semver"
-roles = [
-  "client",
-  "server",
+[[element]]
+id = "E-9T4FD3RB"
+name = "usgs_fdsn_event"
+version = { exact = "semver:2.0.0" }
+
+[[element]]
+id = "E-9T4FD3RC"
+name = "client"
+parents = [
+  "E-9T4FD3RB",
 ]
-messages = [
-  "query",
-  "results",
+
+[[element]]
+id = "E-9T4FD3RD"
+kinds = { must = ["c4.software_system"] }
+name = "server"
+parents = [
+  "E-9T4FD3RB",
 ]
-sequence = "query . results"
-message.query = { from = "client", to = "server", kinds = ["data", "trigger"], type = "messaging.request" }
-message.results = { from = "server", to = "client", kinds = ["data"], type = "custom.usgs_events_documented | messaging.error" }
 ```
 
-Sequence grammar:
+Its instance root, and the USGS service as its server:
 
+```toml
+[[element]]
+id = "E-5WQX2E9N"
+name = "usgs_exchange"
+templates = [
+  { of = "custom:E-9T4FD3RB" },
+]
 ```
-seq  = alt
-alt  = cat ( "|" cat )*
-cat  = rep ( "." rep )*
-rep  = atom ( "*" | "+" | "?" )?
-atom = message-name | "(" alt ")"
+
+```toml
+[[element]]
+id = "E-85SYEMAH"
+kinds = { exact = ["c4.software_system"] }
+name = "usgs_event_service"
+parents = [
+  "E-5WQX2E9N",
+]
+version = { must = "semver:2.8.1", may = "semver:>=2.0.0 <3.0.0", basis = "external" }
+templates = [
+  { of = "custom:E-9T4FD3RD", root = "E-5WQX2E9N" },
+]
 ```
+
+An element may follow several templates, and the same one several times. Here `sync` is
+the callee in one call instance and the caller in two:
+
+```toml
+[[element]]
+id = "E-4V92381F"
+kinds = { exact = ["c4.component"] }
+name = "sync"
+parents = [
+  "E-3MCS7Q1A",
+  "E-3MCS7Q1B",
+  "E-3MCS7Q1C",
+  "E-8JRH24SB",
+]
+binds = [
+  "python:quakelog.sync",
+]
+satisfies = [
+  "R-EY9YGQ5V",
+]
+templates = [
+  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1B" },
+  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1C" },
+  { of = "custom:E-6Q2CA7KY", root = "E-3MCS7Q1A" },
+]
+```
+
+**Rules of the mapping** (ADR 0017 §2), checked from slice 1 step 4e:
+- `of` names a record of the same type; only elements may name a template root, so every
+  port, connection and invariant entry has a `root` (an error otherwise, at load).
+- Within an instance, each template record has exactly one image: none is a warning (the
+  instance is incomplete, P9), two or more an error.
+- An image is in its template's place: the image of a template element's child has the
+  image of that element among its `parents`; a port is owned by the image of its
+  template's element, in the same `direction`; a connection joins the images of its
+  template's ports.
+- Extra children, ports and connections are allowed.
+- A record may not follow a template whose subtree contains it, directly or through other
+  templates.
+
+**Conformance** (ADR 0017 §3–§6): every interval of an image lies within its template's
+(kinds as in §2.3, types by containment); an output's `affected_by` relation lies within
+its template's, the template's `unmodelled` admitting inputs that image nothing; an
+invariant's copy is at least as strong as its template. Graded as in partial-knowledge §5.
+
+**Using a template** writes the instance in full, with `templates` entries to conform to
+it, or without them as a starting point. Sequences of a template's connections are
+deferred (§11).
 
 ### 3.6 `kind`
 
@@ -438,6 +517,7 @@ are never filtered by type.
 | `within` | set of `E-` and `P-` ids | for `no_cycle` | No path among these may return to where it started |
 | `unless_through` | set of `E-` and `P-` ids | | Paths through one of these are allowed |
 | `satisfies` | set of requirement references | | Requirements the invariant formalises |
+| `templates` | set of `{ of, root }` | | The template invariant this one is a copy of (§3.5). Every entry names its `root` |
 
 - `no_path` is isolation: over `trigger` "A does not cause B", over `data` "B is
   independent of A". With `unless_through` it is `only-via`.
@@ -495,9 +575,10 @@ One prefix form, `<domain>:`, covers all four.
 
 ## 4. Example
 
-The USGS service's `results` port produces data whose documented and observed types differ, so its type is an
-external interval over two named types that point into a JSON Schema type source. Its
-output depends only on the incoming request and on things outside the model:
+The USGS service's `results` port produces data whose documented and observed types
+differ, so its type is an external interval over two named types that point into a JSON
+Schema type source. Its output depends only on the incoming request and on things outside
+the model. It is the image of the template's `results` port:
 
 ```toml
 [[port]]
@@ -506,9 +587,10 @@ element = "E-85SYEMAH"
 name = "results"
 direction = "produces"
 kinds = { exact = ["data"] }
-protocol = { exact = "custom.usgs_fdsn_event@2" }
-role = { exact = "server" }
 type = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
+templates = [
+  { of = "custom:P-9T4FD3RE", root = "E-5WQX2E9N" },
+]
 affected_by.data = [
   "P-QK3RZN04",
   "unmodelled",
@@ -522,7 +604,7 @@ definition = "json:@pernocta/types/usgs_events.schema.json#/$defs/observed"
 ```
 
 The decoder imports two classes from pydantic. The connection, not the ports, says exactly
-what crosses, and which message of the import protocol it implements:
+what crosses. It follows no template, since no Python pack provides one yet:
 
 ```toml
 [[connection]]
@@ -531,8 +613,6 @@ from = "P-FV6830FG"
 to = "P-7FN4CQSA"
 kinds = { exact = ["data"] }
 type = { exact = "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}" }
-protocol = { exact = "python.import@>=3.12" }
-message = "provide"
 phase = "load"
 ```
 
@@ -561,13 +641,13 @@ exactly one byte representation.
 | C1 | UTF-8 without a byte-order mark; LF line endings; a final newline; no tabs; no trailing whitespace |
 | C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md, version 1.` No other comments anywhere |
 | C3 | Records appear as `[[<type>]]` blocks, sorted by key (`id` or `name`) in code-point order, separated by exactly one blank line |
-| C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then the dotted tables, each in the order of §3 and sorted by key within it (`affected_by.<kind>`, `role.<r>`, `message.<m>`, `attrs.<key>`). Fields equal to their default, and dotted entries with nothing in them, are omitted (§2.2) |
+| C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then the dotted tables, each in the order of §3 and sorted by key within it (`affected_by.<kind>`, `attrs.<key>`). Fields equal to their default, and dotted entries with nothing in them, are omitted (§2.2) |
 | C5 | Keys are bare (`[A-Za-z0-9_-]+`) where possible, otherwise basic-quoted |
 | C6 | A string is a **literal string** (`'…'`) if it contains `"` but no `'` and no control characters. Otherwise it is a **basic string** (`"…"`) with these escapes: `\"` `\\` `\b` `\t` `\n` `\f` `\r`, and `\uXXXX` (upper-case hex) for other characters below U+0020 and U+007F. Everything else is written as UTF-8. Multi-line strings are never used |
 | C7 | Integers are decimal, with no sign for non-negatives and no underscores. Floats use the shortest representation that round-trips (Python `repr`). `inf` and `nan` are not allowed. Booleans are `true` / `false` |
 | C8 | Arrays: empty arrays are omitted, except where the empty set is not the default: `affected_by.data = []` ("affected by nothing") differs from an absent `affected_by.data` ("affected by every input and `unmodelled`"). Arrays inside inline tables (`kinds = { exact = ["data"] }`) are written on one line. Otherwise each array is multi-line: `key = [`, then each item on its own line indented two spaces and followed by a comma, then `]` on its own line |
 | C9 | `set` arrays are sorted by each item's emitted text (code-point order); `list` arrays keep their order |
-| C10 | Inline tables (intervals, array items, and the values of `role.<r>`, `message.<m>` and `attrs.<key>`) are written `{ k = v, k2 = v2 }`, keys in the order defined for that table, one space inside the braces, `, ` between entries |
+| C10 | Inline tables (intervals, array items such as `templates` entries, and the values of `attrs.<key>`) are written `{ k = v, k2 = v2 }`, keys in the order defined for that table, one space inside the braces, `, ` between entries |
 | C11 | Type expressions and domain values are stored in their canonical text (types.md §2.2). JSON Schemas are written as compact JSON in RFC 8785 (JCS) canonical form |
 
 ## 6. Loading and validation
@@ -580,9 +660,11 @@ Two outcomes are distinguished:
 | Condition | Outcome |
 |---|---|
 | Not UTF-8, invalid TOML, unknown record type or top-level key | error |
-| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a connection with a `protocol` but no `message` or the reverse, a protocol's `role.<r>` or `message.<m>` for a name it doesn't list, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
+| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a port, connection or invariant `templates` entry without a `root`, a template element with `binds`, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
 | Duplicate ID or registry name (across all shards), or a type stored as both file and shard directory | error |
 | A name defined outside its owner's namespace (§2.1); a `domain` record in a project; a file a pack may not hold (§9.1); a malformed `pack.toml` (§9.2) | error |
+| A `protocols.toml`, in a project or a pack: protocols were replaced by templates | error |
+| An ID used in both the project's model and its templates (§2.1) | error |
 | Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
 | A cycle through `parents` | finding **S2** (error severity), once per group of elements that contain each other |
 | Duplicate names among one parent's children (or among top-level elements), within one element's ports, or among views | finding **S3** (warning) |
@@ -592,11 +674,11 @@ Two outcomes are distinguished:
 | A port owned by an element that has children: not yet delegated to a child | finding **S7** (info) |
 | `affected_by` on a consuming port, a list naming anything but `unmodelled` and consuming ports of the same element (or of elements inside it), or a list for a kind the port can't carry | finding **S8** (warning) |
 | `affected_by` on a port owned by an element that has children: a claim no code backs until the port is delegated | finding **S9** (warning) |
-| Reference to a missing record, requirement section, type-source definition or icon file, to a name that nothing defines, or to a message the connection's protocol doesn't have | finding **D7** broken reference (error severity) |
+| Reference to a missing record, requirement section, type-source definition or icon file, to a name that nothing defines, or to an instance root that doesn't exist | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
 | A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
 | A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
-| Kinds or protocols that refine each other in a cycle, or types refined or defined through each other | finding **K4** (error severity) |
+| Kinds that refine each other in a cycle, or types refined or defined through each other | finding **K4** (error severity) |
 | A name of the wrong category or sort, such as a kind refining a domain, an element whose `kind` is a type, or a connection's `kinds` naming an element kind | finding **K5** (error severity) |
 | A domain used for something it doesn't declare (§3.10): a version value without `version_scheme`, a binding without `binding`, a value in a type without `set`, a type reference without `type_source` | finding **K6** (error severity) |
 | An installed pack directory that can't be used, for a pack the project lists or needs: its name doesn't match its manifest, its manifest is invalid, or two builds of one version are installed | finding **K7** (warning). A chosen pack that fails to load is K7 with error severity, and what it provides is *unknown* |
@@ -608,9 +690,8 @@ Two outcomes are distinguished:
 | A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
-| A connection without the kinds of the protocol message it implements | finding **G2** |
-| An element whose port plays a protocol role, without every kind in the role's `role.<r>.kinds` | finding **G3** |
-| A port, connection or project protocol message of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
+| A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
+| Inside a template context: any finding above of error severity, located in `templates/` | as above; findings of lower severity are not reported there (§3.5) |
 | A name, domain value, type reference or binding from a pack that isn't available, or whose domain isn't implemented | no finding of its own: it is *unknown* (P14), and the pack's K2 or the capability's K11 says why |
 
 **Graded findings (G).** Kinds are closed world, closed upwards through the hierarchy
@@ -709,16 +790,18 @@ include = ["src/**/*.py"]
 
 ## 9. Packs
 
-A pack is a versioned directory of pre-modelled ideas: kinds, protocols, named types and
+A pack is a versioned directory of pre-modelled ideas: kinds, templates, named types and
 domains, with icons, type-source files, integration manifests and optional code
-([ADR 0014](../decisions/0014-packs.md)).
+([ADR 0014](../decisions/0014-packs.md), [ADR 0017](../decisions/0017-templates.md)).
 
 ### 9.1 Layout and loading
 
 ```
 <user data dir>/pernocta/packs/<id>/<version>/
   pack.toml          # the manifest (§9.2)
-  kinds.toml  protocols.toml  types.toml  domains.toml
+  kinds.toml  types.toml  domains.toml
+  templates/         # the pack's template context (§3.5)
+    elements.toml  ports.toml  connections.toml  invariants.toml
   types/…            # type-source files
   icons/*.svg        # §9.3
   integrations/*.toml  # §9.4
@@ -748,8 +831,8 @@ domains, with icons, type-source files, integration manifests and optional code
   1.` A non-canonical pack file is reported (S1); pernocta never rewrites pack files.
 - **Names** in a pack's files are in the pack's namespace (§2.1).
 - **Paths** (`icon`, `@<path>` in type sources) resolve against the pack's directory.
-- **A pack may not hold** elements, ports, connections, views or invariants, or any other
-  `.toml` file at its root. A `code/` directory without `[code]`, or `[code]` without a
+- **A pack may not hold** elements, ports, connections or invariants except as templates in
+  `templates/`, views at all, or any other `.toml` file at its root or in `templates/`. A `code/` directory without `[code]`, or `[code]` without a
   `code/` directory, is an error.
 
 ### 9.2 `pack.toml`
@@ -854,7 +937,7 @@ hash = "sha256:…"
   `format`.
   - pernocta refuses to load a newer format.
   - `pernocta migrate` upgrades older formats, writing canonical files.
-- **Packs version their own kinds and attribute declarations, protocols, domains, abstract
+- **Packs version their own kinds and attribute declarations, templates, domains, abstract
   types and symbol syntaxes**, through their semver `version` (§9.2).
 
 ## 11. Deferred (not in v1)
@@ -862,7 +945,6 @@ hash = "sha256:…"
 These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
 - invariant shapes other than `no_path` and `no_cycle` (`forbids` on single edges,
   `ordered-before`)
-- three-or-more-role connectors and `plays-role`
 - building-block roles, invariants and verification hooks on kinds (from pack code, once a
   declaring record exists for them: [ADR 0014](../decisions/0014-packs.md) §4)
 - execution contexts and concurrency attributes
@@ -871,9 +953,10 @@ These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
   `instantiates`, `produces`, `derives_from`, `replaces`). Each becomes a connection kind in
   a pack when it is first needed
 - pairing a response with the request it answers
+- sequences: the allowed orders of a template's connections (ADR 0017 §8)
 
 v1 covers containment (`parents`), typed connections with kinds (including dependencies),
-protocols as constraints on them, named types, kinds and invariants.
+templates and their instances, named types, kinds and invariants.
 
 ## 12. Open questions
 

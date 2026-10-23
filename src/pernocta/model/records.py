@@ -15,7 +15,6 @@ from pernocta.vocabulary import KindSort
 
 Basis = Literal["open", "external"]
 Phase = Literal["build", "load", "run"]
-Compatibility = Literal["exact", "semver", "range"]
 Direction = Literal["produces", "consumes"]
 Shape = Literal["no_path", "no_cycle"]  # invariants (ADR 0015 §6)
 SHAPES: tuple[Shape, ...] = ("no_path", "no_cycle")
@@ -78,6 +77,20 @@ class NameSet:
 
 ANY_NAMES = NameSet()
 
+
+@dataclass(frozen=True, slots=True)
+class TemplateEntry:
+    """What a record is an image of (ADR 0017 §2).
+
+    `of` is the template record, as `<owner>:<ID>`: a pack's ID, or `custom` for the
+    project's templates. `root` is the instance root, the element whose entry names the
+    template's root; it is None exactly when `of` is a template root, the record then being
+    that instance root itself.
+    """
+
+    of: str
+    root: str | None = None
+
 AttrValue = str | int | float | bool | Interval
 
 
@@ -96,6 +109,7 @@ class Element:
     phases: frozenset[Phase] = frozenset()  # empty means all phases
     binds: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
+    templates: frozenset[TemplateEntry] = frozenset()
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -108,9 +122,8 @@ class Port:
     name: str
     direction: Direction
     kinds: NameSet = ANY_NAMES
-    protocol: Interval = TOP
-    role: Interval = TOP
     type: Interval = TOP
+    templates: frozenset[TemplateEntry] = frozenset()
     # Producing ports: per connection kind, the inputs that may affect this output along
     # that kind, and UNMODELLED. A kind not listed means every input plus UNMODELLED; an
     # empty list means none (ADR 0015 §5).
@@ -120,17 +133,16 @@ class Port:
 
 @dataclass(frozen=True, slots=True)
 class Connection:
-    """From a producing port to a consuming port, with its own kinds and payload type, and,
-    if it implements a protocol, the message it implements (ADR 0016)."""
+    """From a producing port to a consuming port, with its own kinds and payload type
+    (ADR 0016)."""
 
     id: str
     from_port: str
     to_port: str
     kinds: NameSet = ANY_NAMES
     type: Interval = TOP
-    protocol: Interval = TOP
-    message: str | None = None
     phase: Phase | None = None
+    templates: frozenset[TemplateEntry] = frozenset()
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -147,37 +159,6 @@ class View:
     name: str
     elements: frozenset[str] = frozenset()
     positions: frozenset[Position] = frozenset()
-
-
-@dataclass(frozen=True, slots=True)
-class Role:
-    """What a protocol requires of the elements playing one of its roles (ADR 0016 §2)."""
-
-    kinds: frozenset[str] = frozenset()  # element kinds each must have, all of them
-
-
-@dataclass(frozen=True, slots=True)
-class Message:
-    """What a protocol requires of the connections implementing one of its messages."""
-
-    from_role: str | None = None
-    to_role: str | None = None
-    kinds: frozenset[str] = frozenset()  # connection kinds each must have, all of them
-    type: str | None = None  # a type each payload must be a subtype of; None is `any`
-
-
-@dataclass(frozen=True, slots=True)
-class Protocol:
-    name: str
-    roles: frozenset[str]
-    messages: frozenset[str]
-    refines: str | None = None
-    over: str | None = None
-    version_scheme: str | None = None
-    compatibility: Compatibility | None = None
-    sequence: str | None = None
-    role: Mapping[str, Role] = field(default_factory=dict[str, Role])
-    message: Mapping[str, Message] = field(default_factory=dict[str, Message])
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +212,7 @@ class Invariant:
     within: frozenset[str] = frozenset()
     unless_through: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
+    templates: frozenset[TemplateEntry] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,4 +224,4 @@ class DomainDef:
     description: str | None = None
 
 
-Record = Element | Port | Connection | View | Protocol | Kind | TypeDef | Invariant | DomainDef
+Record = Element | Port | Connection | View | Kind | TypeDef | Invariant | DomainDef

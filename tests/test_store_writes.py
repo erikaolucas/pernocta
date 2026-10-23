@@ -59,6 +59,7 @@ def test_sharded_storage(example_copy: Path) -> None:
     assert not (example_copy / "model" / "elements.toml").exists()
     shards = sorted(p.name for p in (example_copy / "model" / "elements").iterdir())
     assert shards == [
+        "3.toml",
         "4.toml",
         "5.toml",
         "6.toml",

@@ -22,11 +22,14 @@ MORE = load_pack(PACKS / "testkit_more" / "0.1.0").pack
 
 
 def _project(project: Path, packs: str, **files: str) -> None:
+    """Write `pernocta.toml` and model files; `templates_<stem>` writes a template file."""
     (project / "pernocta.toml").write_text(f"format = 1\n\n[packs]\n{packs}", encoding="utf-8")
-    model = project / "model"
-    model.mkdir(exist_ok=True)
     for stem, body in files.items():
-        (model / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
+        directory, _, stem = (
+            stem.rpartition("_") if stem.startswith("templates_") else ("model", "", stem)
+        )
+        (project / directory).mkdir(exist_ok=True)
+        (project / directory / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
 
 
 def _assemble(project: Path, *packs: Pack) -> RegistryResult:
@@ -48,8 +51,7 @@ GOOD = {
     'kinds = { exact = ["custom.special"] }\nname = "a"\n'
     'version = { exact = "testkit.version:1.2" }\nbinds = [\n  "testkit:a.b",\n]\n',
     "ports": '[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "jobs"\n'
-    'direction = "consumes"\nprotocol = { exact = "testkit_more.job@1" }\n'
-    'type = { may = "testkit_more.job | testkit.record" }\n',
+    'direction = "consumes"\ntype = { may = "testkit_more.job | testkit.record" }\n',
 }
 BOTH = 'testkit = "*"\ntestkit_more = "*"\n'
 
@@ -97,9 +99,6 @@ def test_hierarchies(empty_project: Path) -> None:
     unknown = registry.is_kind("absent.thing", "testkit.component")
     assert unknown.answer is Answer.UNKNOWN
     assert unknown.reasons == {"element kind 'absent.thing' is not known"}
-    assert registry.is_protocol("testkit_more.job@1", "testkit.call@1").yes
-    assert registry.is_protocol("testkit.call@1", "testkit_more.job@1").no
-    assert registry.is_protocol("testkit_more.job@>=1", "testkit.call@1").yes
 
 
 def test_the_registry_is_the_type_environment(empty_project: Path) -> None:
@@ -275,13 +274,13 @@ def test_bounds_and_types_are_checked_when_loading(empty_project: Path) -> None:
         "",
         elements='[[element]]\nid = "E-AAAAAAAA"\nname = "a"\nversion = { exact = "1.0" }\n',
         ports='[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\n'
-        'direction = "produces"\nprotocol = { exact = "Not A Name" }\ntype = { may = "a |" }\n',
+        'direction = "produces"\nkinds = { exact = ["Not A Name"] }\ntype = { may = "a |" }\n',
     )
     with pytest.raises(LoadError) as raised:
         ModelStore(empty_project).load()
     messages = [problem.message for problem in raised.value.problems]
     assert messages[0] == "expected a version value `<scheme>:<range>`, got '1.0'"
-    assert messages[1] == "expected a registry name, optionally with @version, got 'Not A Name'"
+    assert messages[1] == "item 1: expected a registry name, got 'Not A Name'"
     assert messages[2].startswith("not a type expression:")
 
 
@@ -326,16 +325,15 @@ def test_listed_packs_that_nothing_uses(empty_project: Path) -> None:
     _project(
         empty_project,
         BOTH + 'absent = "*"\n',
-        protocols='[[protocol]]\nname = "custom.p@1"\nover = "testkit.call@1"\nroles = [\n'
-        '  "a",\n]\nmessages = [\n  "m",\n]\n'
-        'message.m = { from = "a", to = "a", type = "nothing" }\n',
+        templates_elements='[[element]]\nid = "E-AAAAAAAA"\n'
+        'kinds = { must = ["testkit.component"] }\nname = "t"\n',
     )
     unused = [
         (f.severity, str(f.location), f.message)
         for f in _assemble(empty_project, TESTKIT, MORE).findings
         if f.code == "K13"
     ]
-    # testkit is used by the project's own protocol; testkit_more and absent by nothing.
+    # testkit is used by the project's own template; testkit_more and absent by nothing.
     assert unused == [
         (
             "info",

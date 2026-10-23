@@ -2,8 +2,8 @@
 
 A hierarchy is a directed graph of names, meant to be acyclic: each name lists the names
 it refines. (`includes`, a parent listing its children, is turned into the same edges by
-whoever builds the hierarchy.) Payload types, element kinds, connection kinds and protocols
-are all hierarchies, and all are asked the same questions here.
+whoever builds the hierarchy.) Payload types, element kinds and connection kinds are all
+hierarchies, and all are asked the same questions here.
 
 A name the hierarchy doesn't know, because its pack isn't available, makes answers that
 depend on it unknown rather than no. A cycle, which the registry reports (K4), is walked

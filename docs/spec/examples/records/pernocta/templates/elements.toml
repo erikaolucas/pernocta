@@ -1,0 +1,40 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[element]]
+id = "E-6Q2CA7KW"
+name = "call"
+
+[[element]]
+id = "E-6Q2CA7KX"
+name = "caller"
+parents = [
+  "E-6Q2CA7KW",
+]
+
+[[element]]
+id = "E-6Q2CA7KY"
+name = "callee"
+parents = [
+  "E-6Q2CA7KW",
+]
+
+[[element]]
+id = "E-9T4FD3RB"
+name = "usgs_fdsn_event"
+version = { exact = "semver:2.0.0" }
+
+[[element]]
+id = "E-9T4FD3RC"
+name = "client"
+parents = [
+  "E-9T4FD3RB",
+]
+
+[[element]]
+id = "E-9T4FD3RD"
+kinds = { must = ["c4.software_system"] }
+name = "server"
+parents = [
+  "E-9T4FD3RB",
+]

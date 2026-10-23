@@ -54,7 +54,14 @@ def test_testkit_loads_without_findings() -> None:
         "ordered": AttrDecl("testkit.flag"),
     }
     assert pack.domains["testkit.schema"].capabilities == {"set", "type_source"}
-    assert sorted(pack.protocols) == ["testkit.call@1", "testkit.feed@1", "testkit.import@1"]
+    # Its templates (ADR 0017 §1): a call, a feed and an import, each a root and two parts.
+    roots = sorted(e.name for e in pack.templates.elements.values() if not e.parents)
+    assert roots == ["call", "feed", "import"]
+    assert len(pack.templates.ports) == 8
+    assert len(pack.templates.invariants) == 1
+    assert str(pack.template_locations["element", "E-TKC00002"]) == (
+        "testkit/0.1.0/templates/elements.toml:16 [E-TKC00002]"
+    )
     assert str(pack.locations["kind", "testkit.queue"]) == (
         "testkit/0.1.0/kinds.toml:22 [testkit.queue]"
     )
@@ -81,12 +88,31 @@ def _without_code_table(pack: Path) -> None:
 
 def test_packs_hold_only_vocabulary(testkit_copy: Path) -> None:
     (testkit_copy / "elements.toml").write_text("", encoding="utf-8")
+    (testkit_copy / "views.toml").write_text("", encoding="utf-8")
+    (testkit_copy / "protocols.toml").write_text("", encoding="utf-8")
     (testkit_copy / "notes.toml").write_text("", encoding="utf-8")
+    (testkit_copy / "templates" / "views.toml").write_text("", encoding="utf-8")
     _without_code_table(testkit_copy)  # leaving code/ behind
     assert _problems(lambda: load_pack(testkit_copy)) == [
-        "testkit/0.1.0/elements.toml: packs don't hold element records (ADR 0014 §1)",
+        "testkit/0.1.0/elements.toml: a pack holds element records only as templates, in "
+        "templates/ (ADR 0017)",
         "testkit/0.1.0/notes.toml: unknown pack file",
+        "testkit/0.1.0/protocols.toml: protocols were replaced by templates (ADR 0017)",
+        "testkit/0.1.0/views.toml: packs don't hold view records (ADR 0014 §1)",
         "testkit/0.1.0/code: code without a [code] table in pack.toml: it would never be loaded",
+        "testkit/0.1.0/templates/views.toml: unknown template file",
+    ]
+
+
+def test_template_elements_have_no_bindings(testkit_copy: Path) -> None:
+    elements = testkit_copy / "templates" / "elements.toml"
+    text = elements.read_text(encoding="utf-8").replace(
+        'name = "callee"\n', 'name = "callee"\nbinds = [\n  "path:src/x.py",\n]\n'
+    )
+    elements.write_text(text, encoding="utf-8")
+    assert _problems(lambda: load_pack(testkit_copy)) == [
+        "testkit/0.1.0/templates/elements.toml:16 [E-TKC00002]: template elements don't bind "
+        "to code (ADR 0017 §1)"
     ]
 
 

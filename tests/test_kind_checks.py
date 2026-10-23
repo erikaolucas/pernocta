@@ -1,4 +1,4 @@
-"""Kind checks (slice 1 step 4b): G1–G4, S8 for lists, K14, inheritance, the domain."""
+"""Kind checks (slice 1 step 4b): G1, G4, S8 for lists, K14, inheritance, the domain."""
 
 from __future__ import annotations
 
@@ -140,48 +140,6 @@ def test_unknown_kinds_are_possible_mismatches(empty_project: Path, packs: Path)
     undecided = 'kinds = { may = ["data", "trigger"], basis = "open" }\n'
     opened = _load(empty_project, packs, **_pair(TRIGGER, TRIGGER, undecided))
     assert {severity for _, severity, _ in _graded(opened, "G1")} == {"info"}
-
-
-def test_messages_bring_their_kinds(empty_project: Path, packs: Path) -> None:
-    call = 'protocol = { exact = "testkit.call@1" }\n'
-    files = _pair(
-        call + 'role = { exact = "caller" }\n',
-        call + 'role = { exact = "callee" }\n',
-        DATA + 'protocol = { exact = "testkit.call@1" }\nmessage = "call"\n',  # call: data, trigger
-    )
-    result = _load(empty_project, packs, **files)
-    assert _graded(result, "G2") == [
-        (
-            "G2",
-            "error",
-            "implements message 'call' of testkit.call@1, which is of kind 'trigger'; "
-            "the connection is not",
-        )
-    ]
-
-
-def test_roles_require_element_kinds(empty_project: Path, packs: Path) -> None:
-    protocols = (
-        '[[protocol]]\nname = "custom.store@1"\nroles = [\n  "client",\n  "server",\n]\n'
-        'messages = [\n  "put",\n]\n'
-        'role.server = { kinds = ["testkit.queue"] }\n'
-        'message.put = { from = "client", to = "server", kinds = ["data"], type = "nothing" }\n'
-    )
-    server = 'protocol = { exact = "custom.store@1" }\nrole = { exact = "server" }\n'
-    files = _pair("", server, "")
-    result = _load(empty_project, packs, protocols=protocols, **files)
-    assert _graded(result, "G3") == [
-        (
-            "G3",
-            "error",
-            "plays role 'server' of custom.store@1 (port in), which needs kind "
-            "'testkit.queue'; 'testkit.component' is not one",
-        )
-    ]
-    files["elements"] = files["elements"].replace(
-        '["testkit.component"] }\nname = "b"', '["testkit.queue"] }\nname = "b"'
-    )
-    assert _graded(_load(empty_project, packs, protocols=protocols, **files), "G3") == []
 
 
 def test_conventions(empty_project: Path, packs: Path) -> None:

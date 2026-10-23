@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pernocta.model import ANY_NAMES, Connection, Element, Message, NameSet, Port
+from pernocta.model import ANY_NAMES, Connection, Element, NameSet, Port
 from pernocta.model.names import is_registry_name
 from pernocta.store.specs import CONNECTION, ELEMENT, INVARIANT, PORT
 from pernocta.types import parse_type
@@ -29,7 +29,6 @@ def test_defaults_come_from_the_vocabulary() -> None:
     assert Element("E-AAAAAAAA", "a").kinds == ANY_NAMES
     assert Port("P-AAAAAAAA", "E-AAAAAAAA", "p", "produces").kinds == ANY_NAMES
     assert Connection("C-AAAAAAAA", "P-AAAAAAAA", "P-BBBBBBBB").kinds.is_top
-    assert Message("a", "b").kinds == frozenset()  # a message requires no kinds by default
     for spec in (ELEMENT, PORT, CONNECTION):
         [kinds] = [f for f in spec.fields if f.key == "kinds"]
         assert kinds.default == ANY_NAMES

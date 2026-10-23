@@ -25,7 +25,6 @@ def _model() -> Model:
             id="C-WRITE000",
             from_port="P-WRITE000",
             to_port="P-UPSERT00",
-            protocol=Interval.exactly("python.call@>=3.12"),
         ),
     }
     return Model(elements=elements, ports=ports, connections=connections)

@@ -13,11 +13,22 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from pernocta.model.names import owner_of, split_version
-from pernocta.model.records import AttrDecl, AttrValue, DomainDef, Kind, Protocol, TypeDef
-from pernocta.sets.domain import Domain, DomainFailure
+from pernocta.model.model import Model
+from pernocta.model.names import owner_of
+from pernocta.model.records import (
+    AttrDecl,
+    AttrValue,
+    Connection,
+    DomainDef,
+    Element,
+    Invariant,
+    Kind,
+    Port,
+    TypeDef,
+)
+from pernocta.sets.domain import Domain
 from pernocta.sets.hierarchy import Hierarchy
-from pernocta.sets.logic import NO, YES, Answer, Verdict
+from pernocta.sets.logic import Verdict
 from pernocta.sets.names import NameSets
 from pernocta.store.problems import Location
 from pernocta.types.environment import NamedType, named_from_type_def
@@ -39,6 +50,21 @@ class Entry[R]:
     origin: Origin
 
 
+type TemplateRecord = Element | Port | Connection | Invariant
+
+
+@dataclass(frozen=True)
+class TemplateContext:
+    """One owner's templates (ADR 0017 §1): a pack's `templates/`, or the project's."""
+
+    owner: str  # a pack ID, or `custom`
+    model: Model
+    locations: Mapping[tuple[str, str], Location]  # (record type, ID) → location
+
+    def locate(self, record_type: str, key: str) -> Location:
+        return self.locations.get((record_type, key), Location(record=key))
+
+
 @dataclass(frozen=True, slots=True)
 class InheritedAttr:
     """An attribute a kind has, from its own declaration and its ancestors'."""
@@ -56,7 +82,6 @@ class InheritedAttr:
 @dataclass(frozen=True)
 class Registry:
     kinds: Mapping[str, Entry[Kind]]
-    protocols: Mapping[str, Entry[Protocol]]
     types: Mapping[str, Entry[TypeDef]]
     domains: Mapping[str, Entry[DomainDef]]
     roots: Mapping[str, Path]  # owner → the directory its paths resolve against
@@ -64,6 +89,8 @@ class Registry:
     unavailable: frozenset[str] = frozenset()
     # Domain name → its implementation from pack code (guarded, slice 1 step 3g).
     implementations: Mapping[str, Domain[Any]] = field(default_factory=dict[str, Domain[Any]])
+    # Owner → its template context, for references `<owner>:<ID>` (ADR 0017 §1).
+    templates: Mapping[str, TemplateContext] = field(default_factory=dict[str, TemplateContext])
 
     # ---- lookups
 
@@ -104,28 +131,20 @@ class Registry:
             )
         return built
 
-    def protocol_matches(self, reference: str) -> tuple[str, ...]:
-        """Protocols a reference may name: the exact versioned name, or else the versions of
-        its base name that its range may admit. A version is ruled out only when the
-        protocol's version scheme is implemented and says so; otherwise it stays possible."""
-        if reference in self.protocols:
-            return (reference,)
-        base, wanted = split_version(reference)
-        candidates = [name for name in sorted(self.protocols) if split_version(name)[0] == base]
-        if wanted is None:
-            return tuple(candidates)
-        return tuple(name for name in candidates if not self._version_outside(name, wanted))
-
-    def _version_outside(self, protocol: str, wanted: str) -> bool:
-        version = split_version(protocol)[1]
-        scheme = self.protocols[protocol].record.version_scheme
-        domain = self.implementations.get(scheme) if scheme else None
-        if version is None or domain is None:
-            return False
-        try:
-            return domain.leq(domain.parse(version), domain.parse(wanted)) is Answer.NO
-        except (ValueError, DomainFailure):
-            return False
+    def template(self, reference: str) -> tuple[TemplateContext, TemplateRecord] | None:
+        """The template record `<owner>:<ID>` names, with its context, if it's there."""
+        owner, _, key = reference.partition(":")
+        context = self.templates.get(owner)
+        if context is None:
+            return None
+        model = context.model
+        record = (
+            model.elements.get(key)
+            or model.ports.get(key)
+            or model.connections.get(key)
+            or model.invariants.get(key)
+        )
+        return None if record is None else (context, record)
 
     def is_unavailable(self, name: str) -> bool:
         return owner_of(name) in self.unavailable
@@ -198,30 +217,6 @@ class Registry:
         """Whether `kind` is `ancestor`, refines it or is included by it, transitively. Every
         element kind is a `unit`."""
         return self.hierarchy(sort).is_a(kind, ancestor)
-
-    def is_protocol(self, protocol: str, ancestor: str) -> Verdict:
-        """Whether a protocol refines another, transitively. Both are protocol references."""
-        if protocol == ancestor:
-            return YES
-        seen: set[str] = set()
-        current = protocol
-        while True:
-            match self.protocol_matches(current):
-                case ():
-                    return Verdict.unknown(f"protocol {current!r} is not known")
-                case (name,):
-                    pass
-                case _:
-                    return Verdict.unknown(f"which version of {current!r} is meant isn't decided")
-            if name in seen:
-                return Verdict.unknown(f"protocol {name!r} refines itself")
-            seen.add(name)
-            parent = self.protocols[name].record.refines
-            if parent is None:
-                return NO
-            if parent == ancestor or self.protocol_matches(parent) == (ancestor,):
-                return YES
-            current = parent
 
     # ---- the type engine's Environment
 

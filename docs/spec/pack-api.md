@@ -1,6 +1,6 @@
 # The pack API, version 1
 
-> **Status: draft (2026-10-20, reviewed against ADRs 0015 and 0016 on 2026-10-22).** How a pack's code plugs its domains into pernocta. The
+> **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
 > [record-format.md §9](record-format.md#9-packs). The test pack
 > [`tests/packs/testkit/0.1.0/`](../../tests/packs/testkit/0.1.0/) is a complete example.
@@ -10,13 +10,13 @@ one set of values lies inside another, ordering versions, reading a type-source 
 pack's `domains.toml` declares each domain and its capabilities (record-format §3.10); its
 code implements them.
 
-Kinds, protocols and types are data only. What their names mean as sets is the core's
+Kinds, templates and types are data only. What their names mean as sets is the core's
 business: kinds are closed-world sets of names in one hierarchy
-([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2), and protocols constrain
-connections through their records
-([ADR 0016](../decisions/0016-connections-describe-themselves.md)). So no pack code
-implements a kind or a protocol; a protocol's `version_scheme` is the one place a pack's
-code takes part (§6).
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §2), and templates are
+structure that other structure follows
+([ADR 0017](../decisions/0017-templates.md)). So no pack code implements a kind or a
+template. Their values do use pack code: types through domains (§5), and versions,
+including a template's own `version`, through version schemes (§6).
 
 ## 1. Where the code lives
 
@@ -129,8 +129,8 @@ ordered.
 | `render_key(key)` | The canonical text: `parse_key(render_key(k)) == k` |
 
 The core supplies the ranges and their set algebra (`RangeDomain`): `>=2.0 <3.0`, `==3.13`,
-`!=1.0`, `||`, `*` and `nothing`. A range on a protocol reference, such as
-`testkit.call@>=1`, is decided through the protocol's `version_scheme`.
+`!=1.0`, `||`, `*` and `nothing`. A version value `<scheme>:<range>`, such as
+`testkit.version:>=1`, is decided through the scheme it names.
 
 ## 7. Testing a pack
 

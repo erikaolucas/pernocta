@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pernocta.model import names
@@ -18,12 +18,10 @@ from pernocta.model.records import (
     Element,
     Invariant,
     Kind,
-    Message,
     Phase,
     Port,
     Position,
-    Protocol,
-    Role,
+    TemplateEntry,
     TypeDef,
     View,
 )
@@ -51,15 +49,6 @@ def _id(prefix: str) -> Text:
 
 SNAKE = Text(pattern=names.SNAKE_NAME, what="a snake_case name")
 REGISTRY = Text(pattern=names.REGISTRY_NAME, what="a registry name")
-VERSIONED = Text(
-    pattern=names.VERSIONED_REGISTRY_NAME, what="a registry name, optionally with @version"
-)
-
-
-def _versioned(name: str) -> str | None:
-    if names.split_version(name)[1] is None:
-        return f"protocol definitions must include @<version>: {name!r}"
-    return None
 
 
 def _check_binding(text: str) -> str | None:
@@ -110,21 +99,24 @@ REQUIREMENT_REF = Text(
     pattern=r"R-[0-9A-HJKMNP-TV-Z]{8}(#[^\s#]+)?", what="a requirement reference"
 )
 
-ROLE = InlineRecord(
-    Role,
-    (FieldSpec("kinds", KIND_LIST, default=frozenset[str]()),),
-    what="a protocol role",
-)
-MESSAGE = InlineRecord(
-    Message,
-    (
-        FieldSpec("from", REGISTRY, attr="from_role"),
-        FieldSpec("to", REGISTRY, attr="to_role"),
-        FieldSpec("kinds", KIND_LIST, default=frozenset[str]()),
-        FieldSpec("type", TYPES),
-    ),
-    what="a protocol message",
-)
+
+
+def _template_ref(prefix: str) -> Text:
+    """`<owner>:<ID>`: a record of this type in a template context (ADR 0017 §1)."""
+    return Text(
+        pattern=rf"{names.SNAKE_NAME}:{prefix}-[0-9A-HJKMNP-TV-Z]{{8}}",
+        what=f"a template reference `<owner>:{prefix}-…`",
+    )
+
+
+def _templates(prefix: str) -> FieldSpec:
+    entry = InlineRecord(
+        TemplateEntry,
+        (FieldSpec("of", _template_ref(prefix), required=True), FieldSpec("root", _id("E"))),
+        what="a template entry",
+    )
+    return FieldSpec("templates", SetOf(entry), default=frozenset[TemplateEntry]())
+
 
 POSITION = InlineRecord(
     Position,
@@ -152,25 +144,10 @@ class RecordSpec:
     owned: bool = False
 
 
-def _message_with_protocol(record: Connection) -> str | None:
-    """ADR 0016 §1: the message name is what maps a protocol onto the graph."""
-    names_protocol = record.protocol.must is not None or record.protocol.may is not None
-    if names_protocol and record.message is None:
-        return "a connection that names a protocol names the message it implements"
-    if record.message is not None and not names_protocol:
-        return "a connection names a `message` only with a `protocol`"
-    return None
-
-
-def _protocol_structure(record: Protocol) -> str | None:
-    for role in sorted(set(record.role) - record.roles):
-        return f"`role.{role}` describes a role not in `roles`"
-    for message in sorted(set(record.message) - record.messages):
-        return f"`message.{message}` describes a message not in `messages`"
-    for name, message in sorted(record.message.items()):
-        for end, role in (("from", message.from_role), ("to", message.to_role)):
-            if role is not None and role not in record.roles:
-                return f"`message.{name}` has {end} = {role!r}, which is not in `roles`"
+def _entries_have_roots(record: Port | Connection | Invariant) -> str | None:
+    """Only elements start instances, so every other image names its instance's root."""
+    if any(entry.root is None for entry in record.templates):
+        return "every `templates` entry here names its `root`: only elements are instance roots"
     return None
 
 
@@ -180,8 +157,6 @@ def _abstract_or_alias(record: TypeDef) -> str | None:
     return None
 
 
-PROTOCOLS = IntervalCodec(what="protocols", bound=VERSIONED)
-ROLES = IntervalCodec(what="role names", bound=REGISTRY)
 TYPE_INTERVAL = IntervalCodec(what="types", bound=TYPES)
 VERSIONS = IntervalCodec(
     what="versions",
@@ -214,6 +189,7 @@ ELEMENT = RecordSpec(
         FieldSpec("phases", PhaseSet(), default=frozenset[Phase]()),
         FieldSpec("binds", SetOf(BINDING), default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
+        _templates("E"),
     ),
     dotted=(ATTRS,),
 )
@@ -230,9 +206,8 @@ PORT = RecordSpec(
         FieldSpec("name", SNAKE, required=True),
         FieldSpec("direction", DIRECTION, required=True),
         FieldSpec("kinds", KINDS, default=ANY_NAMES),
-        FieldSpec("protocol", PROTOCOLS, default=TOP),
-        FieldSpec("role", ROLES, default=TOP),
         FieldSpec("type", TYPE_INTERVAL, default=TOP),
+        _templates("P"),
     ),
     dotted=(
         DottedSpec(
@@ -240,6 +215,7 @@ PORT = RecordSpec(
         ),
         ATTRS,
     ),
+    validate=_entries_have_roots,
 )
 
 CONNECTION = RecordSpec(
@@ -254,12 +230,11 @@ CONNECTION = RecordSpec(
         FieldSpec("to", _id("P"), required=True, attr="to_port"),
         FieldSpec("kinds", KINDS, default=ANY_NAMES),
         FieldSpec("type", TYPE_INTERVAL, default=TOP),
-        FieldSpec("protocol", PROTOCOLS, default=TOP),
-        FieldSpec("message", REGISTRY),
         FieldSpec("phase", PHASE),
+        _templates("C"),
     ),
     dotted=(ATTRS,),
-    validate=_message_with_protocol,
+    validate=_entries_have_roots,
 )
 
 VIEW = RecordSpec(
@@ -274,34 +249,6 @@ VIEW = RecordSpec(
         FieldSpec("elements", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("positions", SetOf(POSITION), default=frozenset[Position]()),
     ),
-)
-
-PROTOCOL = RecordSpec(
-    type="protocol",
-    stem="protocols",
-    cls=Protocol,
-    key="name",
-    id_prefix=None,
-    fields=(
-        FieldSpec(
-            "name",
-            Text(pattern=names.VERSIONED_REGISTRY_NAME, what="a protocol name", check=_versioned),
-            required=True,
-        ),
-        FieldSpec("refines", VERSIONED),
-        FieldSpec("over", VERSIONED),
-        FieldSpec("version_scheme", REGISTRY),
-        FieldSpec("compatibility", Choice("exact", "semver", "range")),
-        FieldSpec("roles", SetOf(REGISTRY), required=True),
-        FieldSpec("messages", SetOf(REGISTRY), required=True),
-        FieldSpec("sequence", Text(what="a message sequence")),
-    ),
-    dotted=(
-        DottedSpec("role", ROLE, key_check=_check_dotted_key),
-        DottedSpec("message", MESSAGE, key_check=_check_dotted_key),
-    ),
-    validate=_protocol_structure,
-    owned=True,
 )
 
 KIND = RecordSpec(
@@ -363,6 +310,8 @@ DOMAIN = RecordSpec(
 
 
 def _shape_fields(record: Invariant) -> str | None:
+    if (message := _entries_have_roots(record)) is not None:
+        return message
     if record.shape == "no_path" and (not record.from_refs or not record.to_refs or record.within):
         return "a `no_path` invariant has `from` and `to`, and no `within`"
     if record.shape == "no_cycle" and (not record.within or record.from_refs or record.to_refs):
@@ -386,22 +335,29 @@ INVARIANT = RecordSpec(
         FieldSpec("within", REFERENCES, default=frozenset[str]()),
         FieldSpec("unless_through", REFERENCES, default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
+        _templates("I"),
     ),
     validate=_shape_fields,
 )
 
-# What a project's `model/` holds, and what a pack holds (ADR 0014 §1).
-MODEL_SPECS: tuple[RecordSpec, ...] = (
-    ELEMENT,
+def _no_binds(record: Element) -> str | None:
+    if record.binds:
+        return "template elements don't bind to code (ADR 0017 §1)"
+    return None
+
+
+# What a project's `model/` holds, what a template context holds (a project's `templates/`
+# or a pack's, ADR 0017 §1), and what a pack holds at its root (ADR 0014 §1).
+MODEL_SPECS: tuple[RecordSpec, ...] = (ELEMENT, PORT, CONNECTION, VIEW, INVARIANT, KIND, TYPE)
+TEMPLATE_SPECS: tuple[RecordSpec, ...] = (
+    replace(ELEMENT, validate=_no_binds),
     PORT,
     CONNECTION,
-    VIEW,
     INVARIANT,
-    PROTOCOL,
-    KIND,
-    TYPE,
 )
-PACK_SPECS: tuple[RecordSpec, ...] = (PROTOCOL, KIND, TYPE, DOMAIN)
+PACK_SPECS: tuple[RecordSpec, ...] = (KIND, TYPE, DOMAIN)
+# Record files that earlier revisions had, and what replaced them.
+RETIRED_STEMS = {"protocols": "protocols were replaced by templates (ADR 0017)"}
 RECORD_SPECS: tuple[RecordSpec, ...] = (*MODEL_SPECS, DOMAIN)
 SPECS_BY_TYPE = {spec.type: spec for spec in RECORD_SPECS}
 SPECS_BY_STEM = {spec.stem: spec for spec in RECORD_SPECS}

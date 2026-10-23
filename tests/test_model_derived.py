@@ -189,8 +189,10 @@ def test_example_system_relation() -> None:
     model = ModelStore(EXAMPLE).load().model
     quakelog = "E-8JRH24SB"
     assert model.boundary(quakelog) == ("P-1NZVXZE8", "P-7FN4CQSA", "P-DN10B1JQ", "P-VJ1KW5V5")
-    assert model.exposed_by("P-1NZVXZE8") == (quakelog,)
-    assert model.exposed_by("P-19JQ1FRH") == ()  # cli → sync stays inside quakelog
+    # The operator's commands enter quakelog, and the call instance cli_sync, which hold the
+    # cli but not the operator.
+    assert model.exposed_by("P-1NZVXZE8") == ("E-3MCS7Q1A", quakelog)
+    assert model.exposed_by("P-19JQ1FRH") == ()  # cli → sync stays inside both
     # The query to USGS depends only on CLI commands: cli → sync → fetcher, no unmodelled.
     assert model.affects(quakelog, "data") == {"P-VJ1KW5V5": {"P-1NZVXZE8"}}
 

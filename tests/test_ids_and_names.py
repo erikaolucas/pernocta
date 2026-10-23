@@ -54,12 +54,9 @@ def test_not_snake_names(bad: str) -> None:
     assert not names.is_snake_name(bad)
 
 
-def test_registry_names_and_versions() -> None:
+def test_registry_names() -> None:
     assert names.is_registry_name("python.call")
     assert names.is_registry_name("custom.usgs_fdsn_event")
     assert not names.is_registry_name("Python.call")
-    assert not names.is_registry_name("python.call@>=3.12")
-    assert names.is_versioned_registry_name("python.call@>=3.12")
-    assert not names.is_versioned_registry_name("python.call@>=3.12 <4")
-    assert names.split_version("python.call@>=3.12") == ("python.call", ">=3.12")
-    assert names.split_version("data") == ("data", None)
+    assert not names.is_registry_name("python.call@>=3.12")  # protocol versions are gone
+    assert names.owner_of("python.call") == "python"

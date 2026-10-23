@@ -280,13 +280,18 @@ id = "E-A0000000"
 kinds = { exact = ["c4.component"] }
 name = "a"
 parents = ["E-W0000000", "E-X0000000", "E-Z0000000"]
-templates = [{ of = "custom:E-T000000A", root = "E-X0000000" }, { of = "custom:E-T000000B", root = "E-Z0000000" }]
+templates = [
+  { of = "custom:E-T000000A", root = "E-X0000000" },
+  { of = "custom:E-T000000B", root = "E-Z0000000" },
+]
 
 [[element]]
 id = "E-X0000000"
 name = "a_b"
 parents = ["E-W0000000"]
-templates = [{ of = "custom:E-T0000000" }]
+templates = [
+  { of = "custom:E-T0000000" },
+]
 # …B images V in X and U in Y; C images V in Y and U in Z; Y and Z are like X
 
 # pernocta/model/ports.toml
@@ -297,7 +302,9 @@ name = "to_b"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.peer_request" }
-templates = [{ of = "custom:P-T00000A1", root = "E-X0000000" }]
+templates = [
+  { of = "custom:P-T00000A1", root = "E-X0000000" },
+]
 ```
 
 ## Consequences

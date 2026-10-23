@@ -10,9 +10,9 @@ interface is an MCP server; a CLI and a VS Code extension are clients of it.
 Status: core implementation, slice 1 steps 1–3 done (data model and TOML store; type
 expressions and set domains; packs, registry and core vocabulary); step 4 (kinds, graded
 checks and invariants) in progress, with 4a (record-format revision 5) and 4b (kind checks)
-done; revisions 6 and 7 are implemented (revision 7: ADR 0017's several parents and
-element kinds), and ADR 0017's templates are not yet, so the specs still describe
-protocols; see
+done, and 4d (record-format revisions 7 and 8: ADR 0017's several parents, element kinds
+and templates, with protocols removed) done; 4e (template mapping and conformance checks)
+next; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
@@ -36,7 +36,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - `docs/decisions/`: ADRs, named `NNNN-short-title.md`
 - `docs/spec/`: format specification and JSON Schemas (Phase 1 output):
   [structure-format.md](docs/spec/structure-format.md) (the structure model: elements, ports,
-  relations, protocols), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
+  relations, templates), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
   [record-format.md](docs/spec/record-format.md) (the v1 file formats: model records,
   bindings, requirements, `pernocta.toml`, packs, integration manifests) and
@@ -55,7 +55,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - The core is written in Python ([ADR 0006](docs/decisions/0006-engine-language-python.md))
   and knows no modelled language, data format, protocol or version scheme: those come
   from packs ([ADR 0009](docs/decisions/0009-core-is-format-agnostic.md)).
-- Packs are versioned directories of pernocta TOML (kinds, protocols, types, domains,
+- Packs are versioned directories of pernocta TOML (kinds, templates, types, domains,
   icons), with optional pure-Python code that only implements the domains their data
   declares. They live in one user-global directory; `pernocta.toml` lists them with semver
   ranges, and the committed `pernocta/packs.lock` pins them

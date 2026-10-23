@@ -10,15 +10,15 @@
 
 | # | Decision |
 |---|---|
-| T-1 | **Dependencies are ports and connections.** There is no `depends_on`. "A imports library B" is a connection between an *importer* port on A and an *exporter* port on B, under an import protocol. The old `mechanism` (import, link, include, …) is that protocol |
-| T-2 | **Connections carry types** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Ports say what they *can* produce or consume; a connection's own `type` says what *actually* crosses it ("A imports X and Z from B"), whether or not it implements a protocol. It may be only partly known (`basis` open or external) |
-| T-3 | **Protocols bound the connections that implement them** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Each protocol message may give a type, `message.<m>.type`, that the payload of every connection implementing it must be a subtype of; often an abstract one (`messaging.request`) that many pack-provided types implement. A message's outcomes (results, refusals, errors) are values of its one type, not separate messages |
+| T-1 | **Dependencies are ports and connections.** There is no `depends_on`. "A imports library B" is a connection between an *importer* port on A and an *exporter* port on B, following an import template where a pack provides one. The old `mechanism` (import, link, include, …) is that template |
+| T-2 | **Connections carry types** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Ports say what they *can* produce or consume; a connection's own `type` says what *actually* crosses it ("A imports X and Z from B"), whether or not it follows a template. It may be only partly known (`basis` open or external) |
+| T-3 | **Templates bound the connections that follow them** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md) and [ADR 0017](../decisions/0017-templates.md)). A template connection's `type` is an interval that each image's `type` must lie within; it is often an upper bound alone, an abstract type (`{ may = "messaging.request" }`) that many pack-provided types implement. A reply's outcomes (results, refusals, errors) are values of its one type, not separate connections |
 | T-4 | **A port has one job, in one direction, with one type** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)). It either produces or consumes; a bidirectional exchange uses two ports on each side. Its type may be compound (`integer \| null`) and uncertain |
 | T-5 | **JSON payload types are JSON Schemas**, until that gets out of hand |
 | T-6 | **Names are snake_case**, unique among siblings (record-format §2.1) |
 | T-7 | ~~Two roots, `data` and `dependency`~~ Superseded: connection kinds are a field (T-9) |
-| T-8 | **Registry names put the owner first**: `python.call`, `python.import`, `custom.usgs_fdsn_event`. The generic concept (a call) is reached through `refines`, never inferred from the name (record-format §2.1) |
-| T-9 | **Connection kinds are a field, not part of types** ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0015](../decisions/0015-kinds-graphs-invariants.md)). Ports, connections and protocol messages have kinds; each kind is a graph. The core defines `trigger` and `data`; packs add more. Kinds form their own restricted type system (ADR 0015 §2): names in hierarchies, closed world, no type expressions. A pure trigger has type `nothing`. Types describe payloads only |
+| T-8 | **Registry names put the owner first**: `python.function`, `messaging.request`, `custom.usgs_events_documented`. The generic concept (a request) is reached through `refines`, never inferred from the name (record-format §2.1) |
+| T-9 | **Connection kinds are a field, not part of types** ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0015](../decisions/0015-kinds-graphs-invariants.md)). Elements have element kinds, and ports and connections connection kinds; each connection kind is a graph. The core defines `trigger` and `data`; packs add more. Kinds form their own restricted type system (ADR 0015 §2): names in hierarchies, closed world, no type expressions. A pure trigger has type `nothing`. Types describe payloads only |
 | T-10 | **Invariants** ("A does not cause B", "B is independent of A", no wait cycles) are top-level properties of paths in one kind's graph, checked through elements' `affected_by.<kind>` lists ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §6). They are not part of type expressions, and never filtered by type |
 | T-11 | **An absent type is not knowledge.** A port or connection without a type is the interval `[⊥, ⊤]`: anything is possible, nothing is definitely accepted. A flow into an untyped port is therefore a *possible* mismatch, on purpose, and never *safe*. A port that accepts anything says so: `type = { exact = "any" }`. Ports are expected to get a type when they are created (project owner, 2026-10-20) |
 
@@ -26,12 +26,12 @@
 
 | Place | Field | Meaning | Constraint |
 |---|---|---|---|
-| Protocol message | `message.<m>.type` | The most a connection implementing the message can carry | none: it is the upper bound. Absent means `any` |
+| Template connection | `type` | What a connection following it may carry ([ADR 0017](../decisions/0017-templates.md)) | none on its own; often an upper bound alone |
 | Port | `type` | What the port *can* produce, or *can* consume, depending on its direction | none on its own |
-| Connection | `type` | What *actually* crosses the connection | Within the producing port's type, and a subtype of its message's type if it implements one (hard). Graded against the consuming port (§4) |
+| Connection | `type` | What *actually* crosses the connection | Within the producing port's type, and within its template connection's type if it follows one. Graded against the consuming port (§4) |
 
 When a connection's `type` is absent, it is `[⊥, ⊤]` (T-11). The checker then derives an
-effective type: the message's type, if any, ∩ the producing port's type. It grades that
+effective type: its template connection's type, if any, ∩ the producing port's type. It grades that
 against the consuming port, shows the result as derived, and never writes it back (P2).
 
 ## 2. Type expressions
@@ -126,15 +126,15 @@ core stays agnostic (ADR 0009, ADR 0015 §4).
 ## 4. Checks
 
 For each connection, with *P* its producing port, *C* its consuming one, and, if it
-implements a protocol message *m*, that message:
+follows a template, *t* the template connection it is an image of:
 
 | Check | Rule | Outcome |
 |---|---|---|
-| Within the message | `may(type) ⊑ type(m)` | no: **error** (the declaration contradicts the protocol); unknown: possible |
+| Within the template | the connection's `type` interval within `type(t)` | disjoint: **error** (the declaration contradicts the template); otherwise graded like any interval containment |
 | Producer can send it | the connection's `type` against `type(P)` | the four grades of partial-knowledge §5 |
 | Consumer accepts it | the connection's `type` against `type(C)` | the four grades |
-| Kinds fit | the connection's `kinds` within both ports' `kinds`, and including `kinds(m)` | graded like any set (ADR 0015 §2–§3, record-format G1, G2) |
-| Roles fit | *P* plays `from(m)` and *C* plays `to(m)` | graded like any set |
+| Kinds fit | the connection's `kinds` within both ports' `kinds`, and within `kinds(t)` | graded like any set (ADR 0015 §2–§3, record-format §2.3, G1) |
+| Images in place | *P* and *C* are the images of *t*'s ports, in the same instance | an error otherwise (record-format §3.5) |
 | Code conforms (when bound) | What the language pack extracts from code, for example the names actually imported, against the connection's `type` | outside `may`: drift; inside: conforming |
 
 pernocta models at the level of detail the system needs; modelling every import or
@@ -157,7 +157,7 @@ project root for the project's files, the pack's directory for a pack's
 ([ADR 0014](../decisions/0014-packs.md) §1). So `json:@types/x.json#/a` in two packs names
 two different files. The owner is part of the reference's identity, not of its text.
 
-- **A connection's `type`**, or its message's, typically references the definitions in a
+- **A connection's `type`**, or its template's, typically references the definitions in a
   type source.
 - **Each port's `type`** comes from its own code, through the language pack.
 - **The checks (§4) compare them.** When one side holds a hand-written duplicate of the
@@ -173,28 +173,18 @@ two different files. The owner is part of the reference's identity, not of its t
 
 ## 6. Example: an import
 
-The protocol `python.import`, from the Python pack:
+The Python pack's import template: a root `import`, with an `exporter` and an `importer`,
+a producing port on the exporter and a consuming one on the importer, and one connection
+between them, of kinds `{ must = ["data"] }` and type
+`{ may = "(python.class | python.function | python.module | python.variable)*" }`.
 
-```toml
-[[protocol]]
-name = "python.import@3.12"
-roles = [
-  "exporter",
-  "importer",
-]
-messages = [
-  "provide",
-]
-message.provide = { from = "exporter", to = "importer", kinds = ["data"], type = "(python.class | python.function | python.module | python.variable)*" }
-```
-
-The model:
+The model: an instance root wrapping A and B, and
 
 | Record | Field | Value |
 |---|---|---|
-| Port on B (`exports`, produces, role exporter) | `type` | `(python.symbol:b:x \| python.symbol:b:y \| python.symbol:b:z)*` |
-| Port on A (`imports_b`, consumes, role importer) | `type` | `{ exact = "any" }`: "I can receive anything" |
-| Connection | `protocol`, `message` | `python.import@3.12`, `provide` |
+| Port on B (`exports`, produces, the image of the exporter's port) | `type` | `(python.symbol:b:x \| python.symbol:b:y \| python.symbol:b:z)*` |
+| Port on A (`imports_b`, consumes, the image of the importer's port) | `type` | `{ exact = "any" }`: "I can receive anything" |
+| Connection | `templates` | the image of the template's connection, in the instance |
 | Connection, stage 1 | `type` | `{ may = "(python.function \| python.class)*", basis = "open" }`: not decided, but not variables |
 | Connection, stage 2 | `type` | `{ exact = "{python.symbol:b:x, python.symbol:b:z}" }` |
 
@@ -202,7 +192,7 @@ Checks at stage 2:
 
 | Check | Result | Why |
 |---|---|---|
-| Within the message | yes | The Python pack knows from B's code that `x` and `z` are functions |
+| Within the template | yes | The Python pack knows from B's code that `x` and `z` are functions |
 | ⊑ `type` of B's port | yes | Both are among the three exported symbols |
 | ⊑ `type` of A's port | yes, safe | It is exactly `any`. Were it absent, the flow would only be a *possible* mismatch: nothing would be known to be accepted (T-11) |
 | Code | conforming, if A's code says `from b import x, z` | Importing `y` as well would be drift |
@@ -221,4 +211,4 @@ the grades, in `tests/test_import_example.py`.
    `any` (T-11).
 3. **Values within types.** Whether a reply's outcomes (status codes, enumerated results)
    should be modelled as values of its type, for documentation export or OpenAPI, is open
-   (ADR 0016). For now they appear only in requirements and code.
+   (ADR 0016, ADR 0017). For now they appear only in requirements and code.

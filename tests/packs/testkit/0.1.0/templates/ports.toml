@@ -1,0 +1,69 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[port]]
+id = "P-TKC00001"
+element = "E-TKC00001"
+name = "call"
+direction = "produces"
+kinds = { must = ["data", "trigger"] }
+type = { may = "testkit.request" }
+
+[[port]]
+id = "P-TKC00002"
+element = "E-TKC00002"
+name = "call"
+direction = "consumes"
+kinds = { must = ["data", "trigger"] }
+type = { may = "testkit.request" }
+
+[[port]]
+id = "P-TKC00003"
+element = "E-TKC00002"
+name = "result"
+direction = "produces"
+kinds = { must = ["data"] }
+type = { may = "testkit.response" }
+affected_by.data = [
+  "P-TKC00002",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-TKC00004"
+element = "E-TKC00001"
+name = "result"
+direction = "consumes"
+kinds = { must = ["data"] }
+type = { may = "testkit.response" }
+
+[[port]]
+id = "P-TKF00001"
+element = "E-TKF00001"
+name = "item"
+direction = "produces"
+kinds = { must = ["data"] }
+type = { may = "testkit.message" }
+
+[[port]]
+id = "P-TKF00002"
+element = "E-TKF00002"
+name = "item"
+direction = "consumes"
+kinds = { must = ["data"] }
+type = { may = "testkit.message" }
+
+[[port]]
+id = "P-TKM00001"
+element = "E-TKM00001"
+name = "provide"
+direction = "produces"
+kinds = { must = ["data"] }
+type = { may = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }
+
+[[port]]
+id = "P-TKM00002"
+element = "E-TKM00002"
+name = "uses"
+direction = "consumes"
+kinds = { must = ["data"] }
+type = { may = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }

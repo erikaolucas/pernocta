@@ -118,26 +118,31 @@ def test_kinds_are_checked_by_sort(empty_project: Path) -> None:
     ]
 
 
-def test_protocol_role_kinds(empty_project: Path) -> None:
-    _project(
-        empty_project,
-        'testkit = "*"\n',
-        protocols='[[protocol]]\nname = "custom.p@1"\nroles = [\n  "client",\n  "server",\n]\n'
-        'messages = [\n  "m",\n]\n'
-        'role.server = { kinds = ["testkit.component", "testkit.wait"] }\n'
-        'message.m = { from = "client", to = "server", kinds = ["testkit.queue", "trigger"], '
-        'type = "nothing" }\n',
+def test_templates_name_kinds_of_the_right_sort(empty_project: Path) -> None:
+    # Names in templates are checked like names in the model (ADR 0017 §1).
+    _project(empty_project, 'testkit = "*"\n')
+    templates = empty_project / "templates"
+    templates.mkdir()
+    (templates / "elements.toml").write_text(
+        HEADER + '\n[[element]]\nid = "E-AAAAAAAA"\nkinds = { must = ["testkit.wait"] }\n'
+        'name = "server"\n',
+        encoding="utf-8",
+    )
+    (templates / "ports.toml").write_text(
+        HEADER + '\n[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "m"\n'
+        'direction = "consumes"\nkinds = { must = ["testkit.queue", "trigger"] }\n',
+        encoding="utf-8",
     )
     assert _messages(_assemble(empty_project)) == [
         (
             "K5",
-            "model/protocols.toml:4 [custom.p@1].message.m",
-            "'testkit.queue' is an element kind, not a connection kind",
+            "templates/elements.toml:4 [E-AAAAAAAA].kinds",
+            "'testkit.wait' is a connection kind, not an element kind",
         ),
         (
             "K5",
-            "model/protocols.toml:4 [custom.p@1].role.server",
-            "'testkit.wait' is a connection kind, not an element kind",
+            "templates/ports.toml:4 [P-AAAAAAAA].kinds",
+            "'testkit.queue' is an element kind, not a connection kind",
         ),
     ]
 

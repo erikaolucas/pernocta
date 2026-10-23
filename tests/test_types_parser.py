@@ -85,8 +85,9 @@ def test_every_type_in_the_example_project_is_canonical() -> None:
         bounds(port.type)
     for connection in model.connections.values():
         bounds(connection.type)
-    for protocol in model.protocols.values():
-        texts.extend(m.type for m in protocol.message.values() if m.type is not None)
+    templates = ModelStore(EXAMPLE).load().templates
+    for record in (*templates.ports.values(), *templates.connections.values()):
+        bounds(record.type)
     for type_def in model.types.values():
         if type_def.definition:
             texts.append(type_def.definition)

@@ -1,0 +1,29 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[connection]]
+id = "C-TKC00001"
+from = "P-TKC00001"
+to = "P-TKC00002"
+kinds = { must = ["data", "trigger"] }
+type = { may = "testkit.request" }
+
+[[connection]]
+id = "C-TKC00002"
+from = "P-TKC00003"
+to = "P-TKC00004"
+kinds = { must = ["data"] }
+type = { may = "testkit.response" }
+
+[[connection]]
+id = "C-TKF00001"
+from = "P-TKF00001"
+to = "P-TKF00002"
+kinds = { must = ["data"] }
+type = { may = "testkit.message" }
+
+[[connection]]
+id = "C-TKM00001"
+from = "P-TKM00001"
+to = "P-TKM00002"
+kinds = { must = ["data"] }
+type = { may = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }

@@ -1,0 +1,12 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[invariant]]
+id = "I-TKC00001"
+kind = "trigger"
+shape = "no_path"
+from = [
+  "E-TKC00002",
+]
+to = [
+  "E-TKC00001",
+]

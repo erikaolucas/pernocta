@@ -21,6 +21,7 @@ from pernocta.model import (
     Kind,
     NameSet,
     Port,
+    TemplateEntry,
 )
 from pernocta.model.ids import ALPHABET
 from pernocta.model.names import REGISTRY_NAME, SNAKE_NAME
@@ -49,9 +50,6 @@ def intervals(draw: st.DrawFn, bound: st.SearchStrategy[str] = text) -> Interval
 
 # Bounds as each interval field accepts them (record-format §2.3).
 version_text = st.text(alphabet="0123456789.<>=~^* ", max_size=8).map(lambda t: "1" + t)
-versioned = st.tuples(registry, st.none() | version_text.map(str.strip)).map(
-    lambda p: p[0] if p[1] is None else f"{p[0]}@{p[1].replace(' ', '')}"
-)
 version_values = st.tuples(registry, version_text).map(lambda p: f"{p[0]}:{p[1]}")
 type_exprs = st.sampled_from(
     ["any", "nothing", "custom.t", "a | b", "a & b", "custom.t*", "{a, b}", "x:@p.json#/y"]
@@ -67,6 +65,15 @@ attr_values = (
     | non_top
 )
 attrs = st.dictionaries(text, attr_values, max_size=3)
+
+
+def templates(prefix: str, roots: bool = False) -> st.SearchStrategy[frozenset[TemplateEntry]]:
+    """Template entries (ADR 0017 §2): only elements may name a template root."""
+    of = st.tuples(snake, ids(prefix)).map(lambda p: f"{p[0]}:{p[1]}")
+    root = (st.none() | ids("E")) if roots else ids("E")
+    return st.frozensets(st.builds(TemplateEntry, of=of, root=root), max_size=3)
+
+
 bindings = st.one_of(
     st.lists(snake, min_size=1, max_size=3).map(lambda parts: "path:" + "/".join(parts)),
     st.tuples(registry.filter(lambda s: s != "path"), text).map(
@@ -99,6 +106,7 @@ elements = st.builds(
     phases=st.frozensets(st.sampled_from(["build", "load", "run"])),
     binds=st.frozensets(bindings, max_size=3),
     satisfies=st.frozensets(requirement_refs, max_size=3),
+    templates=templates("E", roots=True),
     attrs=attrs,
 )
 affecting = st.dictionaries(
@@ -110,11 +118,10 @@ ports = st.builds(
     id=ids("P"),
     element=ids("E"),
     name=snake,
-    protocol=intervals(versioned),
-    role=intervals(registry),
     direction=st.sampled_from(["produces", "consumes"]),
     kinds=name_sets(),
     type=intervals(type_exprs),
+    templates=templates("P"),
     affected_by=affecting,
     attrs=attrs,
 )
@@ -126,18 +133,9 @@ connections = st.builds(
     kinds=name_sets(),
     type=intervals(type_exprs),
     phase=st.none() | st.sampled_from(["build", "load", "run"]),
+    templates=templates("C"),
     attrs=attrs,
-).flatmap(lambda c: st.just(c) | with_protocol(c))
-
-
-def with_protocol(connection: Connection) -> st.SearchStrategy[Connection]:
-    """A connection names a message exactly when it names a protocol (ADR 0016)."""
-
-    def build(protocol: Interval, message: str) -> Connection:
-        return dataclasses.replace(connection, protocol=protocol, message=message)
-
-    named = intervals(versioned).filter(lambda i: i.must is not None or i.may is not None)
-    return st.builds(build, named, registry)
+)
 
 
 references = st.frozensets(ids("E") | ids("P"), min_size=1, max_size=3)
@@ -151,6 +149,7 @@ invariants = st.one_of(
         to_refs=references,
         unless_through=st.frozensets(ids("E") | ids("P"), max_size=2),
         satisfies=st.frozensets(requirement_refs, max_size=3),
+        templates=templates("I"),
     ),
     st.builds(
         Invariant,

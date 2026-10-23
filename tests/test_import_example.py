@@ -1,8 +1,10 @@
 """types.md §6 end to end: files, packs, registry, engine and grades, in testkit's names.
 
 B exports three symbols; A imports from B. At stage 1 the import is undecided but not
-variables; at stage 2 it is exactly `x` and `z`. Records are written by the store, the
-testkit pack is installed and locked, and every check goes through the assembled registry.
+variables; at stage 2 it is exactly `x` and `z`. The import follows testkit's import
+template (ADR 0017), whose connection's type bounds what may be imported. Records are
+written by the store, the testkit pack is installed and locked, and every check goes
+through the assembled registry.
 """
 
 from __future__ import annotations
@@ -12,15 +14,21 @@ from pathlib import Path
 
 from conftest import REPO
 
-from pernocta.model import Connection, Element, Interval, Model, NameSet, Port
+from pernocta.model import Connection, Element, Interval, Model, NameSet, Port, TemplateEntry
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.sets.bounds import Bounds, Grade, bounds_from_interval, grade_flow
 from pernocta.store import ModelStore
 from pernocta.types import TypeEngine, TypeExpr, parse_type
 
-A, B = "E-AAAAAAAA", "E-BBBBBBBB"
+A, B, ROOT = "E-AAAAAAAA", "E-BBBBBBBB", "E-CCCCCCCC"
 EXPORTS, IMPORTS, IMPORT = "P-BBBBBBBB", "P-AAAAAAAA", "C-AAAAAAAA"
-PROTOCOL = Interval.exactly("testkit.import@1")
+
+
+def _image(of: str) -> frozenset[TemplateEntry]:
+    """An image of testkit's import template, in the instance rooted at ROOT."""
+    return frozenset({TemplateEntry(f"testkit:{of}", ROOT)})
+
+
 EXPORTED = "(testkit.symbol:b:x | testkit.symbol:b:y | testkit.symbol:b:z)*"
 STAGE_1 = Interval(may="(testkit.class | testkit.function)*", basis="open")
 STAGE_2 = Interval.exactly("{testkit.symbol:b:x, testkit.symbol:b:z}")
@@ -28,7 +36,16 @@ STAGE_2 = Interval.exactly("{testkit.symbol:b:x, testkit.symbol:b:z}")
 
 def _model(provide: Interval) -> Model:
     return Model(
-        elements={e.id: e for e in (Element(A, "a"), Element(B, "b"))},
+        elements={
+            e.id: e
+            for e in (
+                Element(
+                    ROOT, "a_imports_b", templates=frozenset({TemplateEntry("testkit:E-TKM00000")})
+                ),
+                Element(A, "a", parents=frozenset({ROOT}), templates=_image("E-TKM00002")),
+                Element(B, "b", parents=frozenset({ROOT}), templates=_image("E-TKM00001")),
+            )
+        },
         ports={
             EXPORTS: Port(
                 EXPORTS,
@@ -36,9 +53,8 @@ def _model(provide: Interval) -> Model:
                 "exports",
                 "produces",
                 kinds=NameSet.exactly("data"),
-                protocol=PROTOCOL,
-                role=Interval.exactly("exporter"),
                 type=Interval.exactly(EXPORTED),
+                templates=_image("P-TKM00001"),
             ),
             # No type: ⊤, "I can receive anything".
             IMPORTS: Port(
@@ -47,8 +63,7 @@ def _model(provide: Interval) -> Model:
                 "imports_b",
                 "consumes",
                 kinds=NameSet.exactly("data"),
-                protocol=PROTOCOL,
-                role=Interval.exactly("importer"),
+                templates=_image("P-TKM00002"),
             ),
         },
         connections={
@@ -57,10 +72,9 @@ def _model(provide: Interval) -> Model:
                 EXPORTS,
                 IMPORTS,
                 kinds=NameSet.exactly("data"),
-                protocol=PROTOCOL,
                 phase="load",
                 type=provide,
-                message="provide",
+                templates=_image("C-TKM00001"),
             )
         },
     )
@@ -90,10 +104,12 @@ class _Checks:
     def carried(self) -> Bounds[TypeExpr]:
         return self.bounds(self.model.connections[IMPORT].type)
 
-    def message_type(self) -> Bounds[TypeExpr]:
-        [protocol] = self.registry.protocol_matches(PROTOCOL.exact or "")
-        provide = self.registry.protocols[protocol].record.message["provide"]
-        return self.bounds(Interval.exactly(provide.type or "any"))
+    def template_type(self) -> Bounds[TypeExpr]:
+        """The type of the template connection the import is an image of."""
+        [entry] = self.model.connections[IMPORT].templates
+        found = self.registry.template(entry.of)
+        assert found is not None and isinstance(found[1], Connection)
+        return self.bounds(found[1].type)
 
     def port_type(self, port: str) -> Bounds[TypeExpr]:
         return self.bounds(self.model.ports[port].type)
@@ -103,8 +119,8 @@ def test_stage_2_is_safe_everywhere(tmp_path: Path, empty_project: Path) -> None
     result = _load(tmp_path, empty_project, STAGE_2)
     assert [f.code for f in result.findings] == ["K11"]  # testkit's binding: later slice
     checks = _Checks(result)
-    # Within the protocol: testkit.symbol knows x and z are functions.
-    assert grade_flow(checks.engine, checks.carried, checks.message_type()).grade is Grade.SAFE
+    # Within the template: testkit.symbol knows x and z are functions.
+    assert checks.engine.leq(checks.carried.may, checks.template_type().may).yes
     # Within what B exports: both are among its three symbols.
     exported = checks.port_type(EXPORTS)
     assert checks.engine.leq(checks.carried.may, exported.may).yes
@@ -121,7 +137,7 @@ def test_stage_2_is_safe_everywhere(tmp_path: Path, empty_project: Path) -> None
 def test_stage_1_is_open_but_rules_out_variables(tmp_path: Path, empty_project: Path) -> None:
     result = _load(tmp_path, empty_project, STAGE_1)
     checks = _Checks(result)
-    assert grade_flow(checks.engine, checks.carried, checks.message_type()).grade is Grade.SAFE
+    assert checks.engine.leq(checks.carried.may, checks.template_type().may).yes
     # Not decided which symbols, so not yet known to be among B's: a possible mismatch.
     exported = checks.port_type(EXPORTS)
     assert grade_flow(checks.engine, checks.carried, exported).grade is Grade.POSSIBLE

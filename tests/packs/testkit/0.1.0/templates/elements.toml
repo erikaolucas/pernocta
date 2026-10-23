@@ -1,0 +1,64 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[element]]
+id = "E-TKC00000"
+name = "call"
+version = { exact = "testkit.version:1" }
+
+[[element]]
+id = "E-TKC00001"
+kinds = { must = ["testkit.component"] }
+name = "caller"
+parents = [
+  "E-TKC00000",
+]
+
+[[element]]
+id = "E-TKC00002"
+kinds = { must = ["testkit.component"] }
+name = "callee"
+parents = [
+  "E-TKC00000",
+]
+
+[[element]]
+id = "E-TKF00000"
+name = "feed"
+version = { exact = "testkit.version:1" }
+
+[[element]]
+id = "E-TKF00001"
+kinds = { must = ["testkit.component"] }
+name = "source"
+parents = [
+  "E-TKF00000",
+]
+
+[[element]]
+id = "E-TKF00002"
+kinds = { must = ["testkit.component"] }
+name = "sink"
+parents = [
+  "E-TKF00000",
+]
+
+[[element]]
+id = "E-TKM00000"
+name = "import"
+version = { exact = "testkit.version:1" }
+
+[[element]]
+id = "E-TKM00001"
+kinds = { must = ["testkit.component"] }
+name = "exporter"
+parents = [
+  "E-TKM00000",
+]
+
+[[element]]
+id = "E-TKM00002"
+kinds = { must = ["testkit.component"] }
+name = "importer"
+parents = [
+  "E-TKM00000",
+]

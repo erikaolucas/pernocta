@@ -83,8 +83,12 @@ def main(argv: list[str]) -> int:
         return 2
     out = Path(argv[0])
     out.mkdir(parents=True, exist_ok=True)
-    for name, text in render_schemas().items():
+    rendered = render_schemas()
+    for name, text in rendered.items():
         (out / name).write_text(text, encoding="utf-8", newline="\n")
+    for stale in sorted(out.glob("*.schema.json")):
+        if stale.name not in rendered:
+            stale.unlink()  # a record type that no longer exists
     return 0
 
 

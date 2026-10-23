@@ -227,6 +227,32 @@
           },
           "uniqueItems": true
         },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "a template entry",
+            "properties": {
+              "of": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a template reference `<owner>:E-…`",
+                "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:E-[0-9A-HJKMNP-TV-Z]{8})$"
+              },
+              "root": {
+                "type": "string",
+                "minLength": 1,
+                "description": "a E- ID",
+                "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+              }
+            },
+            "required": [
+              "of"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
         "attrs": {
           "type": "object",
           "additionalProperties": {

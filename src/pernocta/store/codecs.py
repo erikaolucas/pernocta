@@ -465,7 +465,7 @@ def emit_field_lines(
 
 
 class InlineRecord(Codec[Any]):
-    """A small record written as one inline table (protocol messages, view positions)."""
+    """A small record written as one inline table (template entries, view positions)."""
 
     def __init__(self, cls: type[Any], fields: tuple[FieldSpec, ...], what: str) -> None:
         self.cls = cls

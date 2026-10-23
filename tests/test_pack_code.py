@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from conftest import REPO
 
+from pernocta.model import Element
 from pernocta.packapi import Answer, Domain, FinitePoset, KeyScheme, RangeDomain
 from pernocta.packapi.testing import (
     check_domain,
@@ -114,13 +115,18 @@ def test_the_engine_decides_testkit_values(packs: Path, empty_project: Path) -> 
     assert _leq(result, "testkit.schema:[a]", "testkit.message").yes
 
 
-def test_protocol_versions_are_decided(packs: Path, empty_project: Path) -> None:
+def test_templates_are_found_by_reference(packs: Path, empty_project: Path) -> None:
     _variant(packs, "0.1.0")
-    shutil.copytree(FIXTURES / "testkit_more", packs / "testkit_more")
-    registry = load_project(_project(empty_project, 'testkit_more = "*"\n'), packs).registry
-    assert registry.protocol_matches("testkit.call@>=1") == ("testkit.call@1",)
-    assert registry.protocol_matches("testkit.call@>=2") == ()
-    assert registry.is_protocol("testkit_more.job@<2", "testkit.call@1").yes
+    result = load_project(_project(empty_project, 'testkit = "*"\n'), packs)
+    # A template's own version uses its pack's version scheme, as any element's does.
+    assert [f for f in result.findings if f.code in ("D7", "K5", "K6")] == []
+    found = result.registry.template("testkit:E-TKC00000")
+    assert found is not None
+    context, record = found
+    assert context.owner == "testkit"
+    assert isinstance(record, Element) and record.name == "call"
+    assert result.registry.template("testkit:E-TKC99999") is None
+    assert result.registry.template("absent:E-TKC00000") is None
 
 
 def test_type_sources_stay_inside_their_owner(packs: Path, empty_project: Path) -> None:

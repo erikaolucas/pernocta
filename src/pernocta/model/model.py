@@ -17,7 +17,6 @@ from pernocta.model.records import (
     Invariant,
     Kind,
     Port,
-    Protocol,
     TypeDef,
     View,
 )
@@ -38,7 +37,6 @@ class Model:
     ports: Mapping[str, Port] = field(default_factory=dict[str, Port])
     connections: Mapping[str, Connection] = field(default_factory=dict[str, Connection])
     views: Mapping[str, View] = field(default_factory=dict[str, View])
-    protocols: Mapping[str, Protocol] = field(default_factory=dict[str, Protocol])
     kinds: Mapping[str, Kind] = field(default_factory=dict[str, Kind])
     types: Mapping[str, TypeDef] = field(default_factory=dict[str, TypeDef])
     invariants: Mapping[str, Invariant] = field(default_factory=dict[str, Invariant])

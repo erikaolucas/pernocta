@@ -1,0 +1,52 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[port]]
+id = "P-6Q2CA7KX"
+element = "E-6Q2CA7KX"
+name = "call"
+direction = "produces"
+kinds = { must = ["trigger"] }
+
+[[port]]
+id = "P-6Q2CA7KY"
+element = "E-6Q2CA7KY"
+name = "call"
+direction = "consumes"
+kinds = { must = ["trigger"] }
+
+[[port]]
+id = "P-9T4FD3RC"
+element = "E-9T4FD3RC"
+name = "query"
+direction = "produces"
+kinds = { must = ["data", "trigger"] }
+type = { may = "messaging.request" }
+
+[[port]]
+id = "P-9T4FD3RD"
+element = "E-9T4FD3RD"
+name = "query"
+direction = "consumes"
+kinds = { must = ["data", "trigger"] }
+type = { may = "messaging.request" }
+
+[[port]]
+id = "P-9T4FD3RE"
+element = "E-9T4FD3RD"
+name = "results"
+direction = "produces"
+kinds = { must = ["data"] }
+type = { may = "custom.usgs_events_documented | messaging.error" }
+affected_by.data = [
+  "P-9T4FD3RD",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-9T4FD3RF"
+element = "E-9T4FD3RC"
+name = "results"
+direction = "consumes"
+kinds = { must = ["data"] }
+type = { may = "custom.usgs_events_documented | messaging.error" }

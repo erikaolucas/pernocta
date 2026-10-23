@@ -55,11 +55,17 @@ def test_interval_rules(empty_project: Path) -> None:
         empty_project,
         "ports.toml",
         '[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "p"\ndirection = "produces"\n'
-        'protocol = { exact = "http", may = "http" }\nrole = { basis = "maybe" }\n',
+        'type = { exact = "any", may = "any" }\n',
+    )
+    _write(
+        empty_project,
+        "connections.toml",
+        '[[connection]]\nid = "C-AAAAAAAA"\nfrom = "P-AAAAAAAA"\nto = "P-AAAAAAAA"\n'
+        'type = { basis = "maybe" }\n',
     )
     problems = _problems(empty_project)
-    assert any("protocol: `exact` cannot be combined" in p for p in problems)
-    assert any("role: expected one of 'open', 'external'" in p for p in problems)
+    assert any("type: `exact` cannot be combined" in p for p in problems)
+    assert any("type: expected one of 'open', 'external'" in p for p in problems)
 
 
 def test_custom_names_and_type_records(empty_project: Path) -> None:
@@ -73,16 +79,11 @@ def test_custom_names_and_type_records(empty_project: Path) -> None:
         "types.toml",
         '[[type]]\nname = "custom.t"\nrefines = [\n  "a",\n]\ndefinition = "b"\n',
     )
-    _write(
-        empty_project,
-        "protocols.toml",
-        '[[protocol]]\nname = "custom.p"\nrefines = "call"\nroles = [\n  "a",\n]\nmessages = [\n'
-        '  "m",\n]\nmessage.m = { from = "a", to = "b", type = "any" }\n',
-    )
+    _write(empty_project, "protocols.toml", "")
     problems = _problems(empty_project)
     assert any("'repository' is outside the namespace of 'custom'" in p for p in problems)
     assert any("abstract (`refines`) or an alias (`definition`), not both" in p for p in problems)
-    assert any("must include @<version>" in p for p in problems)
+    assert "model/protocols.toml: protocols were replaced by templates (ADR 0017)" in problems
 
 
 def test_duplicates_wrong_top_level_and_unknown_files(empty_project: Path) -> None:
@@ -101,7 +102,7 @@ def test_duplicates_wrong_top_level_and_unknown_files(empty_project: Path) -> No
     problems = _problems(empty_project)
     assert any("duplicate id E-AAAAAAAA, also at model/elements.toml:4" in p for p in problems)
     assert any("unexpected top-level key 'port'" in p for p in problems)
-    assert "model/notes.toml: unknown model file" in problems
+    assert "model/notes.toml: unknown record file" in problems
 
 
 def test_bindings_and_requirement_references(empty_project: Path) -> None:

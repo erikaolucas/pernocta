@@ -13,13 +13,14 @@ from pernocta.store.files import HEADER
 
 SPEC = REPO / "docs" / "spec" / "structure-format.md"
 SNIPPETS = re.findall(r"```toml\n(.*?)```", SPEC.read_text(encoding="utf-8"), flags=re.DOTALL)
-FILE_COMMENT = re.compile(r"^# (model/\w+\.toml)\n", flags=re.MULTILINE)
+FILE_COMMENT = re.compile(r"^# ((?:model|templates)/\w+\.toml)\n", flags=re.MULTILINE)
 
 
 def _files(snippet: str) -> dict[str, str]:
-    """`# model/<file>` comments split a snippet into the files its records belong in."""
+    """`# model/<file>` and `# templates/<file>` comments split a snippet into the files its
+    records belong in."""
     parts = FILE_COMMENT.split(snippet)
-    assert parts[0] == "", "a snippet starts with a `# model/<file>` comment"
+    assert parts[0] == "", "a snippet starts with a `# model/<file>` or `# templates/` comment"
     pairs = zip(parts[1::2], parts[2::2], strict=True)
     return {name: body.rstrip("\n") + "\n" for name, body in pairs}
 

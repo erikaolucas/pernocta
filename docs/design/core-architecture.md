@@ -30,10 +30,10 @@ Decided by [ADR 0001](../decisions/0001-source-of-truth.md) and
   - Changed files (after checkout, merge and so on) are detected by hash and re-imported;
     the files win.
 - **Format: pernocta's own TOML records.**
-  - Records are flat and reference each other by ID; hierarchy is a `parent` field.
-  - One file per record type (`elements`, `ports`, `connections`, `protocols`, `kinds`,
-    `views`), sorted by ID, in one canonical form, read with `tomllib` and written by our
-    own emitter.
+  - Records are flat and reference each other by ID; containment is a `parents` field.
+  - One file per record type (`elements`, `ports`, `connections`, `views`, `invariants`,
+    `kinds`, `types`), sorted by key, in one canonical form, read with `tomllib` and written
+    by our own emitter. Templates use the same files in a `templates/` directory.
   - JSON Schemas generated from the data model validate the parsed records.
 - **Provenance comes from git commit trailers**, produced from a change journal by a
   `prepare-commit-msg` hook.
@@ -70,20 +70,20 @@ src/pernocta/
   mcp/          # MCP server (official Python SDK)
 packs/
   # Topic packs, one idea each (ADR 0013), for example:
-  #   messaging/   request, response, event, error; message and stream protocols
+  #   messaging/   request, response, event, error; message and stream templates
   #   deps/        build, test and development requirements
   #   patterns/    MVC, client-server, layered
   #   concurrency/ queues, locks, threads
   mermaid/      # exporter: views → Mermaid (renders on GitHub/GitLab without tools, P13)
   git/          # integration: record-level merge driver, prepare-commit-msg trailer hook
-  python/       # python.call and python.import protocols; python.type and python.symbol
+  python/       # call and import templates; python.type and python.symbol
                 #   domains; the python binding; PEP 440 versions. Its Tree-sitter adapter
                 #   waits for the ADR on dependencies of pack code
   json/         # JSON payload domain (a JSON Schema subset)
-  http/         # http protocol; OpenAPI type sources
-  sql/          # sql.* protocols; DDL type sources
+  http/         # exchange templates; OpenAPI type sources
+  sql/          # client and server templates; DDL type sources
 tests/
-  packs/testkit/<version>/  # synthetic kinds, protocols and domains for testing the core
+  packs/testkit/<version>/  # synthetic kinds, templates and domains for testing the core
 ```
 
 ## 4. Core abstractions (sketch)
@@ -121,7 +121,7 @@ A pack's contents, and how each part is provided:
 | Part | Declared in | Provided by |
 |---|---|---|
 | Element kinds, with icons and attribute declarations | `kinds.toml` | data |
-| Protocols: roles, typed messages, sequence, `over` | `protocols.toml` | data |
+| Templates: elements, ports, connections and invariants that others follow (ADR 0017) | `templates/*.toml` | data |
 | Named types: abstract types and aliases | `types.toml` | data |
 | Set domains | `domains.toml`, capability `set` | code: the `Domain` interface above |
 | Version schemes | capability `version_scheme` | code: `parse(str) → key`, a total order, range syntax. The core wraps it in an interval domain |
@@ -217,7 +217,7 @@ Topic packs and language packs come in slice 2 onwards.
 | **4a. Record-format revision 5** | ADR 0015's format and model: `kinds` (intervals of name sets) on ports, connections and messages; `affected_by.<kind>`; set-valued `refines` on kinds and types; `applies_to` and `includes` on kinds; `role_kinds.<role>` on protocols; `invariant` replacing `isolation`; `[conventions.kinds]`. One `Hierarchy` behind the type engine, `FinitePoset` and the registry; the registry's checks per sort; the derived relation per kind. Example project, packs, spec snippets and schemas rewritten. **Done** (2026-10-21): `sets/hierarchy.py` (one `Hierarchy`, with names known apart from listed parents, so an included kind from a missing pack keeps its edge); `NameSet` and its codec; per-kind `affected_by` and `Model.affects(element, kind)`; `Invariant`; the registry's hierarchies per sort and its checks for every place a kind is named; `[conventions.kinds]`; record-format revision 5; the example project adopts `trigger = ["data"]`, and structure-format's example F gains its `only-via` invariant. Tests reworked for revision 5, plus `tests/test_kinds.py` for hierarchies and sort checks; 243 in all |
 | **4b. Kind checks** | The generic name-set domain (ADR 0015 §2); a connection's kinds within its ports' and including its messages'; `role_kinds`; conventions; `affected_by` lists for kinds a port can't carry; inherited attribute declarations (§8). Graded findings. **Done** (2026-10-21): `sets/names.py` (`NameSets`, the generic domain: up-closed sets of names, closed world, unknown where a name's parents are hidden); the registry's kind domain per sort, inherited `attributes()` and `icon()`; `src/pernocta/check/kinds.py` with G1–G4 and S8 for lists, run by `load_project`; K14 for conflicting inherited defaults. 9 new tests (252 in all) |
 | **4c. Record-format revision 6 and flow checks** | ADR 0016 first: connections gain `type` and `message` (required with `protocol`) and lose `carries.<message>`; protocols list `roles` and `messages` by name, with `role.<r> = { kinds }` and `message.<m> = { from, to, kinds, type }`; `sync` goes. **Revision 6 done** (2026-10-22): records, specs and codecs; D7 for a message the protocol lacks; the registry's checks over `role.<r>` and `message.<m>`; G2 reads `message.<m>.kinds`; the example project, test packs, spec snippets and schemas rewritten. The protocol-based flow checks planned here are dropped: ADR 0017 replaces protocols with templates (4d, 4e) |
-| **4d. Record-format revisions 7 and 8** | **Revision 7 done** (2026-10-22), ADR 0017's parts that don't concern templates: element `parents` (a set: containment is a directed acyclic graph, with exposure, paths, S2 and S3 reworked) and `kinds` (an interval of element kinds); `NameSets.within`, three-valued containment of kind intervals (ADR 0017 §4: closed-world inclusion, after a rule admitting specialisations was tried and dropped), used by G1 and G3 and checked against its definition, for reflexivity and for transitivity in `tests/test_kind_fit.py`. Revision 8 to come: template contexts in packs (`templates/`) and projects (`pernocta/templates/`), referenced as `<owner>:<ID>`; `templates = [{ of, root }]` on elements, ports, connections and invariants; protocols, protocol values and the protocol sort removed, with port `protocol` and `role` and connection `protocol` and `message`. The example project's protocols become pack and project templates with instance elements; test packs, spec snippets and schemas rewritten. The one flow check that never depended on protocols (a connection's type against its ports') moves to 4e |
+| **4d. Record-format revisions 7 and 8** | **Revision 7 done** (2026-10-22), ADR 0017's parts that don't concern templates: element `parents` (a set: containment is a directed acyclic graph, with exposure, paths, S2 and S3 reworked) and `kinds` (an interval of element kinds); `NameSets.within`, three-valued containment of kind intervals (ADR 0017 §4: closed-world inclusion, after a rule admitting specialisations was tried and dropped), used by G1 and G3 and checked against its definition, for reflexivity and for transitivity in `tests/test_kind_fit.py`. **Revision 8 done** (2026-10-22): template contexts in packs (`templates/`) and projects (`pernocta/templates/`), referenced as `<owner>:<ID>`; `templates = [{ of, root }]` on elements, ports, connections and invariants; protocols, protocol values and the protocol sort removed, with port `protocol` and `role` and connection `protocol` and `message`. Loading checks entries (only elements are instance roots; template elements don't bind; IDs shared between a project's model and templates are refused) and reports only definite errors inside templates; the mapping and conformance are 4e's. The example project's in-process calls and USGS exchange become project templates with four instance elements, and its SQL, import and CLI connections plain connections; testkit's protocols become templates; spec snippets (now with `# templates/` sections) and schemas rewritten; `tests/test_templates_store.py`. The one flow check that never depended on protocols (a connection's type against its ports') moves to 4e |
 | **4e. Conformance and flow checks** | The mapping: images grouped by root and template record, missing (warning), duplicate or misplaced (error), template cycles (error). Conformance graded as in partial-knowledge §5, as interval containment: kinds, types, `affected_by` relations (with the template's `unmodelled` admitting unmapped inputs), invariant copies at least as strong. Template contexts report definite errors only. A connection's type within its producing port's and graded against its consuming port's |
 | **4f. Invariants** | Kind graphs over ports, through elements' per-kind lists; `no_path` (with `unless_through`) and `no_cycle`, three-valued |
 | **4g. Wiring and tests** | All checks in `load_project`; findings in the spec; the example project and quakelog-shaped fixtures end to end |

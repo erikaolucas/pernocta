@@ -9,7 +9,6 @@ root = ".."
 [packs]
 c4 = "*"
 git = "*"
-http = "*"
 json = "*"
 mermaid = "*"
 messaging = "*"
@@ -17,7 +16,6 @@ pep440 = "*"
 python = "*"
 semver = "*"
 sql = "*"
-ui = "*"
 
 [pack.python]
 include = ["src/**/*.py"]

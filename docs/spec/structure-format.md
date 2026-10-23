@@ -1,14 +1,14 @@
-# Structure model: elements, ports, protocols and relations
+# Structure model: elements, ports, templates and relations
 
 > **Status: the abstract model, revised to the ADRs (2026-10-22).** This document explains
-> the structure layer: what elements, ports, connections, protocols, kinds and invariants
+> the structure layer: what elements, ports, connections, templates, kinds and invariants
 > are, and why. The decisions it rests on are listed in §0 and recorded as ADRs; the
 > concrete file format is [record-format.md](record-format.md); payload types are
 > [types.md](types.md), and the set semantics [partial-knowledge.md](partial-knowledge.md).
 > Where this document and an ADR differ, the ADR holds.
 >
-> The snippets here are pernocta TOML records in canonical form, one `# model/<file>`
-> comment per file they belong in; `tests/test_spec_snippets.py` checks that they load.
+> The snippets here are pernocta TOML records in canonical form, one `# model/<file>` or
+> `# templates/<file>` comment per file they belong in; `tests/test_spec_snippets.py` checks that they load.
 > §11 describes the LikeC4 syntax of the first draft, kept only as history
 > ([ADR 0002](../decisions/0002-structure-format.md)); the LikeC4 example workspace in
 > [`examples/structure-profile/`](examples/structure-profile/) was checked with
@@ -21,11 +21,11 @@
 | D-1 | The structure layer is formal. Natural language lives in the requirements layer. | Review, 2026-10-12 |
 | D-2 | Prose in structure is non-authoritative `notes` metadata, and is **left out of MVP builds entirely**. | Review, 2026-10-13 |
 | D-3 | `forbids` gets both scopes, direct and transitive. **Transitive has priority.** Neither is an MVP feature. | Review, 2026-10-13 |
-| D-4 | Protocol definitions live in pernocta, not in LikeC4. They are imported from standard formats (OpenAPI and others) by translators into one canonical format (§3.5). | Review, 2026-10-13 |
+| D-4 | *(Superseded by D-21: protocols became templates, which are pernocta records.)* Protocol definitions live in pernocta, not in LikeC4. They are imported from standard formats (OpenAPI and others) by translators into one canonical format (§3.5). | Review, 2026-10-13 |
 | D-5 | Lifecycle statuses (planned, development, maintenance, deprecated), permissions and write policies are **out of MVP scope**. Policies will later be customisable per system and per user. | Review, 2026-10-13 |
 | D-6 | Requirements stay Markdown. Structure links to them by reference, and requirements carry reverse links to the elements that implement them (§10). | Review, 2026-10-13 |
 | D-7 | The first-class frontend is a local web app served by the core. See [ADR 0007 (proposed)](../decisions/0007-browser-first-frontend.md). | Review, 2026-10-13 |
-| D-8 | **Ports are never implicit.** An element can present a most general port that supports any protocol. It is the default when two elements are connected without enough information. | Review, 2026-10-13 |
+| D-8 | **Ports are never implicit.** An element can present a most general port that supports any connection. It is the default when two elements are connected without enough information. | Review, 2026-10-13 |
 | D-9 | **Declarations denote sets.** Creating an element, port or connection chooses a set of allowed members; the model is legitimate while some member satisfies every constraint; defaults are non-restrictive. Semantics proposed in [partial-knowledge.md](partial-knowledge.md). | Review, 2026-10-13 |
 | D-10 | Importing existing codebases is deprioritised. pernocta is designed against projects built forward from scratch first (portfolio: quakelog). | Review, 2026-10-13 |
 | D-11 | **No shorthand; structure files are written by pernocta**, in one canonical, fully explicit form ([ADR 0010](../decisions/0010-tool-written-model-files.md)). | Review, 2026-10-13 |
@@ -37,7 +37,8 @@
 | D-17 | *(Superseded by D-18.)* **Three core connection kinds**, `triggers`, `depends` and `abstracts`, as effects in the type system with permission semantics. Each has an **isolation** constraint over paths (A does not cause B, B is independent of A, B does not derive from A). **Ports are one-way.** Everything else is in topic plugins ([ADR 0012](../decisions/0012-core-connection-kinds.md)). Supersedes the `data` family of §7.1 and the three graphs of §4.4 | Review, 2026-10-15 |
 | D-18 | *(Partly superseded by D-19.)* **Connection kinds are a field** (`trigger`, `data`, `unknown`); `abstracts` dropped. **Ports are one-way and single-typed**, and an output port's `affected_by` lists the inputs that may affect it, defaulting to all inputs plus `unmodelled`. **Parents wrap their children:** their ports are derived from children's external connections, they may own ports during top-down modelling, and they don't bind to code. **Isolation** in two forms is a record and is checked in slice 1 ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | Review, 2026-10-16 |
 | D-19 | **Kinds are sets, each a graph; kinds form one restricted type system** (hierarchies with `refines` and `includes`); `affected_by` has a list per kind; isolation is one shape of **invariant** ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | Review, 2026-10-21 |
-| D-20 | **Connections describe themselves; protocols constrain them.** A connection holds its own kinds and payload `type`, and, if it names a protocol, the one `message` it implements. A protocol lists `roles` and `messages` by name and constrains them with `role.<r>` and `message.<m>` tables. Outcomes are values of a message's type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | Review, 2026-10-22 |
+| D-20 | *(Partly superseded by D-21: templates replace protocols.)* **Connections describe themselves; protocols constrain them.** A connection holds its own kinds and payload `type`, and, if it names a protocol, the one `message` it implements. A protocol lists `roles` and `messages` by name and constrains them with `role.<r>` and `message.<m>` tables. Outcomes are values of a message's type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | Review, 2026-10-22 |
+| D-21 | **Templates replace protocols; parents may overlap.** A template is ordinary structure in a template context (a pack's `templates/`, or the project's): an element with its descendants, ports, connections and invariants. Records follow it through `templates = [{ of, root }]`, and conform when each of their intervals lies within the template's. An element may have several parents, so the same template can be instantiated around any group of elements. Element kinds are intervals ([ADR 0017](../decisions/0017-templates.md)) | Review, 2026-10-22 |
 
 ## 1. Purpose and layering
 
@@ -64,11 +65,11 @@
 
 | Concept | What it is | Where it lives |
 |---|---|---|
-| **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | `element` record |
-| **Port** | A named endpoint on an element, one-way and single-typed: it produces or consumes, with kinds, a type, and optionally a protocol and role (§2.3) | `port` record |
-| **Connection** | An edge from a producing port to a consuming one, with its own kinds and payload type; if it names a protocol, it implements one of the protocol's messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | `connection` record |
+| **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), and an element may have several parents ([ADR 0017](../decisions/0017-templates.md)) | `element` record |
+| **Port** | A named endpoint on an element, one-way and single-typed: it produces or consumes, with kinds and a type (§2.3) | `port` record |
+| **Connection** | An edge from a producing port to a consuming one, with its own kinds and payload type ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | `connection` record |
 | **Kind** | A name in a hierarchy, for elements or for connections. A connection kind is a graph: `trigger`, `data`, and kinds from packs ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | `kind` records, from packs and `kinds.toml` |
-| **Protocol** | Constraints on the connections that implement it: its roles and messages, the kinds and types they require (§3) | `protocol` records, from packs and `protocols.toml` |
+| **Template** | Structure that other structure follows: an element with its parts, their ports, connections and invariants. A protocol, a building block or a pattern (§3) | Records in a template context: a pack's `templates/`, or `pernocta/templates/` |
 | **Type source** | A file whose definitions types refer to: OpenAPI, `.proto`, a header, an X-macro manifest, a register map, a JSON Schema ([types.md §5](types.md#5-type-sources)) | A file in the repository, referenced from type expressions |
 | **Invariant** | A property of paths in one kind's graph: no path, or no cycle (§7.3) | `invariant` record |
 
@@ -86,22 +87,25 @@ port matches the role it fills.
 | AADL | component **features** (data, event, access ports) | **connections** | legality rules by component category |
 | Programming languages | a function's parameter types | the type a call site expects | type checking at the call site |
 
-Under this view, **elements are not primitive types that protocols build on.** Element
-kinds and protocols are two independent hierarchies, joined by roles:
+pernocta's third concept is the **template** ([ADR 0017](../decisions/0017-templates.md)).
+A protocol, a building block or a pattern is written as the structure it describes: an element for the whole, an element
+for each role, the ports and connections between them, and invariants over them. Things
+that follow it are its images:
 
-- A **protocol** is defined over abstract *roles* and *messages*. It may require the
-  elements playing a role to have certain kinds (`role.<r>.kinds`, [ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §7): category
-  legality, as in AADL. A shared-state protocol can require its server to be a store.
-- A **connection** needn't implement a protocol at all. When it does, it names the
-  message it implements, and the protocol constrains its kinds and type ([ADR 0016](../decisions/0016-connections-describe-themselves.md)).
-- A **building block** can be *defined* by its ports. A mutex is a resource that offers a
-  lock protocol in the `lockable` role; a queue offers a channel protocol as both `sink`
-  and `source`.
+- **The roles are the template's elements.** An element playing a role is an image of
+  one, and its kinds must lie within that element's kinds: category legality, as in AADL.
+  A shared-state template can require its server to be a store.
+- **The messages are the template's connections.** A connection between two images is an
+  image of one, and its kinds and type must lie within the template connection's.
+- **A connection needn't follow a template at all.** Then it is a custom connection, with
+  its own kinds and type and nothing to conform to ([ADR 0016](../decisions/0016-connections-describe-themselves.md)).
+- **A building block is a template too.** A mutex is a resource with a lock port; a queue
+  has a `sink` and a `source`; MVC is three parts and an invariant (§6).
 
-### 2.3 Ports (named protocol endpoints)
+### 2.3 Ports (named endpoints)
 
 A port says *which* interface of an element a connection uses. It matters when one
-element takes part in several protocols, or in the same protocol several times. Here the
+element takes part in several exchanges, or in the same kind of exchange several times. Here the
 orders API takes orders on `public` and administration on `admin`, both HTTP, and calls
 billing over gRPC. Each port's type points into its type source (types.md §5), and
 `billing` says that only public orders lead to charges:
@@ -125,8 +129,6 @@ element = "E-G1WEB7RQ"
 name = "orders"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "http@1.1" }
-role = { exact = "client" }
 
 [[port]]
 id = "P-G3PBC8KD"
@@ -134,8 +136,6 @@ element = "E-G2APQ4TM"
 name = "public"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "http@1.1" }
-role = { exact = "server" }
 type = { exact = "openapi:@api/public.yaml#/components/schemas/OrderRequest" }
 
 [[port]]
@@ -144,8 +144,6 @@ element = "E-G2APQ4TM"
 name = "admin"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "http@1.1" }
-role = { exact = "server" }
 type = { exact = "openapi:@api/admin.yaml#/components/schemas/AdminRequest" }
 
 [[port]]
@@ -154,8 +152,6 @@ element = "E-G2APQ4TM"
 name = "billing"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "grpc@1" }
-role = { exact = "client" }
 type = { exact = "protobuf:@proto/billing.proto#billing.ChargeRequest" }
 affected_by.data = [
   "P-G3PBC8KD",
@@ -170,92 +166,199 @@ id = "C-G1WPH3ZT"
 from = "P-G1QRD5XN"
 to = "P-G3PBC8KD"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "http@1.1" }
-message = "request"
 ```
 
 Without ports, a connection from `web` to `orders_api` can't say whether the public or the
-admin API is meant. With them, the checker can verify that the connection's protocol,
-message and kinds agree with both ports', and that `public` is bound to code serving
-`api/public.yaml`.
+admin API is meant. With them, the checker can verify that the connection's kinds and type
+agree with both ports', and that `public` is bound to code serving `api/public.yaml`. That
+the exchanges are HTTP and gRPC would come from templates in those packs (§3), which the
+ports and connections would follow.
 Ports are one-way ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), so the HTTP
 responses travel on data ports in the other direction; they are left out here.
 
 **Ports are always explicit (D-8).** Every connection attaches to a port at each end. The
-*most general port* (nothing declared: any protocol, role, kinds or payload possible) is
+*most general port* (nothing declared: any kinds or payload possible) is
 the default when a user
 connects two elements without saying more, and each such connection gets its own fresh
 general port at each end (partial-knowledge.md, PT1–PT4). Binding an element to code
-narrows its ports to the real interface, which in turn constrains the protocols its
-connections can use. Views can still hide ports: a parent shows exactly the connections
+narrows its ports to the real interface, which in turn constrains the connections they
+can take part in. Views can still hide ports: a parent shows exactly the connections
 that leave it (record-format §3.9).
 
 Examples A–H in the workspace still connect elements directly, from before D-8 and D-11.
 They must be rewritten with explicit ports once pernocta's writer exists, and are kept for
 now only to illustrate relation kinds.
 
-## 3. Protocols
+## 3. Templates
 
-### 3.1 A protocol constrains connections
+### 3.1 A template is structure
 
-A protocol is a set of **roles** and **messages**, and the constraints a connection must
-meet to implement one of its messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)). An HTTP exchange is a request, then a
-response; a call is its arguments, then its result. That ordering is part of the protocol.
+A protocol is a small piece of structure: roles that exchange messages in some order. A
+building block is too: a queue is a sink and a source; MVC is three parts that may not
+depend on each other in certain ways. pernocta writes each as **the structure itself**
+([ADR 0017](../decisions/0017-templates.md)): ordinary element, port, connection and invariant records, in a template context
+of their own (record-format §3.5).
 
-| Field | Content |
+| A protocol's | is, in a template |
 |---|---|
-| `name` | A registry name, owner first, with its version (`python.call@3.12`, `http@1.1`); see [record-format.md §2.1](record-format.md#21-ids-names-and-references) |
-| `refines` | The protocol it refines, if any. There are no core roots |
-| `over` | Stacking: `grpc` over `http@2` over `tls` over `tcp` |
-| `version_scheme`, `compatibility` | How versions are ordered, and how the two sides' versions compare: `exact`, `semver`, `range` |
-| `roles` | Role names |
-| `role.<r>` | What elements in the role must be: their `kinds` |
-| `messages` | Message names |
-| `message.<m>` | What connections implementing the message must be: they run `from` one role `to` another, have its `kinds` (a request is `data` and `trigger`), and carry a payload that fits its `type` (often abstract, [types.md](types.md)) |
-| `sequence` | The allowed orders of messages: a sequence, choice or repetition. For example `request · response`, or `open · data* · close`. Close to multiparty session types (Scribble), §13 |
+| name and version | the template root: an element, with its `version` |
+| roles | the root's children, with the `kinds` the elements playing them must have |
+| messages | connections between the children's ports, with the `kinds` and `type` each implementing connection must lie within (a request is `data` and `trigger`; its type is often abstract, [types.md](types.md)) |
+| what one side's output depends on | `affected_by` on the template's ports |
+| what may never happen | invariants over the template's elements and ports |
+| the order of messages | deferred: a sequence over the template's connections |
 
-Calling conventions (static or dynamic typing, fixed or variadic arity) and media
-(in-process, network, bus) are the business of the packs that define each protocol,
-through its `refines`, `over` and the kinds and types of its messages.
+Templates come from packs (a `python` pack's call, an `http` pack's exchange) or from the
+project. Calling conventions (static or dynamic typing, fixed or variadic arity) and media
+(in-process, network, bus) are the business of the packs that define them, through the
+kinds and types of their templates. What one protocol carries over another (TCP over IP)
+is said by connections' types.
 
-### 3.2 One connection, one message
+### 3.2 Instances
 
-Ports are one-way, so each connection carries one message of an exchange: a request and
-its reply are two connections, each naming its message ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0016](../decisions/0016-connections-describe-themselves.md)). The message's
-type covers every outcome: a reply that can succeed, refuse or fail is one message whose
-type includes all three, not three messages. The order of messages lives once, in the
-protocol's `sequence`.
+A group of elements follows a template by being its **instance**: an instance root (an
+element whose `templates` names the template root) and, inside it, an image of each
+template record. Every image names the template record it follows and the instance root,
+so the mapping is explicit and checked record by record (record-format §3.5).
 
-Which reply answers which request isn't recorded in v1. With the message names, the
-protocol still says how the exchange maps onto the graphs: which connection causes the
-other side to act, and which carries data back.
+- **Containment may overlap.** The images of a template's roles are children of the
+  instance root, as well as of whatever else contains them. When A, B and C each talk to
+  the other two, three instance roots wrap the three pairs ([ADR 0017](../decisions/0017-templates.md) §7).
+- **An image conforms** when each of its intervals lies within its template's: its kinds
+  and type, an output's `affected_by`, an invariant's strength. An element may follow
+  several templates (a client in a client-server exchange that is also a browser), and
+  conforms to each.
+- **Extras are allowed:** an instance may have more parts, ports and connections than its
+  template. A missing image is a warning, since an instance may be incomplete (P9).
+- **Using a template** writes the instance in full, with `templates` entries to conform
+  to it, or without them as a starting point.
+
+**One connection, one message.** Ports are one-way, so a request and its reply are two
+connections, each an image of its own template connection ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0016](../decisions/0016-connections-describe-themselves.md)). A reply that
+can succeed, refuse or fail is one connection whose type includes all three outcomes, not
+three connections. Which reply answers which request isn't recorded in v1.
 
 ### 3.3 Two roles or more
 
-A connection has exactly two ends: a producing port and a consuming one. A two-role
-protocol flowing one way is one connection; a request and its reply are two (ADR 0013).
-With three or more roles, or when the reply goes to a different element than the
-requester, v1 records one connection per flow: each port names its role, and each
-connection the message it implements. Here a
-checkout asks a fraud scorer for a score over AMQP, and the score goes to a separate
-listener:
+A connection has exactly two ends: a producing port and a consuming one. A template with
+three or more roles is no different: each flow is one connection. Here a checkout asks a
+fraud scorer for a score, and the score goes to a separate listener. The project's
+template `request_reply` has three roles, and the instance root `scoring` wraps the three
+participants:
 
 ```toml
+# templates/elements.toml
+[[element]]
+id = "E-H5RRT000"
+name = "request_reply"
+
+[[element]]
+id = "E-H5RRT001"
+name = "requester"
+parents = [
+  "E-H5RRT000",
+]
+
+[[element]]
+id = "E-H5RRT002"
+name = "responder"
+parents = [
+  "E-H5RRT000",
+]
+
+[[element]]
+id = "E-H5RRT003"
+name = "reply_consumer"
+parents = [
+  "E-H5RRT000",
+]
+
+# templates/ports.toml
+[[port]]
+id = "P-H5RRT001"
+element = "E-H5RRT001"
+name = "request"
+direction = "produces"
+kinds = { must = ["data", "trigger"] }
+
+[[port]]
+id = "P-H5RRT002"
+element = "E-H5RRT002"
+name = "request"
+direction = "consumes"
+kinds = { must = ["data", "trigger"] }
+
+[[port]]
+id = "P-H5RRT003"
+element = "E-H5RRT002"
+name = "reply"
+direction = "produces"
+kinds = { must = ["data"] }
+affected_by.data = [
+  "P-H5RRT002",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-H5RRT004"
+element = "E-H5RRT003"
+name = "reply"
+direction = "consumes"
+kinds = { must = ["data"] }
+
+# templates/connections.toml
+[[connection]]
+id = "C-H5RRT001"
+from = "P-H5RRT001"
+to = "P-H5RRT002"
+kinds = { must = ["data", "trigger"] }
+
+[[connection]]
+id = "C-H5RRT002"
+from = "P-H5RRT003"
+to = "P-H5RRT004"
+kinds = { must = ["data"] }
+
 # model/elements.toml
 [[element]]
 id = "E-H1CHK6MA"
 kinds = { exact = ["c4.component"] }
 name = "checkout"
+parents = [
+  "E-H4SCRNG0",
+]
+templates = [
+  { of = "custom:E-H5RRT001", root = "E-H4SCRNG0" },
+]
 
 [[element]]
 id = "E-H2FRD3QS"
 kinds = { exact = ["c4.component"] }
 name = "fraud_scorer"
+parents = [
+  "E-H4SCRNG0",
+]
+templates = [
+  { of = "custom:E-H5RRT002", root = "E-H4SCRNG0" },
+]
 
 [[element]]
 id = "E-H3SC0RE5"
 kinds = { exact = ["c4.component"] }
 name = "score_listener"
+parents = [
+  "E-H4SCRNG0",
+]
+templates = [
+  { of = "custom:E-H5RRT003", root = "E-H4SCRNG0" },
+]
+
+[[element]]
+id = "E-H4SCRNG0"
+name = "scoring"
+templates = [
+  { of = "custom:E-H5RRT000" },
+]
 
 # model/ports.toml
 [[port]]
@@ -264,9 +367,10 @@ element = "E-H1CHK6MA"
 name = "score_requests"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-role = { exact = "requester" }
 type = { exact = "avro:@schemas/score.avsc#ScoreRequest" }
+templates = [
+  { of = "custom:P-H5RRT001", root = "E-H4SCRNG0" },
+]
 
 [[port]]
 id = "P-H2REQ4KT"
@@ -274,8 +378,9 @@ element = "E-H2FRD3QS"
 name = "requests"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-role = { exact = "responder" }
+templates = [
+  { of = "custom:P-H5RRT002", root = "E-H4SCRNG0" },
+]
 
 [[port]]
 id = "P-H2SCR9WD"
@@ -283,9 +388,10 @@ element = "E-H2FRD3QS"
 name = "scores"
 direction = "produces"
 kinds = { exact = ["data"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-role = { exact = "responder" }
 type = { exact = "avro:@schemas/score.avsc#Score" }
+templates = [
+  { of = "custom:P-H5RRT003", root = "E-H4SCRNG0" },
+]
 affected_by.data = [
   "P-H2REQ4KT",
 ]
@@ -296,8 +402,9 @@ element = "E-H3SC0RE5"
 name = "scores"
 direction = "consumes"
 kinds = { exact = ["data"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-role = { exact = "reply_consumer" }
+templates = [
+  { of = "custom:P-H5RRT004", root = "E-H4SCRNG0" },
+]
 
 # model/connections.toml
 [[connection]]
@@ -305,49 +412,50 @@ id = "C-H1REQ8JX"
 from = "P-H1REQ7NB"
 to = "P-H2REQ4KT"
 kinds = { exact = ["data", "trigger"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-message = "request"
+templates = [
+  { of = "custom:C-H5RRT001", root = "E-H4SCRNG0" },
+]
 
 [[connection]]
 id = "C-H2SCR5PV"
 from = "P-H2SCR9WD"
 to = "P-H3SCR2MG"
 kinds = { exact = ["data"] }
-protocol = { exact = "amqp.request_reply@0.9.1" }
-message = "reply"
+templates = [
+  { of = "custom:C-H5RRT002", root = "E-H4SCRNG0" },
+]
 ```
 
-That the two connections belong to one exchange isn't recorded yet. A **reified
-connector**, an element of its own that each participant joins in its role
-(`plays-role`), is deferred (record-format §11). Pub/sub topics, buses with many devices,
-and the composite building blocks (MVC, §6) will use the same mechanism.
+The instance root records that the two connections belong to one exchange, which the
+first draft needed a separate connector element for. Pub/sub topics, buses
+with many devices, and the composite building blocks (§6) use the same mechanism.
 
 ### 3.4 Calling conventions, standard protocols and custom connections
 
-| Situation | Protocol name | Type source |
+| Situation | Structure: a template from | Types: from |
 |---|---|---|
-| C ABI on x86-64 Linux | `c.call.sysv_x86_64` | header |
-| wasm host import (mtbf) | `wasm.host_import@1` | X-macro manifest |
-| Python call, needs positional-only params | `python.call@>=3.8` | the function's own signature |
-| HTTP API | `http@1.1` over `tls@1.3` | OpenAPI |
-| gRPC | `grpc@1` | `.proto` |
-| SQL | `sql.postgres@16` | DDL |
-| I²C | `i2c@400k` | register map |
-| Project-defined | `custom.<name>` | as its definition says |
-| A connection no protocol describes | none: a custom connection | its own `type` |
+| C ABI on x86-64 Linux | a C pack's call | a header |
+| wasm host import (mtbf) | a wasm pack's host import | an X-macro manifest |
+| Python call, needing positional-only parameters | a Python pack's call; the element's `language_version` says which Pythons | the function's own signature |
+| HTTP API | an HTTP pack's exchange | OpenAPI |
+| gRPC | a gRPC pack's call | `.proto` |
+| SQL | a SQL pack's client and server | DDL |
+| I²C | an I²C pack's bus | a register map |
+| Project-defined | the project's `templates/` | as its records say |
+| A connection no template describes | none: a custom connection | its own `type` |
 
-### 3.5 Representation: protocol records and type sources (D-4)
+### 3.5 Representation: templates and type sources
 
-Protocols are pernocta records (record-format §3.5), from packs or the project. Their
-messages' shapes are types, and types refer into type sources: OpenAPI, `.proto`, JSON
-Schema, SQL DDL, C headers ([ADR 0011](../decisions/0011-type-sources.md)). So the formats
-that describe shapes are read as they are, by the packs whose domains understand them, and
-no format is translated wholesale into another.
+Templates are pernocta records, from packs or the project. Their messages' shapes are
+types, and types refer into type sources: OpenAPI, `.proto`, JSON Schema, SQL DDL, C
+headers ([ADR 0011](../decisions/0011-type-sources.md)). So the formats that describe shapes
+are read as they are, by the packs whose domains understand them, and no format is
+translated wholesale into another.
 
-What the records add is what those formats lack: roles, message kinds, ordering, and
-stacking. A pack may later translate a standard's operations into protocol records, for
-example an AsyncAPI document's operations into messages. The formats worth reading that
-way:
+What templates add is what those formats lack: roles as elements, message kinds, what
+depends on what, and invariants. A pack may later translate a standard's operations into
+templates, for example an AsyncAPI document's operations into connections. The formats
+worth reading that way:
 
 | Format | Covers well | Lacks |
 |---|---|---|
@@ -378,8 +486,9 @@ mtbf showed both splits matter in practice. R-0A5B (layering) is a rule about
 
 **A depends on B** when A can't be built, linked, loaded, tested or developed unless B is
 present. It holds even if the code never runs. It is modelled as a `data` connection from
-the provider to the dependant, under an import, link or include protocol from a pack (or a
-dependency kind a pack defines), at the level of detail that matters for the system. Dependencies in code (imports,
+the provider to the dependant, following an import, link or include template from a pack
+(or of a dependency kind a pack defines), at the level of detail that matters for the
+system. Dependencies in code (imports,
 `#include`s, link lines, package manifests) are also *extracted* into the index, and
 checked against the authored ones.
 
@@ -420,7 +529,7 @@ and of every kind those refine. Paths continue through an element only along its
 | `data` (information flow) | a connection of kind `data` goes from a to b | Can information from a reach b? (confidentiality, provenance, the R-E1FS kind of rule) |
 | `trigger` (initiation) | a connection of kind `trigger` goes from a to b | Who causes work to happen? (failure and load propagation, polling versus push) |
 | a waiting kind, from a pack | a connection a waits for goes from b to a | Who blocks on whom? (deadlock, latency, real-time rules such as "an interrupt handler never waits") |
-| a dependency kind or protocol, from a pack | a goes into building, linking or loading b | What must exist for b to be built or loaded? |
+| a dependency kind, from a pack | a goes into building, linking or loading b | What must exist for b to be built or loaded? |
 
 Graphs are related by what one connection is: a call's request is `data` and `trigger`; its
 reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment
@@ -450,24 +559,26 @@ the C4 model, and topic packs for the rest:
 |---|---|
 | `c4.person`, `c4.software_system`, `c4.container`, `c4.component`, `c4.code` | C4's people and levels: the systems and the parts they are made of |
 | an external | Outside the model's control: service, library, device |
-| an interface | A named set of operations offered under a protocol |
+| an interface | A named set of operations, offered through ports |
 | a data type | A data type, schema or class (language packs map constructs here) |
 | a state machine | States, events, transitions; its definition is a type source (e.g. SCXML) |
 | a store | Data at rest |
 | a resource | Something finite: bus, core, pool, port number, licence seat (`capacity`) |
 | a context | An execution context: process, thread, task, event loop, interrupt |
 
-Ports are not a kind: they are records of their own (§2.3). Connectors with three or more
-roles are deferred (§3.3).
+Ports are not a kind: they are records of their own (§2.3). An element's `kinds` are an
+interval, like a connection's ([ADR 0017](../decisions/0017-templates.md) §4), so a template can say what its roles' elements
+must be at least, and at most.
 
 ## 6. Building blocks
 
-A building block is a pre-made, best-practice kind that refines one or more base kinds.
-Following P11, each is defined by: what it refines; its roles; required attributes;
-invariants; implied relations and constraints; a verification method; and optionally an
-external tool. Building blocks come from packs ([ADR 0014](../decisions/0014-packs.md)):
-refinement and attribute declarations are `kind` records ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)); verification that data
-can't express will be pack code, once it has a declaring record.
+A building block is a pre-made, best-practice piece of structure. Following P11, each is
+defined by: what it is; its parts and roles; required attributes; invariants; implied
+relations and constraints; a verification method; and optionally an external tool.
+Building blocks come from packs ([ADR 0014](../decisions/0014-packs.md)), as two kinds of
+record: a `kind` names what something is, with its refinements and attribute declarations
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)); a template gives its parts, ports, connections and invariants ([ADR 0017](../decisions/0017-templates.md)).
+Verification that data can't express will be pack code, once it has a declaring record.
 
 | Level | Examples |
 |---|---|
@@ -475,25 +586,25 @@ can't express will be pack code, once it has a declaring record.
 | Behavioural | `state_machine`, `actor` (mailbox), `observer`, `command`, `circuit_breaker` |
 | Concurrency / resource | `mutex`, `semaphore`, `rw_lock`, `queue`, `pool`, `rate_limiter`, `scheduler`, `lease` |
 
-- **Composite blocks bind roles with `plays-role`**, like connectors (§3.3).
-- **Patterns compile to invariants.** `mvc` implies that the model doesn't depend on the
-  view: a `no_path` invariant over a dependency kind.
+- **Composite blocks are instances** of their templates, like any protocol (§3.2).
+- **Patterns carry invariants.** The `mvc` template's model doesn't depend on its view: a
+  `no_path` invariant over a dependency kind, copied into every instance.
 - **Never forced (S3).** Re-kinding upwards towards `unit` is always allowed. Re-kinding
   downwards is checked against the block's invariants.
 
 ## 7. Connection kinds and families
 
 Every connection has a set of **kinds**, each of which is a graph it belongs to
-([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3), and a **protocol** that says how it works. The core defines
-the kinds `trigger` and `data` and no protocols; packs define further kinds. Abstract protocols, and the
-concrete ones that refine them (`python.call`, `http`, `sql.sqlite`, …), come from topic
-packs, each organised around one idea.
+([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3), and may follow a **template** that says how it works (§3). The core defines
+the kinds `trigger` and `data` and no templates; packs define further kinds, and templates
+of their own (a Python call, an HTTP exchange, an SQL session), each pack organised around
+one idea.
 
 ### 7.1 Families a topic pack might define
 
-For example, a messaging pack could define these abstract protocols:
+For example, a messaging pack could define templates for these exchanges:
 
-| Abstract protocol | Typical sequence |
+| Exchange | Typical sequence of its connections |
 |---|---|
 | `call` | call · (return \| raise) |
 | `message` | message (one-way) |
@@ -501,20 +612,21 @@ For example, a messaging pack could define these abstract protocols:
 | `shared_state` | read: query · rows; write: write · ack |
 | `signal` | event (no payload) |
 
-A connection implementing one of these names the message, carries its own `type`, and may
-have `phase` and attributes (timing: `timeout_ms`, `period_ms`, `deadline_ms`).
+A connection following one of these is an image of one of its connections, carries its own
+`type`, and may have `phase` and attributes (timing: `timeout_ms`, `period_ms`,
+`deadline_ms`).
 
 ### 7.2 Dependencies
 
 Imports, links, includes, and build, test or development requirements are `data`
 connections from the provider to the dependant (the example project's pydantic import is
-one); a topic pack for build and development dependencies defines their protocols. The other structural uses first listed for the old `depends-on` and relation
+one); a topic pack for build and development dependencies defines their templates. The
+other structural uses first listed for the old `depends-on` and relation
 kinds (`owns`, `allocated_to`, `specializes`, `instantiates`, `produces`,
 `derives_from`, `replaces`) are connection kinds, defined in a pack when each is first
 needed.
 
-Connectors with three or more roles bind participants with `plays_role` (§3.3); that is
-deferred.
+Exchanges with three or more roles are templates with three or more children (§3.3).
 
 ### 7.3 Constraint relations (not MVP, D-3)
 
@@ -575,8 +687,6 @@ element = "E-F1ATH5KN"
 name = "packed"
 direction = "produces"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-role = { exact = "writer" }
 
 [[port]]
 id = "P-F2AST9GH"
@@ -584,8 +694,6 @@ element = "E-F2RTM8QW"
 name = "assets"
 direction = "consumes"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-role = { exact = "reader" }
 
 [[port]]
 id = "P-F3AST7TB"
@@ -593,8 +701,6 @@ element = "E-F3VAT4PJ"
 name = "assets"
 direction = "produces"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-role = { exact = "file" }
 affected_by.data = [
   "P-F3PCK2NV",
 ]
@@ -605,8 +711,6 @@ element = "E-F3VAT4PJ"
 name = "packed"
 direction = "consumes"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-role = { exact = "file" }
 
 # model/connections.toml
 [[connection]]
@@ -614,8 +718,6 @@ id = "C-F1PCK3WM"
 from = "P-F1PCK6RS"
 to = "P-F3PCK2NV"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-message = "write"
 phase = "build"
 
 [[connection]]
@@ -623,8 +725,6 @@ id = "C-F2AST6KD"
 from = "P-F3AST7TB"
 to = "P-F2AST9GH"
 kinds = { exact = ["data"] }
-protocol = { exact = "fs.file@1" }
-message = "read"
 phase = "run"
 
 # model/invariants.toml
@@ -803,20 +903,20 @@ Requirement links add RL2 and RL3 (§10).
 | ACME / Wright | Ports, roles, attachments; connectors as first-class types |
 | Multiparty session types / Scribble | Roles and message ordering, projected to each participant |
 | SEI Views and Beyond; Kruchten 4+1 | Static, runtime and allocation views (§4.1) |
-| AsyncAPI, Smithy, TypeSpec, WIT | Formats packs may read or translate into protocols (§3.5) |
+| AsyncAPI, Smithy, TypeSpec, WIT | Formats packs may read or translate into templates (§3.5) |
 
 ## 14. Open questions
 
-1. ~~Canonical protocol format~~ **Decided:** protocol records, with shapes in type
-   sources (§3.5, ADR 0016). Open: which standards packs should translate into protocols
-   first.
+1. ~~Canonical protocol format~~ **Decided:** templates, with shapes in type sources (§3,
+   ADR 0017). Open: which standards packs should translate into templates first.
 2. **Set semantics.** See the open questions in
    [partial-knowledge.md](partial-knowledge.md#10-open-questions).
 3. **Code units versus runtime instances.** One element for both (C4-style, current), or
    separate module and instance elements, so that the dependency graph and the interaction
    graphs have different node sets?
-4. **Sequence notation.** Is a regular-expression-like sequence enough (`request ·
-   (response | error)`), or do protocols need full state machines (TCP, TLS handshakes)?
+4. **Sequence notation** (deferred, ADR 0017 §8). Is a regular-expression-like sequence
+   over a template's connections enough (`request · (response | error)`), or do some
+   exchanges need full state machines (TCP, TLS handshakes)?
 5. **Phases.** Connections and elements both have phases. Is that enough to formalise
    build-time versus run-time rules, together with invariants?
 6. **Trust boundaries.** Should contexts have trust zones, and should crossings declare
