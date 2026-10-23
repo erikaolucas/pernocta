@@ -1,0 +1,11 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[kind]]
+name = "python.distribution"
+applies_to = [
+  "element",
+]
+refines = [
+  "c4.software_system",
+]
+description = "An installable distribution, such as one on PyPI."

@@ -1,0 +1,7 @@
+# A stand-in for a real pack, for pernocta's end-to-end tests.
+format = 1
+id = "pep440"
+version = "0.1.0"
+title = "PEP 440 versions (test stand-in)"
+description = "Only the names the example project uses."
+license = "MIT"

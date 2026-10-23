@@ -1,0 +1,10 @@
+# A stand-in for a real pack, for pernocta's end-to-end tests.
+format = 1
+id = "python"
+version = "0.1.0"
+title = "Python (test stand-in)"
+description = "Only the names the example project uses."
+license = "MIT"
+
+[requires]
+c4 = ">=0.1.0 <1.0.0"

@@ -82,7 +82,8 @@ The canonical text is produced by the core:
 - `, ` inside braces
 - no space before `*`; a domain value under `*` is parenthesised
 - atoms in their domain's canonical rendering
-- union and intersection members sorted by their canonical text
+- union and intersection members sorted by their canonical text, nested ones flattened
+- absorption applied: `a & (a | b)` is written `a`, and `a | (a & b)` is written `a`
 
 ### 2.3 Subtyping (three-valued, P14)
 

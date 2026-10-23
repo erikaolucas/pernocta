@@ -98,6 +98,8 @@ def union(*members: TypeExpr) -> TypeExpr:
                 flat |= inner
             case _:
                 flat.add(member)
+    # Absorption: a | (a & b) is a.
+    flat = {m for m in flat if not (isinstance(m, Intersection) and m.members & (flat - {m}))}
     if not flat:
         return NOTHING
     if len(flat) == 1:
@@ -117,6 +119,8 @@ def intersection(*members: TypeExpr) -> TypeExpr:
                 flat |= inner
             case _:
                 flat.add(member)
+    # Absorption: a & (a | b) is a.
+    flat = {m for m in flat if not (isinstance(m, Union) and m.members & (flat - {m}))}
     if not flat:
         return ANY
     if len(flat) == 1:

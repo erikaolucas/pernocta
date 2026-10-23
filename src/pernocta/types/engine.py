@@ -240,6 +240,14 @@ class TypeEngine:
     def _leq(self, a: TypeExpr, b: TypeExpr, seen: frozenset[str]) -> Verdict:
         if a == b:
             return YES
+        # A member of a union lies within it, and an intersection within each of its
+        # members, whatever the members mean: decided before expanding anything.
+        if isinstance(b, Union) and (
+            a in b.members or (isinstance(a, Union) and a.members <= b.members)
+        ):
+            return YES
+        if isinstance(a, Intersection) and b in a.members:
+            return YES
         expanded_a, expanded_b = self._expand(a, seen), self._expand(b, seen)
         if isinstance(expanded_a, Verdict):
             return expanded_a

@@ -19,7 +19,9 @@
 >
 > A complete example is in [`examples/records/pernocta/`](examples/records/pernocta/): a
 > slice of quakelog. pernocta's store loads it with no findings and re-renders every model
-> file byte for byte (`tests/test_store_example.py`). The TOML excerpts in §4 are copied
+> file byte for byte (`tests/test_store_example.py`). With data-only stand-ins for its
+> packs (`tests/packs/quakelog/`), every check runs on it end to end
+> (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):

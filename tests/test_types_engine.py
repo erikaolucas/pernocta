@@ -282,3 +282,16 @@ def test_emptiness_is_sound(a: TypeExpr) -> None:
         assert not meaning(a), f"engine said empty: {render(a)}"
     if verdict.no:
         assert meaning(a), f"engine said non-empty: {render(a)}"
+
+
+def test_absorption_and_members() -> None:
+    # Lattice laws, applied when building: a & (a | b) is a, and a | (a & b) is a.
+    a, b = parse_type("request"), parse_type("widget")
+    assert intersection(a, union(a, b)) == a
+    assert union(a, intersection(a, b)) == a
+    # A member lies within its union, and an intersection within its members, even where
+    # the member can't be expanded (an unknown name, a domain nobody provides).
+    assert leq("widget", "widget | request") is Answer.YES
+    assert leq("yaml:x | widget", "yaml:x | widget | request") is Answer.YES
+    assert leq("yaml:x & request", "yaml:x") is Answer.YES
+    assert leq("yaml:x", "widget | request") is Answer.UNKNOWN

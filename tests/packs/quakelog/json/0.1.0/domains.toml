@@ -1,0 +1,9 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[domain]]
+name = "json"
+capabilities = [
+  "set",
+  "type_source",
+]
+description = "JSON values; JSON Schemas."

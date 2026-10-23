@@ -1,0 +1,36 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[kind]]
+name = "c4.code"
+applies_to = [
+  "element",
+]
+description = "A class, function or module."
+
+[[kind]]
+name = "c4.component"
+applies_to = [
+  "element",
+]
+description = "A part of a container."
+
+[[kind]]
+name = "c4.container"
+applies_to = [
+  "element",
+]
+description = "A separately running or deployed part."
+
+[[kind]]
+name = "c4.person"
+applies_to = [
+  "element",
+]
+description = "A person who uses a system."
+
+[[kind]]
+name = "c4.software_system"
+applies_to = [
+  "element",
+]
+description = "A system: the highest level."
