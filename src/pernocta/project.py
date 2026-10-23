@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pernocta.check.invariants import invariant_findings
 from pernocta.check.kinds import kind_findings
 from pernocta.check.templates import template_findings
 from pernocta.registry import Registry, assemble
@@ -72,6 +73,7 @@ def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectRe
     findings.extend(registry.findings)
     findings.extend(kind_findings(project, registry.registry))
     findings.extend(template_findings(project, registry.registry))
+    findings.extend(invariant_findings(project, registry.registry))
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
     return ProjectResult(project, tuple(packs), registry.registry, ordered)
 

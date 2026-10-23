@@ -526,6 +526,22 @@ are never filtered by type.
   independent of A". With `unless_through` it is `only-via`.
 - `no_cycle` over a waiting kind is deadlock freedom.
 
+**How an invariant is checked** (finding G10, §6). Paths run over ports: along a
+connection that is definitely or possibly an edge of the kind's graph, and through an
+element from an input to an output that the output's `affected_by` lists for the kind, or
+for kinds refining it, permit (an absent list permits every input). An input a parent owns
+may reach every output its children provide (§3.9). Paths through `unless_through` don't
+count. Then:
+- **No path:** the invariant holds.
+- **A definite connection running straight from `from` to `to`:** it is violated (error).
+- **Any other path:** it may be violated (warning). Lists are upper bounds, so a path
+  through an element is only ever possible; a definite violation through one needs
+  definite information, such as dependencies extracted from code (ADR 0017 §5). A
+  `no_cycle` violation therefore can't be definite yet.
+
+The finding shows the shortest such path. Inside template contexts only violations are
+reported (§3.5).
+
 ### 3.9 Ports of parents (derived)
 
 A port is stored once, with one owning `element`. Which other elements expose it is derived,
@@ -702,6 +718,7 @@ Two outcomes are distinguished:
 | An image's type that doesn't lie within its template's | finding **G6** |
 | An image's output that may be affected by more than its template's allows | finding **G7** (warning: lists are upper bounds, so never an error) |
 | An invariant's copy weaker than its template | finding **G8** (error severity; warning where whether its kind is broader is unknown) |
+| An invariant violated, or possibly violated (§3.8) | finding **G10**: error when a definite connection runs straight from `from` to `to`; otherwise a warning, with the path |
 | A connection's type against its ports' types (types.md §4): what the producing port may produce, and what the consuming port accepts. An absent connection type is derived from the producing port's, met with its template connection's if it follows one | finding **G9**: impossible is an error, a known mismatch a warning, a possible mismatch a warning, or info when the doubt is an open decision |
 | Inside a template context: any finding above of error severity, located in `templates/` | as above; findings of lower severity are not reported there (§3.5) |
 | A name, domain value, type reference or binding from a pack that isn't available, or whose domain isn't implemented | no finding of its own: it is *unknown* (P14), and the pack's K2 or the capability's K11 says why |

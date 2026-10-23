@@ -12,7 +12,7 @@ expressions and set domains; packs, registry and core vocabulary); step 4 (kinds
 checks and invariants) in progress, with 4a (record-format revision 5) and 4b (kind checks)
 done, 4d (record-format revisions 7 and 8: ADR 0017's several parents, element kinds and
 templates, with protocols removed) done, and 4e (template mapping, conformance and flow
-checks) done; 4f (invariants) next; see
+checks) and 4f (invariants) done; 4g (wiring and end-to-end tests) next; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
