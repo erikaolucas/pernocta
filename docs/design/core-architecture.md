@@ -65,7 +65,7 @@ src/pernocta/
   index/        # SQLite cache (derived, rebuildable)
   link/         # bindings → code, most-specific-wins, derived states (planned, unmapped, …)
   check/        # findings: D1–D8, F*, graded set checks
-  api.py        # the one core API used by cli/ and mcp/
+  api/          # the one core API used by cli/ and mcp/ (api.md)
   cli/          # `pernocta …`
   mcp/          # MCP server (official Python SDK)
 packs/
@@ -162,7 +162,7 @@ Rules for the core:
 | Requirement front matter | `ruamel.yaml` (round-trip, keeps formatting; users edit requirements by hand) | yes |
 | Index | `sqlite3` (stdlib) | yes |
 | MCP | the official `mcp` Python SDK | yes |
-| CLI | `argparse` (stdlib) at first | yes |
+| CLI | Click: one small pure-Python dependency, fast to start (the git hooks run it), explicit decorators that type-check under strict pyright, and `CliRunner` for tests. Typer is Click underneath, so moving later stays cheap (project owner, 2026-10-22) | yes |
 | Icons | `defusedxml` (parses SVG without DTDs or entity expansion) | yes |
 | Packs directory | `platformdirs` | yes (step 3f) |
 | Pack resolution | `resolvelib`, the resolver pip uses | yes (step 3f) |
@@ -183,7 +183,7 @@ the testkit pack. The first fixture is the spec's example project
 | **2. Type expressions and set domains** | Three-valued verdicts with reasons; the domain interface; the generic finite-poset and range domains; intervals `[must, may]`, `unify` and the four grades; the type-expression parser, canonical text, named types, and sound three-valued subtyping and emptiness | **Done** (2026-10-15). `src/pernocta/sets/`, `src/pernocta/types/`; 51 tests, including lattice laws, range sets against brute-force membership, and engine soundness against an explicit model of values |
 | **3. Packs, registry and core vocabulary** | See the plan below | **Done** (2026-10-20). `src/pernocta/vocabulary.py`, `semver.py`, `project.py`, `packapi/`, `registry/`, and pack loading in `store/`; 133 new tests across 3a–3h (237 in all) |
 | **4. Kinds, graded checks and invariants** | See the plan below ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md), [ADR 0016](../decisions/0016-connections-describe-themselves.md), [ADR 0017](../decisions/0017-templates.md), [ADR 0018](../decisions/0018-affected-by-lists-are-exact.md)) | **Done** (2026-10-22): 4a–4g; 293 tests in all |
-| **5. CLI** | `pernocta check [--format text\|json]`, `pernocta show <id or path>` | |
+| **5. CLI** | The core API, version 0 ([api.md](../spec/api.md)): sessions, references, `init`, `check`, `get`, `list`, `format`, `lock`, `packs`, results with `"api": 0`, errors; then the CLI over it ([cli.md](../spec/cli.md)): `init`, `check`, `show`, `format`, `pack lock`, `pack list`, on Click | **Done** (2026-10-23): `src/pernocta/api/` (sessions, references, the operations, results with `"api": 0`, errors) and `src/pernocta/cli/` on Click, installed as `pernocta`; `tests/test_api.py` and `tests/test_cli.py`. Slice 1 is complete |
 
 ### Step 3 plan
 
@@ -265,7 +265,7 @@ for core slice 1.
 1. ~~Source of truth~~ Resolved (ADR 0001, ADR 0002).
 2. ~~Phase 1 exit criteria~~ Resolved (§7).
 3. ~~ADRs 0003–0005~~ Accepted.
-4. CLI library: stay on `argparse`, or adopt one (Click, Typer) from the start?
+4. ~~CLI library~~ Resolved (2026-10-22): Click (§5).
 5. **Known mismatches as errors.** G9 grades a known mismatch (values the producer
    definitely sends that the consumer doesn't accept) as a warning; partial-knowledge §5
    leaves it configurable. Because abstract types are open world, a connection carrying a

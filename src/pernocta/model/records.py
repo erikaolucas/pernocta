@@ -91,6 +91,7 @@ class TemplateEntry:
     of: str
     root: str | None = None
 
+
 AttrValue = str | int | float | bool | Interval
 
 

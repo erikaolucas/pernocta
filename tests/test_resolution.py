@@ -258,9 +258,9 @@ def test_no_packs_need_no_lock(packs: Path, empty_project: Path) -> None:
 def test_the_example_project(packs: Path) -> None:
     result = load_project(EXAMPLE, packs)
     listed = result.project.config.packs
-    assert [c for c in codes(result) if c[0].startswith("K")] == [
-        ("K9", "pernocta.toml.packs")
-    ] + [("K2", f"pernocta.toml.packs.{pack}") for pack in sorted(listed)]
+    assert [c for c in codes(result) if c[0].startswith("K")] == [("K9", "pernocta.toml.packs")] + [
+        ("K2", f"pernocta.toml.packs.{pack}") for pack in sorted(listed)
+    ]
     # Its instances follow their templates. What its packs would say about types is
     # unknown, so types and flows are possible mismatches (G6, G9), never errors.
     graded = {code for code, _ in codes(result) if not code.startswith("K")}

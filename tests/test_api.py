@@ -1,0 +1,241 @@
+"""The core API, version 0 (docs/spec/api.md), on the example project and fresh ones."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from conftest import EXAMPLE, REPO
+
+from pernocta import api
+
+PACKS = REPO / "tests" / "packs" / "quakelog"
+
+
+@pytest.fixture
+def example(tmp_path: Path) -> api.Session:
+    root = tmp_path / "repo"
+    shutil.copytree(EXAMPLE, root / "pernocta")
+    session = api.open_project(root, PACKS)
+    session.lock(api.Actor("person", "tester"))
+    return session
+
+
+def test_finding_the_project(tmp_path: Path) -> None:
+    api.init(tmp_path)
+    deep = tmp_path / "src" / "deep"
+    deep.mkdir(parents=True)
+    assert api.open_project(deep).dir == tmp_path / "pernocta"
+    assert api.open_project(tmp_path / "pernocta").dir == tmp_path / "pernocta"
+    elsewhere = tmp_path.parent / f"{tmp_path.name}-other"
+    elsewhere.mkdir()
+    with pytest.raises(api.ProjectNotFound) as raised:
+        api.open_project(elsewhere)
+    assert raised.value.to_json()["error"]["type"] == "ProjectNotFound"
+
+
+def test_init(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text("an existing repository\n", encoding="utf-8")
+    result = api.init(tmp_path, "quakelog", api.Actor("person", "tester"))
+    assert result.to_json() == {
+        "api": 0,
+        "written": [
+            "pernocta/pernocta.toml",
+            "pernocta/.gitignore",
+            "pernocta/model",
+            "pernocta/packs.lock",
+        ],
+    }
+    assert 'name = "quakelog"' in (tmp_path / "pernocta" / "pernocta.toml").read_text()
+    assert api.open_project(tmp_path).check().to_json() == {
+        "api": 0,
+        "findings": [],
+        "counts": {"error": 0, "warning": 0, "info": 0},
+    }
+    with pytest.raises(api.AlreadyExists):
+        api.init(tmp_path)
+    with pytest.raises(api.UsageError):
+        api.init(tmp_path / "other", "Not Snake")
+
+
+def test_references(example: api.Session) -> None:
+    assert example.resolve("quakelog.sync").to_json() == {
+        "api": 0,
+        "ref": "quakelog.sync",
+        "id": "E-4V92381F",
+        "record_type": "element",
+        "context": "model",
+        "path": "quakelog.sync",
+    }
+    # Any path to an element, any case, and the Crockford aliases (L reads as 1).
+    assert example.resolve("quakelog.sync_fetcher.sync").id == "E-4V92381F"
+    assert example.resolve("e-4v9238lf").id == "E-4V92381F"
+    assert example.resolve("quakelog.sync:fetch").id == "P-KPNN8NSW"
+    template = example.resolve("custom:E-6Q2CA7KX")
+    assert (template.context, template.path) == ("custom", "call.caller")
+    assert example.resolve("C-G315S0ZT").path is None
+    for bad, looked_for in (
+        ("quakelog.nothing", "no element 'nothing' in quakelog"),
+        ("quakelog.sync:nothing", "no port 'nothing' on quakelog.sync"),
+        ("E-ZZZZZZZZ", "no element E-ZZZZZZZZ in the model"),
+        ("absent:E-ZZZZZZZZ", "no template context 'absent'"),
+    ):
+        with pytest.raises(api.UnknownReference) as raised:
+            example.resolve(bad)
+        assert raised.value.looked_for == looked_for
+
+
+def test_check_scopes_and_filters(example: api.Session) -> None:
+    everything = example.check()
+    assert not everything.failed
+    assert everything.to_json()["counts"] == {"error": 0, "warning": 12, "info": 10}
+    scoped = example.check(["quakelog.sync"])
+    assert {f.location.record for f in scoped.findings} == {
+        "C-E1KWA3JN",
+        "C-KQBMMYT2",
+        "C-Z7X2D8M4",
+    }
+    assert {f.code for f in example.check(select={"G6"}).findings} == {"G6"}
+    assert "K11" not in {f.code for f in example.check(ignore={"K11", "K13"}).findings}
+
+
+def test_get(example: api.Session) -> None:
+    result = example.get("quakelog.sync").to_json()
+    assert result["ref"]["id"] == "E-4V92381F"
+    assert result["record"]["binds"] == ["python:quakelog.sync"]
+    near = result["neighbourhood"]
+    assert [p["path"] for p in near["parents"]][-1] == "quakelog"
+    fetch = next(p for p in near["ports"] if p["ref"]["path"] == "quakelog.sync:fetch")
+    assert fetch["connections"][0]["peer"]["path"] == "usgs_exchange.fetcher:query"
+    assert {t["of"]["id"] for t in near["templates"]} == {"E-6Q2CA7KX", "E-6Q2CA7KY"}
+    assert near["requirements"] == [
+        {"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}
+    ]
+    assert near["code"] == [{"binding": "python:quakelog.sync", "locations": []}]
+    assert example.get("quakelog.sync", depth=0).neighbourhood == {}
+    # An output's composed relation, definite and possible (ADR 0018).
+    results = example.get("P-W4C2CD3J").to_json()["neighbourhood"]["affected_by"]
+    assert results == {
+        "data": {"definite": ["P-QK3RZN04", "unmodelled"], "possible": ["P-QK3RZN04", "unmodelled"]}
+    }
+    # A template record: its images; an instance root: what is inside its instance.
+    caller = example.get("custom:E-6Q2CA7KX").to_json()["neighbourhood"]["images"]
+    assert {(i["ref"]["path"], i["root"]) for i in caller} == {
+        ("quakelog.sync", "E-3MCS7Q1B"),
+        ("quakelog.sync", "E-3MCS7Q1C"),
+        ("quakelog.cli", "E-3MCS7Q1A"),
+    }
+    instance = example.get("quakelog.cli_sync").to_json()["neighbourhood"]["images"]
+    assert {i["ref"]["id"] for i in instance} == {
+        "E-C1T3GKQ2",
+        "E-4V92381F",
+        "P-19JQ1FRH",
+        "P-RWHRNVST",
+        "C-Z7X2D8M4",
+    }
+    deep = example.get("quakelog", depth=2).to_json()["neighbourhood"]["children"]
+    assert all("children" in child for child in deep)
+
+
+def test_code_locations_for_path_bindings(tmp_path: Path) -> None:
+    api.init(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    (tmp_path / "pernocta" / "model" / "elements.toml").write_text(
+        "# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).\n"
+        "# Format: docs/spec/record-format.md, version 1.\n\n"
+        '[[element]]\nid = "E-AAAAAAAA"\nname = "app"\nbinds = [\n  "path:src/*.py",\n]\n',
+        encoding="utf-8",
+    )
+    [code] = api.open_project(tmp_path).get("app").neighbourhood["code"]
+    [location] = code["locations"]
+    assert location["file"] == "src/app.py"
+    assert location["uri"].startswith("file://") and location["uri"].endswith("/src/app.py")
+
+
+def test_list_pages(example: api.Session) -> None:
+    first = example.list("element", limit=5)
+    assert len(first.items) == 5 and first.next is not None
+    rest = example.list("element", cursor=first.next, limit=100)
+    assert rest.next is None
+    ids = [i["id"] for i in (*first.items, *rest.items)]
+    assert ids == sorted(ids) and len(ids) == 14
+    assert first.items[0]["name"] == "cli_sync"
+    templates = example.list("element", context="custom")
+    assert {i["name"] for i in templates.items} >= {"call", "usgs_fdsn_event"}
+    with pytest.raises(api.UsageError):
+        example.list("widget")
+
+
+def test_format(example: api.Session) -> None:
+    ports = example.dir / "model" / "ports.toml"
+    canonical = ports.read_text(encoding="utf-8")
+    ports.write_text(canonical.replace('name = "results"', 'name   =   "results"'), "utf-8")
+    checked = example.format(check_only=True)
+    assert checked.to_json() == {"api": 0, "rewritten": ["model/ports.toml"], "canonical": False}
+    assert ports.read_text(encoding="utf-8") != canonical  # nothing written
+    assert example.format(actor=api.Actor("person", "tester")).rewritten == ("model/ports.toml",)
+    assert ports.read_text(encoding="utf-8") == canonical
+    assert example.format().canonical
+
+
+def test_format_never_overwrites_unseen_changes(
+    example: api.Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ports = example.dir / "model" / "ports.toml"
+    ports.write_text(ports.read_text("utf-8").replace('name = "results"', 'name  = "results"'))
+    snapshots = iter([{Path("model/ports.toml"): "before"}, {Path("model/ports.toml"): "after"}])
+    monkeypatch.setattr(example, "_files", lambda: next(snapshots))
+    with pytest.raises(api.StaleWrite) as raised:
+        example.format()
+    assert raised.value.files == ("model/ports.toml",)
+
+
+def test_packs(example: api.Session) -> None:
+    packs = example.packs().to_json()["packs"]
+    assert [p["id"] for p in packs] == [
+        "c4",
+        "git",
+        "json",
+        "mermaid",
+        "messaging",
+        "pep440",
+        "python",
+        "semver",
+        "sql",
+    ]
+    assert all(p["current"] and p["locked"] == "0.1.0" for p in packs)
+    lock = example.lock(api.Actor("person", "tester"))
+    assert not lock.changed and len(lock.locked) == 9
+
+
+def test_resources(example: api.Session) -> None:
+    element = example.read_resource("pernocta://element/E-4V92381F")
+    assert element.mime_type == "application/json"
+    assert json.loads(element.text)["ref"]["path"] == "quakelog.sync"
+    template = example.read_resource("pernocta://template/custom/E-6Q2CA7KX")
+    assert json.loads(template.text)["ref"]["context"] == "custom"
+    findings = json.loads(example.read_resource("pernocta://findings").text)
+    assert findings["api"] == 0 and "counts" in findings
+    with pytest.raises(api.UnknownReference):
+        example.read_resource("pernocta://requirement/R-EY9YGQ5V")
+    with pytest.raises(api.UnknownReference):
+        example.read_resource("https://example.com")
+
+
+def test_a_project_that_cant_load(tmp_path: Path) -> None:
+    api.init(tmp_path)
+    (tmp_path / "pernocta" / "model" / "elements.toml").write_text("not toml [", "utf-8")
+    with pytest.raises(api.ProjectLoadError) as raised:
+        api.open_project(tmp_path).check()
+    error = raised.value.to_json()["error"]
+    assert error["type"] == "ProjectLoadError"
+    assert error["problems"][0]["location"]["file"] == "model/elements.toml"
+
+
+def test_actors() -> None:
+    assert api.Actor("agent", "claude-code", "claude-opus-5-5").model == "claude-opus-5-5"
+    with pytest.raises(api.UsageError):
+        api.Actor("robot", "x")  # type: ignore[arg-type]

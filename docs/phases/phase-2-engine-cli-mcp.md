@@ -98,24 +98,28 @@ detect → propose → apply → verify → remove (P5).
 
 ## CLI
 
+The command set is specified in [cli.md](../spec/cli.md) (2026-10-23); this table is its
+phase-level summary. Integrations are `integration add|remove|list`, and `link` creates a
+connection between ports, so that "connect" isn't used for both.
+
 | Command | Purpose |
 |---|---|
-| `pernocta init` | Guided setup for an existing repo (see below) |
+| `pernocta init` | A new, empty project; `init --guided` sets up an existing repo (see below) |
 | `pernocta index [--rebuild]` | Build or update the index |
 | `pernocta check [--scope <id>] [--format text\|json\|sarif]` | Drift report; non-zero exit on errors, for CI |
 | `pernocta show <id>` | Any requirement, element or symbol, with its neighbourhood |
 | `pernocta trace <id> [--up\|--down]` | Requirement → elements → code, or the reverse |
 | `pernocta req new\|edit\|accept` | Requirement authoring |
-| `pernocta element new\|bind\|relate\|accept` | Structure authoring |
+| `pernocta element add\|edit\|move\|remove\|bind\|accept`, `port …`, `link <from> <to>`, `template use` | Structure authoring |
 | `pernocta export mermaid <view> [--scope <id>]` | Diagram export |
-| `pernocta connect <integration>` / `disconnect` | Add or remove one integration |
+| `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations |
 | `pernocta doctor` | Health check of the model, index, indexers and every integration |
 | `pernocta mcp` | Serve MCP over stdio |
 
 ## Guided integration in this phase
 
-`pernocta init` is the first impression for every existing repo, so it gets as much care as
-the engine.
+`pernocta init --guided` is the first impression for every existing repo, so it gets as
+much care as the engine.
 
 1. **Detect** languages (from manifests and extensions), installed indexers, existing
    docs (README, `docs/`, ADRs), boundary artifacts (OpenAPI, `.proto`, SQL), CI

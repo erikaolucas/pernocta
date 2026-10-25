@@ -100,7 +100,6 @@ REQUIREMENT_REF = Text(
 )
 
 
-
 def _template_ref(prefix: str) -> Text:
     """`<owner>:<ID>`: a record of this type in a template context (ADR 0017 §1)."""
     return Text(
@@ -339,6 +338,7 @@ INVARIANT = RecordSpec(
     ),
     validate=_shape_fields,
 )
+
 
 def _no_binds(record: Element) -> str | None:
     if record.binds:

@@ -168,4 +168,3 @@ class _Checker:
                         f"lists what affects it along kind {kind!r}, which the port can't carry",
                         self._where("port", port.id, f"affected_by.{kind}"),
                     )
-

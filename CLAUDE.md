@@ -7,13 +7,15 @@ agents work on a codebase through three linked layers: **requirements** (intent)
 **structure** (architecture elements and relations), and **code**. The primary
 interface is an MCP server; a CLI and a VS Code extension are clients of it.
 
-Status: core implementation, slice 1 steps 1–4 done (data model and TOML store; type
-expressions and set domains; packs, registry and core vocabulary; kinds, templates, graded
-checks and invariants, through record-format revision 9); step 5 (CLI) next; see
+Status: core implementation, slice 1 done: the data model and TOML store; type expressions
+and set domains; packs, registry and core vocabulary; kinds, templates, graded checks and
+invariants (record-format revision 9); and the core API (version 0) with the `pernocta`
+CLI: `init`, `check`, `show`, `format`, `pack lock`, `pack list`; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 
-Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict) and
-`uv run ruff check`. After changing record specifications, regenerate the schemas with
+Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict), `uv run ruff check`
+and `uv run ruff format`; `uv run pernocta` runs the CLI. After changing record
+specifications, regenerate the schemas with
 `uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`.
 
 ## Read first
@@ -37,7 +39,9 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
   [record-format.md](docs/spec/record-format.md) (the v1 file formats: model records,
   bindings, requirements, `pernocta.toml`, packs, integration manifests) and
-  [pack-api.md](docs/spec/pack-api.md) (how pack code implements domains)
+  [pack-api.md](docs/spec/pack-api.md) (how pack code implements domains) and
+  [api.md](docs/spec/api.md) (the core API every frontend uses; version 0 until the first
+  release) and [cli.md](docs/spec/cli.md) (the `pernocta` command line)
 - [docs/design/core-architecture.md](docs/design/core-architecture.md): preparation for the
   Python core
 - `portfolio/`: test projects (`mtbf` extracted from an existing repo; `quakelog` built

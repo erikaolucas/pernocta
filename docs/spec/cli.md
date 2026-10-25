@@ -1,0 +1,168 @@
+# The `pernocta` command line
+
+> **Status: draft (2026-10-23), for slice 1 step 5.** The CLI is one client of the core API,
+> [api.md](api.md) (FOUNDING P6): every command is one API operation, and a command's
+> `--format json` output is that operation's result, the same object the MCP server's
+> matching tool returns. It is built with Click
+> ([core-architecture.md §5](../design/core-architecture.md#5-dependencies)).
+> Commands from later slices are listed in §6.
+
+## 1. Invocation
+
+```
+pernocta [-C <dir>] [--packs-dir <dir>] <command> [options] [arguments]
+pernocta --version
+pernocta [<command>] --help
+```
+
+- **Finding the project.** pernocta looks for `pernocta/pernocta.toml` in the current
+  directory and then in each parent, as git looks for `.git`. Running inside the `pernocta/`
+  directory itself works too. `-C <dir>` runs the command as if started in `<dir>`, as
+  git's `-C` does: the search starts there, and text output shows paths from there.
+- **Finding packs.** The user-global packs directory (record-format §9.1), unless
+  `--packs-dir` or the `PERNOCTA_PACKS_DIR` environment variable names another.
+- **No command needs the network or an LLM** (P7).
+
+## 2. References
+
+Wherever a command takes a record, any of these name it:
+
+| Form | Example | Names |
+|---|---|---|
+| ID | `E-4V92381F`, `e-4v92381f`, `E-4V9238IF` | A record of the model. Case and the Crockford aliases (`I`, `L` → `1`, `O` → `0`) are accepted (record-format §2.1) |
+| Element path | `quakelog.sync`, `usgs_exchange.usgs_event_service` | An element, by names along any of its paths |
+| Port path | `quakelog.sync:fetch` | A port of the element the path names |
+| Template reference | `custom:E-6Q2CA7KW`, `testkit:P-TKC00001` | A record of a template context |
+
+A path is resolved to an ID before anything else happens, so two paths to one element
+are the same reference. A reference that names nothing is a usage error (exit 2) that
+says what was looked for.
+
+## 3. Output and exit codes
+
+- **Text** is for people. Locations are printed `<file>:<line>`, with the file relative to
+  the current directory, so editors and terminals can jump to them; pack files are shown
+  as `<pack>/<version>/<file>`. Colour is used only on a terminal, and never when
+  `NO_COLOR` is set.
+- **`--format json`** is for machines and agents, on the commands that offer it: one JSON
+  object on standard output, the operation's result as [api.md §4](api.md#4-operations)
+  gives it, with `"api": 0`. An error is printed as its JSON form (api.md §6).
+- **Exit codes:**
+
+  | Code | Meaning |
+  |---|---|
+  | 0 | Done; for `check`, no errors among the findings shown |
+  | 1 | `check`: an error among the findings shown. `format --check`: a file isn't canonical |
+  | 2 | A usage error, a reference that names nothing, or a project that can't be loaded |
+
+- **Messages to people go to standard error** (progress, what was written); results go to
+  standard output.
+
+## 4. Writing
+
+Commands that write go through the store, so files stay canonical and diffs minimal
+(ADR 0010). Edits to a project's own model and templates apply directly, as any edit
+does, and are reviewed in git. Changes that reach outside the model (integrations, §6)
+follow P5: detect, propose, apply after confirmation, verify, and remove. pernocta never
+writes pack files.
+
+## 5. Commands (slice 1)
+
+### 5.1 `pernocta init [<dir>] [--name <name>]`
+
+Creates a new, empty project in `<dir>` (default: the current directory), whatever else is
+there:
+
+```
+<dir>/pernocta/
+  pernocta.toml     # format = 1, [project] name, and an empty [packs]
+  .gitignore        # ".cache/"
+  model/            # empty
+  packs.lock        # empty: no packs yet, so nothing unpinned (K9)
+```
+
+- `--name` is the project's name (snake_case); by default `project`.
+- Nothing else in `<dir>` is read or changed. Detecting languages, docs and CI and
+  proposing a seeded model is the guided `init` of phase 2.
+- If `<dir>/pernocta/` exists, nothing is written and the command fails (exit 2).
+- `check` on the new project reports nothing.
+
+### 5.2 `pernocta check [<ref>…] [--format text|json] [--select-findings <codes>] [--ignore-findings <codes>]`
+
+Loads the project with its packs (`load_project`) and reports every finding: errors,
+warnings and info.
+
+- **`<ref>…`** limit the report to those records and what they contain: an element, its
+  descendants, the ports they own, the connections with an end on those ports, and the
+  invariants and template entries that name any of them. Findings that belong to no record
+  (a file, the configuration, a pack) are left out when refs are given.
+- **`--select-findings G5,G9`** keeps only these codes; **`--ignore-findings K11,K13`**
+  drops them. Each takes a comma-separated list and may be repeated. Findings filtered out
+  don't count toward the exit code.
+- **Exit code:** 1 if any error remains, otherwise 0. Warnings and info never fail.
+- **Load errors** (the model can't be read) are printed like findings, with exit code 2.
+
+Text:
+
+```
+pernocta/model/elements.toml:82: error G5 [E-85SYEMAH.kinds] lacks kind 'c4.software_system', which element server (custom:E-9T4FD3RD) requires
+pernocta/model/ports.toml:108: warning G6 [P-QK3RZN04.type] may have a type outside that of port query (custom:P-9T4FD3RD) (at most messaging.request)
+json/0.1.0/domains.toml:3: info K11 [json] domain 'json' declares 'set', but the pack provides no implementation: its values are unknown
+
+1 error, 1 warning, 1 info
+```
+
+JSON: the result of `check` ([api.md §4.2](api.md#42-check)).
+
+Findings are in the order `load_project` gives them: by file, line and code.
+
+### 5.3 `pernocta show <ref> [--depth <n>] [--format text|json]`
+
+One record, with its neighbourhood and its findings.
+
+| Record | Shown with it |
+|---|---|
+| Element | its path (the shortest, record-format §2.1), kinds, parents and children; its ports, each with its connections and the port at the other end; its `templates` entries (what it is an image of, in which instance), and for an instance root, every image in the instance; the invariants that name it |
+| Port | its element; its connections; its `affected_by` lists, and for an output its composed relation, definite and possible (ADR 0018); its `templates` entries |
+| Connection | both ports, by path; its kinds, type and phase; its `templates` entries |
+| Invariant | its shape, kind and references, by path; its `templates` entries |
+| Template record | its context (pack or project); the same as above inside the context; and the records of the model that are its images, by instance |
+
+Then the findings located on the record, as `check` prints them. `--depth <n>` (default
+1) sets how far the neighbourhood reaches. JSON: the result of `get`
+([api.md §4.3](api.md#43-get)).
+
+### 5.4 `pernocta format [--check]`
+
+Rewrites the project's model and template files in canonical form (record-format §5): what
+S1 reports after a hand edit or a git merge. Records are unchanged; only their text is.
+Prints the files it rewrote. With `--check`, writes nothing and exits 1 if any file isn't
+canonical, for CI. Pack files are never rewritten.
+
+### 5.5 `pernocta pack lock` and `pernocta pack list [--format text|json]`
+
+- **`pack lock`** resolves the packs `[packs]` lists, and what they require, to the newest
+  installed versions that fit, and writes `pernocta/packs.lock` (record-format §9.5). It
+  prints the versions chosen, and the resolution's findings. Exit 1 if packs can't be
+  resolved.
+- **`pack list`** shows, for each pack the project lists or needs: the range asked for,
+  the version locked, the versions installed, and whether the lock is current.
+
+## 6. Later commands
+
+| Command | Purpose | When |
+|---|---|---|
+| `pernocta trace <ref> [--up\|--down]` | Requirement → elements → code, or the reverse | with requirements and the index |
+| `pernocta element add\|edit\|move\|remove\|bind\|accept` | Structure authoring; `accept` records a person accepting what an agent proposed (P8) | slice 2 |
+| `pernocta port add\|edit\|remove` | Ports | slice 2 |
+| `pernocta link <from-port> <to-port>` | Create a connection | slice 2 |
+| `pernocta invariant add` | Invariants | slice 2 |
+| `pernocta template use <template> --around <element>…` | Write an instance, with `templates` entries, or with `--copy` as a starting point that keeps no link (ADR 0017) | slice 2 |
+| `pernocta req new\|edit\|accept` | Requirement authoring | with requirement loading |
+| `pernocta init --guided` | Detect, propose, apply and verify a setup for an existing repository (phase 2) | phase 2 |
+| `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations (P5) | phase 2 |
+| `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |
+| `pernocta export mermaid <view>` | Diagram export | phase 2 |
+| `pernocta index [--rebuild]` | Build or update the index | with the index |
+| `pernocta migrate` | Upgrade files from an older format | after format 1 |
+| `pernocta mcp` | Serve MCP over stdio | phase 2 |

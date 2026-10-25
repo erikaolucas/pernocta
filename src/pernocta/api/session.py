@@ -1,0 +1,567 @@
+"""Sessions (api.md §2): one project, and the operations on it."""
+
+from __future__ import annotations
+
+import json
+import re
+import tomllib
+from collections.abc import Iterable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from pernocta.api.errors import (
+    AlreadyExists,
+    ProjectLoadError,
+    ProjectNotFound,
+    StaleWrite,
+    UnknownReference,
+    UsageError,
+)
+from pernocta.api.results import (
+    CheckResult,
+    FormatResult,
+    GetResult,
+    InitResult,
+    Json,
+    ListResult,
+    LockResult,
+    PacksResult,
+    PackStatus,
+    Ref,
+    ResourceResult,
+)
+from pernocta.model.ids import normalize_id
+from pernocta.model.model import Model
+from pernocta.model.names import is_snake_name
+from pernocta.model.records import Connection, Element, Invariant, Port, View
+from pernocta.project import ProjectResult, load_project, lock_packs
+from pernocta.registry.directory import default_packs_dir, scan
+from pernocta.registry.lock import read_lock, write_lock
+from pernocta.registry.selection import select
+from pernocta.store import LoadError, ModelStore
+from pernocta.store.config import load_config
+from pernocta.store.files import emit_record
+from pernocta.store.problems import Finding
+from pernocta.store.specs import CONNECTION, ELEMENT, INVARIANT, PORT, VIEW, RecordSpec
+from pernocta.vocabulary import PROJECT
+
+PERNOCTA_DIR = "pernocta"
+CONFIG = "pernocta.toml"
+MODEL = "model"
+RecordType = Literal["element", "port", "connection", "invariant", "view"]
+PREFIXES: dict[str, RecordType] = {
+    "E": "element",
+    "P": "port",
+    "C": "connection",
+    "I": "invariant",
+    "V": "view",
+}
+SPECS: dict[str, RecordSpec] = {
+    "element": ELEMENT,
+    "port": PORT,
+    "connection": CONNECTION,
+    "invariant": INVARIANT,
+    "view": VIEW,
+}
+_ID = re.compile(r"[EPCIVepciv]-[0-9A-Za-z]{8}")
+_TEMPLATE_REF = re.compile(r"([a-z][a-z0-9]*(?:_[a-z0-9]+)*):([EPCIepci]-[0-9A-Za-z]{8})")
+_PORT_PATH = re.compile(r"([a-z0-9_.]+):([a-z][a-z0-9_]*)")
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Who makes a change (api.md §7): a person, or an agent with its host and model."""
+
+    kind: Literal["person", "agent"]
+    name: str
+    model: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.kind not in ("person", "agent"):
+            raise UsageError(f"an actor is a person or an agent, not {self.kind!r}")
+        if not self.name:
+            raise UsageError("an actor has a name")
+
+
+def open_project(start: Path | None = None, packs_dir: Path | None = None) -> Session:
+    """The project in `start` or the nearest directory above it (api.md §2)."""
+    begin = (start or Path.cwd()).resolve()
+    for directory in (begin, *begin.parents):
+        if directory.name == PERNOCTA_DIR and (directory / CONFIG).is_file():
+            return Session(directory, packs_dir)
+        if (directory / PERNOCTA_DIR / CONFIG).is_file():
+            return Session(directory / PERNOCTA_DIR, packs_dir)
+    raise ProjectNotFound(begin)
+
+
+def init(directory: Path, name: str = "project", actor: Actor | None = None) -> InitResult:
+    """A new, empty project in `directory` (api.md §4.1); nothing else is read or changed."""
+    del actor  # recorded by the change journal, which doesn't exist yet (api.md §7)
+    if not is_snake_name(name):
+        raise UsageError(f"a project name is snake_case, not {name!r}")
+    root = directory / PERNOCTA_DIR
+    if root.exists():
+        raise AlreadyExists(root)
+    (root / MODEL).mkdir(parents=True)
+    (root / CONFIG).write_text(
+        "# pernocta project configuration. Format: docs/spec/record-format.md, version 1.\n"
+        "format = 1\n\n"
+        "[project]\n"
+        f'name = "{name}"\n\n'
+        "[packs]\n",
+        encoding="utf-8",
+    )
+    (root / ".gitignore").write_text(".cache/\n", encoding="utf-8")
+    write_lock(root, [])
+    written = (CONFIG, ".gitignore", MODEL, "packs.lock")
+    return InitResult(tuple(f"{PERNOCTA_DIR}/{path}" for path in written))
+
+
+@dataclass(frozen=True)
+class _Space:
+    """Where a record lives: the model, or one owner's template context."""
+
+    context: str  # "model", or the owner
+    model: Model
+
+
+class Session:
+    """One project. Every operation sees the files as they are when it starts: in version 0,
+    each loads the project afresh."""
+
+    def __init__(self, pernocta_dir: Path, packs_dir: Path | None = None) -> None:
+        self.dir = pernocta_dir
+        self.packs_dir = packs_dir or default_packs_dir()
+
+    # ---- loading
+
+    def _load(self) -> ProjectResult:
+        try:
+            return load_project(self.dir, self.packs_dir)
+        except LoadError as error:
+            raise ProjectLoadError(error.problems) from error
+
+    def _spaces(self, project: ProjectResult) -> list[_Space]:
+        return [
+            _Space("model", project.project.model),
+            *(_Space(owner, c.model) for owner, c in sorted(project.registry.templates.items())),
+        ]
+
+    # ---- references (api.md §3)
+
+    def resolve(self, ref: str) -> Ref:
+        project = self._load()
+        resolved = self._resolve(project, ref)
+        return Ref(resolved.id, resolved.record_type, resolved.context, resolved.path, ref)
+
+    def _resolve(self, project: ProjectResult, ref: str) -> Ref:
+        text = ref.strip()
+        model = project.project.model
+        if match := _TEMPLATE_REF.fullmatch(text):
+            owner, key = match.group(1), normalize_id(match.group(2))
+            context = project.registry.templates.get(owner)
+            if context is None:
+                raise UnknownReference(ref, f"no template context {owner!r}")
+            record_type = PREFIXES[key[0]]
+            if key not in _table(context.model, record_type):
+                raise UnknownReference(ref, f"no {record_type} {key} in {owner}'s templates")
+            return self._ref(context.model, owner, record_type, key)
+        if _ID.fullmatch(text):
+            key = normalize_id(text)
+            record_type = PREFIXES[key[0]]
+            if key not in _table(model, record_type):
+                raise UnknownReference(ref, f"no {record_type} {key} in the model")
+            return self._ref(model, "model", record_type, key)
+        if match := _PORT_PATH.fullmatch(text):
+            element = self._element_by_path(model, match.group(1), ref)
+            for port_id in model.ports_of(element):
+                if model.ports[port_id].name == match.group(2):
+                    return self._ref(model, "model", "port", port_id)
+            raise UnknownReference(ref, f"no port {match.group(2)!r} on {match.group(1)}")
+        return self._ref(model, "model", "element", self._element_by_path(model, text, ref))
+
+    def _element_by_path(self, model: Model, path: str, ref: str) -> str:
+        current: str | None = None
+        for name in path.split("."):
+            matches = [c for c in model.children(current) if model.elements[c].name == name]
+            if not matches:
+                where = "at the top level" if current is None else f"in {model.path(current)}"
+                raise UnknownReference(ref, f"no element {name!r} {where}")
+            if len(matches) > 1:
+                raise UsageError(f"{ref!r} is ambiguous: {', '.join(matches)} share a name (S3)")
+            current = matches[0]
+        assert current is not None
+        return current
+
+    def _ref(self, model: Model, context: str, record_type: str, key: str) -> Ref:
+        if record_type == "element":
+            path = model.path(key)
+        elif record_type == "port":
+            path = model.port_path(key)
+        else:
+            path = None
+        return Ref(key, record_type, context, path)
+
+    # ---- check (api.md §4.2)
+
+    def check(
+        self, refs: Iterable[str] = (), select: Iterable[str] = (), ignore: Iterable[str] = ()
+    ) -> CheckResult:
+        project = self._load()
+        findings = project.findings
+        wanted, unwanted = set(select), set(ignore)
+        if wanted:
+            findings = tuple(f for f in findings if f.code in wanted)
+        if unwanted:
+            findings = tuple(f for f in findings if f.code not in unwanted)
+        scoped = list(refs)
+        if scoped:
+            records: set[str] = set()
+            for ref in scoped:
+                records |= self._scope(project, self._resolve(project, ref))
+            findings = tuple(f for f in findings if f.location.record in records)
+        return CheckResult(findings)
+
+    def _scope(self, project: ProjectResult, ref: Ref) -> set[str]:
+        """The records a reference covers (cli.md §5.2)."""
+        model = self._space_model(project, ref.context)
+        if ref.record_type == "element":
+            elements = {ref.id, *model.descendants(ref.id)}
+            ports = {p for e in elements for p in model.ports_of(e)}
+        elif ref.record_type == "port":
+            elements, ports = set[str](), {ref.id}
+        else:
+            return {ref.id}
+        covered = elements | ports
+        covered |= {
+            c.id for c in model.connections.values() if c.from_port in ports or c.to_port in ports
+        }
+        for invariant in model.invariants.values():
+            names = invariant.from_refs | invariant.to_refs | invariant.within
+            if (names | invariant.unless_through) & (elements | ports):
+                covered.add(invariant.id)
+        for records in (model.elements, model.ports, model.connections, model.invariants):
+            for record in records.values():
+                if any(entry.root in elements for entry in record.templates):
+                    covered.add(record.id)
+        return covered
+
+    def _space_model(self, project: ProjectResult, context: str) -> Model:
+        if context == "model":
+            return project.project.model
+        return project.registry.templates[context].model
+
+    # ---- get (api.md §4.3)
+
+    def get(self, ref: str, depth: int = 1) -> GetResult:
+        if depth < 0:
+            raise UsageError("depth is 0 or more")
+        project = self._load()
+        resolved = self._resolve(project, ref)
+        model = self._space_model(project, resolved.context)
+        record = _lookup(model, resolved.record_type, resolved.id)
+        neighbourhood = (
+            self._neighbourhood(project, model, resolved, record, depth) if depth > 0 else {}
+        )
+        findings = tuple(f for f in project.findings if f.location.record == resolved.id)
+        return GetResult(
+            resolved, record_json(resolved.record_type, record), neighbourhood, findings
+        )
+
+    def _neighbourhood(
+        self,
+        project: ProjectResult,
+        model: Model,
+        ref: Ref,
+        record: Element | Port | Connection | Invariant | View,
+        depth: int,
+    ) -> Json:
+        context = ref.context
+
+        def obj(record_type: str, key: str) -> Json:
+            return self._ref(model, context, record_type, key).object()
+
+        found: Json = {}
+        match record:
+            case Element():
+                found["parents"] = [obj("element", p) for p in sorted(record.parents)]
+                found["children"] = self._children(model, context, record.id, depth)
+                found["ports"] = [self._port(model, context, p) for p in model.ports_of(record.id)]
+                found["requirements"] = [
+                    {"ref": r, "uri": f"pernocta://requirement/{r.split('#')[0]}"}
+                    for r in sorted(record.satisfies)
+                ]
+                found["code"] = [self._code(project, b) for b in sorted(record.binds)]
+            case Port():
+                found["element"] = obj("element", record.element)
+                found["connections"] = self._port(model, context, record.id)["connections"]
+                if record.direction == "produces":
+                    found["affected_by"] = {
+                        kind: {
+                            "definite": sorted(relation.definite),
+                            "possible": sorted(relation.possible),
+                        }
+                        for kind in sorted(record.affected_by)
+                        if (relation := model.affects_bounds(record.element, kind).get(record.id))
+                    }
+            case Connection():
+                found["from"] = obj("port", record.from_port)
+                found["to"] = obj("port", record.to_port)
+            case Invariant():
+                for name, refs in (
+                    ("from", record.from_refs),
+                    ("to", record.to_refs),
+                    ("within", record.within),
+                    ("unless_through", record.unless_through),
+                ):
+                    found[name] = [
+                        obj("element" if r.startswith("E-") else "port", r) for r in sorted(refs)
+                    ]
+            case View():
+                found["elements"] = [obj("element", e) for e in sorted(record.elements)]
+        if not isinstance(record, View):
+            found["templates"] = [
+                {
+                    "of": self._template_ref(project, entry.of),
+                    "root": None if entry.root is None else obj("element", entry.root),
+                }
+                for entry in sorted(record.templates, key=lambda e: (e.of, e.root or ""))
+            ]
+            found["images"] = self._images(project, ref)
+        if isinstance(record, Element | Port):
+            found["invariants"] = [
+                obj("invariant", i.id)
+                for i in sorted(model.invariants.values(), key=lambda i: i.id)
+                if record.id in i.from_refs | i.to_refs | i.within | i.unless_through
+            ]
+        return found
+
+    def _children(self, model: Model, context: str, element: str, depth: int) -> list[Json]:
+        children: list[Json] = []
+        for child in model.children(element):
+            entry = self._ref(model, context, "element", child).object()
+            if depth > 1:
+                entry["children"] = self._children(model, context, child, depth - 1)
+            children.append(entry)
+        return children
+
+    def _port(self, model: Model, context: str, port_id: str) -> Json:
+        port = model.ports[port_id]
+        connections: list[Json] = []
+        for connection_id in model.connections_of(port_id):
+            connection = model.connections[connection_id]
+            peer = connection.to_port if connection.from_port == port_id else connection.from_port
+            connections.append(
+                {
+                    "ref": self._ref(model, context, "connection", connection_id).object(),
+                    "peer": self._ref(model, context, "port", peer).object()
+                    if peer in model.ports
+                    else {"id": peer, "record_type": "port", "context": context, "path": None},
+                }
+            )
+        return {
+            "ref": self._ref(model, context, "port", port_id).object(),
+            "direction": port.direction,
+            "connections": connections,
+        }
+
+    def _template_ref(self, project: ProjectResult, reference: str) -> Json:
+        owner, _, key = reference.partition(":")
+        context = project.registry.templates.get(owner)
+        record_type = PREFIXES[key[0]]
+        if context is None or key not in _table(context.model, record_type):
+            return {"id": key, "record_type": record_type, "context": owner, "path": None}
+        return self._ref(context.model, owner, record_type, key).object()
+
+    def _images(self, project: ProjectResult, ref: Ref) -> list[Json]:
+        """What follows this record: for a template record, its images; for an instance
+        root, every image in its instance."""
+        reference = f"{ref.context}:{ref.id}"
+        images: list[Json] = []
+        for space in self._spaces(project):
+            for record_type in ("element", "port", "connection", "invariant"):
+                for key, record in sorted(_table(space.model, record_type).items()):
+                    for entry in sorted(record.templates, key=lambda e: (e.of, e.root or "")):
+                        follows = ref.context != "model" and entry.of == reference
+                        inside = (
+                            ref.context == "model"
+                            and space.context == "model"
+                            and (entry.root == ref.id)
+                        )
+                        if follows or inside:
+                            images.append(
+                                {
+                                    "ref": self._ref(
+                                        space.model, space.context, record_type, key
+                                    ).object(),
+                                    "of": entry.of,
+                                    "root": entry.root,
+                                }
+                            )
+        return images
+
+    def _code(self, project: ProjectResult, binding: str) -> Json:
+        """Where a binding's code is (api.md §4.3): `path:` globs resolve to files."""
+        scheme, _, value = binding.partition(":")
+        locations: list[Json] = []
+        if scheme == "path":
+            root = project.project.config.root
+            for file in sorted(p for p in root.glob(value) if p.is_file()):
+                locations.append(
+                    {
+                        "file": file.relative_to(root).as_posix(),
+                        "uri": file.resolve().as_uri(),
+                        "lines": None,
+                    }
+                )
+        return {"binding": binding, "locations": locations}
+
+    # ---- list (api.md §4.4)
+
+    def list(
+        self,
+        record_type: str,
+        context: str = "model",
+        cursor: str | None = None,
+        limit: int = 100,
+    ) -> ListResult:
+        if record_type not in SPECS:
+            raise UsageError(f"no record type {record_type!r}: one of {', '.join(SPECS)}")
+        if limit < 1:
+            raise UsageError("limit is 1 or more")
+        project = self._load()
+        if context != "model" and context not in project.registry.templates:
+            raise UnknownReference(context, f"no template context {context!r}")
+        model = self._space_model(project, context)
+        if record_type == "view" and context != "model":
+            keys: list[str] = []
+        else:
+            keys = sorted(_table(model, record_type))
+        start = cursor or ""
+        page = [k for k in keys if k >= start][: limit + 1]
+        items: list[Json] = []
+        for key in page[:limit]:
+            item = self._ref(model, context, record_type, key).object()
+            name = getattr(_lookup(model, record_type, key), "name", None)
+            if name is not None:
+                item["name"] = name
+            items.append(item)
+        return ListResult(tuple(items), page[limit] if len(page) > limit else None)
+
+    # ---- format (api.md §4.5)
+
+    def format(self, check_only: bool = False, actor: Actor | None = None) -> FormatResult:
+        del actor  # for the change journal (api.md §7)
+        store = ModelStore(self.dir)
+        before = self._files()
+        try:
+            loaded = store.load()
+        except LoadError as error:
+            raise ProjectLoadError(error.problems) from error
+        rendered = store.render(loaded.model, loaded.config, loaded.templates)
+        rewritten = sorted(
+            path.as_posix()
+            for path in set(before) | set(rendered)
+            if before.get(path) != rendered.get(path)
+        )
+        if check_only or not rewritten:
+            return FormatResult(tuple(rewritten), not rewritten, check_only)
+        now = self._files()
+        if now != before:
+            raise StaleWrite(
+                sorted(p.as_posix() for p in set(before) | set(now) if before.get(p) != now.get(p))
+            )
+        store.save(loaded.model, loaded.templates)
+        return FormatResult(tuple(rewritten), False)
+
+    def _files(self) -> dict[Path, str]:
+        """The model and template files, by path relative to `pernocta/`."""
+        found: dict[Path, str] = {}
+        for directory in ("model", "templates"):
+            for path in sorted((self.dir / directory).rglob("*.toml")):
+                found[path.relative_to(self.dir)] = path.read_text(encoding="utf-8")
+        return found
+
+    # ---- packs (api.md §4.6)
+
+    def lock(self, actor: Actor | None = None) -> LockResult:
+        del actor  # for the change journal (api.md §7)
+        try:
+            result = lock_packs(self.dir, self.packs_dir)
+        except LoadError as error:
+            raise ProjectLoadError(error.problems) from error
+        return LockResult(result.changed, result.locked, result.findings)
+
+    def packs(self) -> PacksResult:
+        try:
+            config = load_config(self.dir)
+            lock = read_lock(self.dir)
+        except LoadError as error:
+            raise ProjectLoadError(error.problems) from error
+        index = scan(self.packs_dir)
+        selection = select(config.packs, index, lock)
+        locked = {} if lock is None else {e.id: e.version for e in lock[0]}
+        stale = any(f.code in ("K9", "K10") for f in selection.findings)
+        ids = sorted(set(config.packs) | set(selection.chosen) | set(locked))
+        statuses: list[PackStatus] = []
+        for pack_id in ids:
+            chosen = selection.chosen.get(pack_id)
+            statuses.append(
+                PackStatus(
+                    id=pack_id,
+                    range=config.packs.get(pack_id),
+                    locked=locked.get(pack_id),
+                    installed=tuple(str(i.version) for i in index.packs.get(pack_id, ())),
+                    current=not stale
+                    and chosen is not None
+                    and locked.get(pack_id) == str(chosen.version),
+                )
+            )
+        return PacksResult(tuple(statuses))
+
+    # ---- resources (api.md §5)
+
+    def read_resource(self, uri: str) -> ResourceResult:
+        if uri == "pernocta://findings":
+            text = json.dumps(self.check().to_json(), ensure_ascii=False)
+            return ResourceResult(uri, "application/json", text)
+        match = re.fullmatch(r"pernocta://(element|port|connection|invariant|view)/(\S+)", uri)
+        template = re.fullmatch(r"pernocta://template/([a-z0-9_]+)/(\S+)", uri)
+        if match:
+            ref = match.group(2)
+        elif template:
+            ref = f"{template.group(1)}:{template.group(2)}"
+        elif uri.startswith("pernocta://requirement/"):
+            raise UnknownReference(uri, "requirements aren't loaded yet (api.md §5)")
+        else:
+            raise UnknownReference(uri, "no pernocta resource has that URI")
+        text = json.dumps(self.get(ref).to_json(), ensure_ascii=False)
+        return ResourceResult(uri, "application/json", text)
+
+
+# ---- records
+
+
+def _table(model: Model, record_type: str) -> dict[str, Any]:
+    return {
+        "element": dict(model.elements),
+        "port": dict(model.ports),
+        "connection": dict(model.connections),
+        "invariant": dict(model.invariants),
+        "view": dict(model.views),
+    }[record_type]
+
+
+def _lookup(model: Model, record_type: str, key: str) -> Any:
+    return _table(model, record_type)[key]
+
+
+def record_json(record_type: str, record: object) -> Json:
+    """A record's table as its file holds it (api.md §4.3), read as JSON."""
+    spec = SPECS[record_type]
+    table: Json = tomllib.loads(emit_record(spec, record))[spec.type][0]
+    return table
+
+
+__all__ = ["PROJECT", "Actor", "Finding", "Session", "init", "open_project"]

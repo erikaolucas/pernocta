@@ -1,0 +1,230 @@
+"""The API's results (api.md §4): immutable, each with one JSON form and a short summary."""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from pernocta.api.version import API_VERSION
+from pernocta.registry.lock import Locked
+from pernocta.store.problems import Finding, Location
+
+type Json = dict[str, Any]
+
+
+def location_json(where: Location) -> Json:
+    return {
+        "file": None if where.file is None else where.file.as_posix(),
+        "line": where.line,
+        "record": where.record,
+        "field": where.field,
+    }
+
+
+def finding_json(finding: Finding) -> Json:
+    return {
+        "code": finding.code,
+        "severity": str(finding.severity),
+        "message": finding.message,
+        "location": location_json(finding.location),
+    }
+
+
+def counts(findings: tuple[Finding, ...]) -> dict[str, int]:
+    tally = Counter(str(f.severity) for f in findings)
+    return {severity: tally.get(severity, 0) for severity in ("error", "warning", "info")}
+
+
+def counted(numbers: dict[str, int]) -> str:
+    parts = [f"{numbers['error']} error{'s' * (numbers['error'] != 1)}"]
+    parts.append(f"{numbers['warning']} warning{'s' * (numbers['warning'] != 1)}")
+    parts.append(f"{numbers['info']} info")
+    return ", ".join(parts)
+
+
+class Result:
+    """Every result: `to_json()` adds the API version to `body()`."""
+
+    def body(self) -> Json:
+        raise NotImplementedError
+
+    def summary(self) -> str:
+        raise NotImplementedError
+
+    def to_json(self) -> Json:
+        return {"api": API_VERSION, **self.body()}
+
+
+@dataclass(frozen=True)
+class Ref(Result):
+    """A resolved reference (api.md §3)."""
+
+    id: str
+    record_type: str  # element, port, connection, invariant, view
+    context: str  # "model", or a template context's owner
+    path: str | None
+    ref: str | None = None  # what was asked for, if this answers a `resolve`
+
+    def object(self) -> Json:
+        """The reference object results use to refer to a record."""
+        return {
+            "id": self.id,
+            "record_type": self.record_type,
+            "context": self.context,
+            "path": self.path,
+        }
+
+    def body(self) -> Json:
+        return {"ref": self.ref, **self.object()}
+
+    def summary(self) -> str:
+        where = "" if self.context == "model" else f" in {self.context}'s templates"
+        shown = f"{self.path} ({self.id})" if self.path else self.id
+        return f"{self.record_type} {shown}{where}"
+
+
+@dataclass(frozen=True)
+class InitResult(Result):
+    written: tuple[str, ...]  # relative to the directory given
+
+    def body(self) -> Json:
+        return {"written": list(self.written)}
+
+    def summary(self) -> str:
+        return "created a pernocta project: " + ", ".join(self.written)
+
+
+@dataclass(frozen=True)
+class CheckResult(Result):
+    findings: tuple[Finding, ...]
+
+    def body(self) -> Json:
+        return {
+            "findings": [finding_json(f) for f in self.findings],
+            "counts": counts(self.findings),
+        }
+
+    def summary(self) -> str:
+        if not self.findings:
+            return "no findings"
+        return counted(counts(self.findings))
+
+    @property
+    def failed(self) -> bool:
+        return any(str(f.severity) == "error" for f in self.findings)
+
+
+@dataclass(frozen=True)
+class GetResult(Result):
+    ref: Ref
+    record: Json  # the record's table as its file holds it
+    neighbourhood: Json
+    findings: tuple[Finding, ...]
+
+    def body(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "record": self.record,
+            "neighbourhood": self.neighbourhood,
+            "findings": [finding_json(f) for f in self.findings],
+        }
+
+    def summary(self) -> str:
+        found = f"; {counted(counts(self.findings))}" if self.findings else ""
+        return f"{self.ref.summary()}{found}"
+
+
+@dataclass(frozen=True)
+class ListResult(Result):
+    items: tuple[Json, ...]
+    next: str | None
+
+    def body(self) -> Json:
+        return {"items": list(self.items), "next": self.next}
+
+    def summary(self) -> str:
+        more = f", more from {self.next}" if self.next else ""
+        return f"{len(self.items)} records{more}"
+
+
+@dataclass(frozen=True)
+class FormatResult(Result):
+    rewritten: tuple[str, ...]  # relative to the pernocta/ directory
+    canonical: bool  # whether every file already was
+    checked_only: bool = False
+
+    def body(self) -> Json:
+        return {"rewritten": list(self.rewritten), "canonical": self.canonical}
+
+    def summary(self) -> str:
+        if self.canonical:
+            return "every file is canonical"
+        verb = "would rewrite" if self.checked_only else "rewrote"
+        return f"{verb} " + ", ".join(self.rewritten)
+
+
+@dataclass(frozen=True)
+class LockResult(Result):
+    changed: bool
+    locked: tuple[Locked, ...]
+    findings: tuple[Finding, ...] = ()
+
+    def body(self) -> Json:
+        return {
+            "changed": self.changed,
+            "locked": [{"id": e.id, "version": e.version, "hash": e.hash} for e in self.locked],
+            "findings": [finding_json(f) for f in self.findings],
+        }
+
+    def summary(self) -> str:
+        pinned = ", ".join(f"{e.id} {e.version}" for e in self.locked) or "no packs"
+        return f"{'locked' if self.changed else 'lock unchanged'}: {pinned}"
+
+    @property
+    def failed(self) -> bool:
+        return any(str(f.severity) == "error" for f in self.findings)
+
+
+@dataclass(frozen=True)
+class PackStatus:
+    id: str
+    range: str | None  # None for a pack only another pack requires
+    locked: str | None
+    installed: tuple[str, ...]  # newest first
+    current: bool
+
+    def to_json(self) -> Json:
+        return {
+            "id": self.id,
+            "range": self.range,
+            "locked": self.locked,
+            "installed": list(self.installed),
+            "current": self.current,
+        }
+
+
+@dataclass(frozen=True)
+class PacksResult(Result):
+    packs: tuple[PackStatus, ...] = field(default_factory=tuple[PackStatus, ...])
+
+    def body(self) -> Json:
+        return {"packs": [p.to_json() for p in self.packs]}
+
+    def summary(self) -> str:
+        stale = [p.id for p in self.packs if not p.current]
+        status = f"; not current: {', '.join(stale)}" if stale else ""
+        return f"{len(self.packs)} packs{status}"
+
+
+@dataclass(frozen=True)
+class ResourceResult(Result):
+    uri: str
+    mime_type: str
+    text: str
+
+    def body(self) -> Json:
+        return {"uri": self.uri, "mime_type": self.mime_type, "text": self.text}
+
+    def summary(self) -> str:
+        return f"{self.uri} ({self.mime_type})"

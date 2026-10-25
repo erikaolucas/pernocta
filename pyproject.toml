@@ -5,10 +5,14 @@ description = "Work on a codebase through linked requirements, structure and cod
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "click>=8.5.0",
     "defusedxml>=0.7.1",
     "platformdirs>=4.13.4",
     "resolvelib>=1.2.1",
 ]
+
+[project.scripts]
+pernocta = "pernocta.cli:main"
 
 [dependency-groups]
 dev = [

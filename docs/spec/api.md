@@ -1,0 +1,269 @@
+# The core API, version 0
+
+> **Status: draft (2026-10-23).** The operations every frontend uses: the CLI
+> ([cli.md](cli.md)), the MCP server (phase 2), and later the GUI
+> ([ADR 0007](../decisions/0007-browser-first-frontend.md)). FOUNDING P6: anything one
+> frontend can do, the others can, because they all call this API. Version 0 lasts until
+> the first release, which is version 1.
+
+## 1. Principles
+
+- **One module, `pernocta.api`.** Frontends import it and nothing deeper. Every operation
+  returns an immutable result with one JSON form, so a command's `--format json` output
+  and the MCP tool's structured result are the same object.
+- **Every result carries the API version:** `"api": 0`. A change that removes or renames a
+  key, or changes a value's meaning, raises the version; adding a key doesn't. MCP tools'
+  output schemas are generated from the same shapes.
+- **Every result also has a summary:** a few lines of text for an agent's context (the
+  MCP text content). The CLI's text output is the CLI's own and may say more.
+- **Deterministic, quiet and local.** The same files give the same results, in the same
+  order. The API never prints (on stdio, standard output is the MCP protocol channel),
+  and never uses the network or an LLM (P7).
+- **Code is pointed to, not served.** Agents have their own tools for reading and editing
+  files (P4), so results give code as locations: files, symbols and line ranges, with
+  `file://` URIs.
+
+## 2. Sessions
+
+```python
+from pernocta import api
+
+session = api.open_project(start=Path.cwd(), packs_dir=None)
+result = session.check()
+print(result.to_json())
+```
+
+- **`open_project(start=None, packs_dir=None) → Session`** finds the project: the first
+  `pernocta/pernocta.toml` in `start` or one of its parents (or `start` itself if it is the
+  `pernocta/` directory). `packs_dir` defaults to `PERNOCTA_PACKS_DIR`, then the
+  user-global packs directory. Raises `ProjectNotFound`.
+- **Every operation sees the files as they are when it starts.** In version 0, a session
+  loads the project afresh for each operation; within one operation it loads once. Caching,
+  keyed on each file's modification time, size and content hash, is an optimisation for
+  later, behind the same interface. A long-running frontend (the MCP server) keeps one
+  session; the CLI opens one per command.
+- A session is not thread-safe; a frontend that serves calls concurrently uses one per
+  worker.
+
+## 3. References
+
+Every operation that takes a record takes a **reference**: an ID (any case, with the
+Crockford aliases), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
+or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-references) lists.
+
+**`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
+
+```json
+{"api": 0, "ref": "quakelog.sync", "record_type": "element", "id": "E-4V92381F", "context": "model", "path": "quakelog.sync"}
+```
+
+`context` is `model`, or the owner of a template context (`custom`, a pack ID). `path` is
+the shortest path (record-format §2.1), or `null` for records without one. A reference
+that names nothing raises `UnknownReference`.
+
+Records in results are referred to the same way, by a **reference object**:
+`{"id": …, "record_type": …, "context": …, "path": …}`.
+
+## 4. Operations
+
+| Operation | Writes | Result | CLI | MCP |
+|---|---|---|---|---|
+| `init(dir, name="project", actor)` | yes | `InitResult` | `init` | (none: a project is set up by a person) |
+| `Session.check(refs=(), select=(), ignore=())` | no | `CheckResult` | `check` | tool `check` |
+| `Session.get(ref, depth=1)` | no | `GetResult` | `show` | tool `get`; resources (§5) |
+| `Session.list(record_type, context="model", cursor=None, limit=100)` | no | `ListResult` | (later) | resource lists; tool `search` until there is one |
+| `Session.resolve(ref)` | no | `Ref` | (inside every command) | (inside every tool) |
+| `Session.format(check_only=False, actor)` | unless `check_only` | `FormatResult` | `format` | (none) |
+| `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
+| `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
+| `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
+
+Operations planned for later versions, so that today's shapes leave room for them:
+`search` (with the index), `trace` (with requirements), `context_for_change`, the
+writing operations behind `write_element` and `write_requirement` and the CLI's authoring
+commands, `use_template`, and `export_diagram`.
+
+### 4.1 `init`
+
+Creates `<dir>/pernocta/` with `pernocta.toml` (`format = 1`, `[project] name`, an empty
+`[packs]`), `.gitignore`, an empty `model/` and an empty `packs.lock`; reads and changes
+nothing else. Raises `AlreadyExists` if `<dir>/pernocta/` exists, and `UsageError` for a
+name that isn't snake_case.
+
+```json
+{"api": 0, "written": ["pernocta/pernocta.toml", "pernocta/.gitignore", "pernocta/model", "pernocta/packs.lock"]}
+```
+
+Paths are relative to `dir`.
+
+### 4.2 `check`
+
+Loads the project with its packs and returns its findings: every severity, in the order
+`load_project` gives them (by file, line and code). `refs` scope them as
+[cli.md §5.2](cli.md#52-pernocta-check) says; `select` and `ignore` are sets of finding
+codes.
+
+```json
+{
+  "api": 0,
+  "findings": [
+    {
+      "code": "G5",
+      "severity": "error",
+      "message": "lacks kind 'c4.software_system', which element server (custom:E-9T4FD3RD) requires",
+      "location": {"file": "model/elements.toml", "line": 82, "record": "E-85SYEMAH", "field": "kinds"}
+    }
+  ],
+  "counts": {"error": 1, "warning": 0, "info": 0}
+}
+```
+
+A location's `file` is relative to the `pernocta/` directory, or a pack's
+`<id>/<version>/…`; keys that don't apply are `null`. Raises `ProjectLoadError` if the
+model can't be loaded.
+
+### 4.3 `get`
+
+One record, its neighbourhood, and the findings on it. `depth = 0` is the record alone;
+`depth = 1`, the default, adds the neighbourhood; each further step nests `children` one
+level deeper (an element's descendants, each with its own `children`).
+
+```json
+{
+  "api": 0,
+  "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
+  "record": {"id": "E-4V92381F", "kinds": {"exact": ["c4.component"]}, "name": "sync", "parents": ["E-3MCS7Q1A", "E-3MCS7Q1B", "E-3MCS7Q1C", "E-8JRH24SB"]},
+  "neighbourhood": {
+    "parents": [],
+    "children": [],
+    "ports": [{"ref": {}, "connections": [{"ref": {}, "peer": {}}]}],
+    "templates": [{"of": {}, "root": {}}],
+    "images": [],
+    "invariants": [],
+    "requirements": [{"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}],
+    "code": [{"binding": "python:quakelog.sync", "locations": []}]
+  },
+  "findings": []
+}
+```
+
+- **`record`** is the record's table as its file holds it, read as JSON: the shape the
+  JSON Schemas in [`schemas/v1/`](schemas/v1/) describe. Absent fields are left out.
+- **`neighbourhood`** has the lists that apply to the record's type, as
+  [cli.md §5.3](cli.md#53-pernocta-show) tabulates; each entry is built around reference
+  objects (`{}` above stands for one). A port's entry for an output adds
+  `"affected_by": {"<kind>": {"definite": […], "possible": […]}}`, the composed relation
+  (ADR 0018).
+- **`requirements`** are the requirements the record `satisfies`, as references and
+  resource URIs.
+- **`code`** is each binding with the locations it resolves to:
+  `{"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py", "lines": [12, 80]}`,
+  `lines` being `null` for a whole file. In version 0, `path:` bindings resolve to the
+  files their glob matches; language bindings have no locations until their packs can
+  resolve them (ADR 0004).
+
+### 4.4 `list`
+
+The records of one type in one context, ordered by ID, a page at a time:
+
+```json
+{"api": 0, "items": [{"id": "E-3MCS7Q1A", "record_type": "element", "context": "model", "path": "quakelog.cli_sync", "name": "cli_sync"}], "next": "E-4V92381F"}
+```
+
+`next` is the cursor for the following page, or `null` after the last.
+
+### 4.5 `format`
+
+Rewrites the project's model and template files in canonical form (record-format §5);
+records are unchanged. With `check_only`, writes nothing.
+
+```json
+{"api": 0, "rewritten": ["model/ports.toml"], "canonical": false}
+```
+
+`canonical` says whether every file already was. Raises `ProjectLoadError` if the model
+can't be loaded.
+
+### 4.6 `lock` and `packs`
+
+```json
+{"api": 0, "changed": true, "locked": [{"id": "c4", "version": "0.1.0", "hash": "sha256:…"}], "findings": []}
+```
+
+```json
+{"api": 0, "packs": [{"id": "c4", "range": "*", "locked": "0.1.0", "installed": ["0.1.0"], "current": true}]}
+```
+
+`packs` lists each pack the project lists or needs; `range` is `null` for a pack needed
+only by another, and `locked` is `null` for one not in the lock.
+
+### 4.7 `read_resource`
+
+```json
+{"api": 0, "uri": "pernocta://element/E-4V92381F", "mime_type": "application/json", "text": "{…}"}
+```
+
+## 5. Resources
+
+What MCP exposes as resources, and any frontend can read through `read_resource`:
+
+| URI | Content | Type |
+|---|---|---|
+| `pernocta://element/{id}`, `pernocta://port/{id}`, `pernocta://connection/{id}`, `pernocta://invariant/{id}`, `pernocta://view/{id}` | `get` at depth 1 | `application/json` |
+| `pernocta://template/{owner}/{id}` | `get` of a template record | `application/json` |
+| `pernocta://requirement/{id}` | The requirement file (record-format §7) | `text/markdown` |
+| `pernocta://findings` | `check` | `application/json` |
+
+Requirements wait for requirement loading; until then their URIs are listed in results but
+`read_resource` raises `UnknownReference`. Code is never a `pernocta://` resource: results
+link to it with `file://` URIs (§1).
+
+## 6. Errors
+
+All errors derive from `api.PernoctaError` and have a JSON form,
+`{"api": 0, "error": {"type": …, "message": …}}`, with more keys where a type has them:
+
+| Type | Raised when | Extra keys |
+|---|---|---|
+| `ProjectNotFound` | no `pernocta/pernocta.toml` in the start directory or above | `start` |
+| `ProjectLoadError` | the model, its configuration or its lock can't be loaded | `problems`: `[{"location": …, "message": …}]` |
+| `UnknownReference` | a reference names nothing | `ref`, `looked_for` |
+| `UsageError` | arguments that don't make sense | |
+| `AlreadyExists` | `init` into a directory that has a `pernocta/` | `path` |
+| `StaleWrite` | a file changed after the operation read it (§7) | `files` |
+
+The CLI exits with code 2, printing the message (or, with `--format json`, the error's
+JSON). The MCP server returns a tool result marked as an error, with the JSON as its
+structured content and the message as its text, so the agent can act on it.
+
+## 7. Writing
+
+- **Every writing operation takes an `actor`:**
+  `Actor(kind="person" | "agent", name, model=None)`; for an agent, `name` is its host
+  (for example `claude-code`) and `model` the model, which the MCP handshake doesn't give
+  and so comes from the call or the server's configuration. It is what the change journal
+  will turn into commit trailers (ADR 0001, P8); in version 0, which has no journal, it is
+  checked and passed to the store.
+- **Writes never overwrite unseen changes.** An operation that writes compares each file it
+  replaces with the content it loaded, and raises `StaleWrite`, writing nothing, if any
+  changed in between.
+- **Each file is replaced atomically** (a temporary file, then a rename). A write touching
+  several files is not atomic as a whole; a failure part-way leaves some files written,
+  which `check` and git show.
+- **What agents create is proposed, until a person accepts it** (P8). The record format
+  has no lifecycle status yet (structure-format D-5), so this applies from when it does.
+
+## 8. In MCP
+
+The MCP server (phase 2) is a thin layer over a session:
+
+- **Tools** map to operations (§4), each with an input schema from its parameters and an
+  output schema from its result. Read-only operations are annotated as such; writing ones
+  aren't, so hosts can ask before they run.
+- **Resources** are §5's URIs, listed through `list` and offered as URI templates.
+- **Prompts** (`scope-change`, `review-drift`) are text that uses the tools; they need
+  nothing more from this API.
+- **The project** is found from the client's roots if it offers them, otherwise the
+  server's working directory, overridable by an argument.
+- **Results stay small:** `depth` and pagination bound them, and the summary gives an
+  agent the gist without the whole JSON.

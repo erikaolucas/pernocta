@@ -161,6 +161,4 @@ class NameSets(Domain[Names]):
 
     def _specific(self, names: frozenset[str]) -> frozenset[str]:
         """The most specific names: those that aren't an ancestor of another."""
-        return frozenset(
-            n for n in names if not any(n != m and n in self._up((m,)) for m in names)
-        )
+        return frozenset(n for n in names if not any(n != m and n in self._up((m,)) for m in names))
