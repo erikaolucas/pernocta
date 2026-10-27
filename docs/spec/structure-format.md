@@ -24,7 +24,7 @@
 | D-4 | *(Superseded by D-21: protocols became templates, which are pernocta records.)* Protocol definitions live in pernocta, not in LikeC4. They are imported from standard formats (OpenAPI and others) by translators into one canonical format (§3.5). | Review, 2026-10-13 |
 | D-5 | Lifecycle statuses (planned, development, maintenance, deprecated), permissions and write policies are **out of MVP scope**. Policies will later be customisable per system and per user. | Review, 2026-10-13 |
 | D-6 | Requirements stay Markdown. Structure links to them by reference, and requirements carry reverse links to the elements that implement them (§10). | Review, 2026-10-13 |
-| D-7 | The first-class frontend is a local web app served by the core. See [ADR 0007 (proposed)](../decisions/0007-browser-first-frontend.md). | Review, 2026-10-13 |
+| D-7 | The first-class frontend is a local web app served by the core. See [ADR 0007](../decisions/0007-browser-first-frontend.md). | Review, 2026-10-13 |
 | D-8 | **Ports are never implicit.** An element can present a most general port that supports any connection. It is the default when two elements are connected without enough information. | Review, 2026-10-13 |
 | D-9 | **Declarations denote sets.** Creating an element, port or connection chooses a set of allowed members; the model is legitimate while some member satisfies every constraint; defaults are non-restrictive. Semantics proposed in [partial-knowledge.md](partial-knowledge.md). | Review, 2026-10-13 |
 | D-10 | Importing existing codebases is deprioritised. pernocta is designed against projects built forward from scratch first (portfolio: quakelog). | Review, 2026-10-13 |

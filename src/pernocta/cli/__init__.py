@@ -276,6 +276,26 @@ def pack_lock(options: _Options) -> None:
     sys.exit(1 if result.failed else 0)
 
 
+@pack.command("install")
+@click.argument("source", type=click.Path(file_okay=False, exists=True, path_type=Path))
+@click.option("--force", is_flag=True, help="Replace a different pack installed as this version.")
+@click.option("--format", "output", type=FORMATS, default="text", show_default=True)
+@click.pass_obj
+def pack_install(options: _Options, source: Path, force: bool, output: str) -> None:
+    """Install the pack in SOURCE (the directory holding its pack.toml) for every project."""
+    result = _run(output, lambda: api.install_pack(source, options.packs_dir, force))
+    if output == "json":
+        _json(result)
+        return
+    click.echo(result.summary())
+    if not result.already:
+        if (result.path / "code").is_dir():
+            click.echo(
+                "the pack has code: installing it means trusting it (pack-api.md §2)", err=True
+            )
+        click.echo("projects use it after `pernocta pack lock`", err=True)
+
+
 @pack.command("fetch")
 @click.option("--format", "output", type=FORMATS, default="text", show_default=True)
 @click.pass_obj

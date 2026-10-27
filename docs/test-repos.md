@@ -28,7 +28,7 @@ each repo covering a specific role, rather than picking a few popular projects.
 | Size: small (2–10k LOC), medium (20–100k), one large (>300k) | Small for fast hand modelling; medium for realism; large only to test scale and layout |
 | Language with a mature SCIP indexer (TypeScript, Python, Java/Kotlin, Go, Rust) | Precise cross-file symbols from day one |
 | A genuine multi-language boundary (OpenAPI, gRPC/protobuf, SQL) | Tests P10 and boundary artifacts |
-| Good existing docs, ADRs or architecture diagrams | Ground truth to compare against, and input for requirement inference in Phase 3 |
+| Good existing docs, ADRs or architecture diagrams | Ground truth to compare against, and input for requirement inference in Phase 4 |
 | Poor or no docs | The realistic import case |
 | CI on GitHub Actions, issues in GitHub or Jira | Exercises guided integration (P5) |
 | A repo you actively develop | Dogfooding; the only way to judge maintenance burden honestly |
@@ -63,7 +63,7 @@ support before committing to any of them.
 
 For each repo, log **time spent**, **number of requirements and elements**, **places
 where the format couldn't express something**, and **ambiguous decisions**. These
-logs are Phase 1's main output and the baseline that Phase 3's LLM-assisted import has
+logs are Phase 1's main output and the baseline that Phase 4's LLM-assisted import has
 to beat.
 
 ## Pitfalls

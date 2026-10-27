@@ -5,7 +5,8 @@
 **pernocta** (working name) is an LLM-assisted development tool that lets developers and
 agents work on a codebase through three linked layers: **requirements** (intent),
 **structure** (architecture elements and relations), and **code**. The primary
-interface is an MCP server; a CLI and a VS Code extension are clients of it.
+interface is an MCP server; a CLI and a local web app (the GUI, [ADR 0007](docs/decisions/0007-browser-first-frontend.md))
+are clients of the same core API, and editors such as VS Code embed the web app.
 
 Status: core implementation, slice 1 done: the data model and TOML store; type expressions
 and set domains; packs, registry and core vocabulary; kinds, templates, graded checks and
@@ -16,8 +17,10 @@ Slice 2 is in progress: quakelog modelled forward with pernocta. Done: `lifecycl
 (ADR 0019), requirements (record-format §7, `pernocta req new`) and authoring (api.md
 §4.9–§4.10: `element`, `port`, `link`, `unlink`, `invariant`, `template use`), reading
 code with Tree-sitter (ADR 0020, `pernocta pack fetch`), and the Python pack
-(`packs/python/`) with drift findings D1, D4, D8. Next: quakelog itself; the plan and
-decisions are in
+(`packs/python/`) with drift findings D1, D4, D8, D9, and `pernocta pack install`.
+Next: phase 3, the GUI ([docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md)): slice 3
+(views, layout, caching, change notifications, the UI server), then slice 4 (the web app).
+Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict), `uv run ruff check`
@@ -38,6 +41,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - [docs/FOUNDING.md](docs/FOUNDING.md): purpose, the three layers, principles, non-goals
 - [docs/phases/phase-1-format-design.md](docs/phases/phase-1-format-design.md): file formats, ADRs, hand modelling
 - [docs/phases/phase-2-engine-cli-mcp.md](docs/phases/phase-2-engine-cli-mcp.md): core engine, CLI, MCP server, guided integration
+- [docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md): the GUI: views, layout, the UI server (slice 3) and the web app (slice 4)
 - [docs/test-repos.md](docs/test-repos.md): how test repositories are chosen and used
 - `docs/decisions/`: ADRs, named `NNNN-short-title.md`
 - `docs/spec/`: format specification and JSON Schemas (Phase 1 output):

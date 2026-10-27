@@ -1,7 +1,7 @@
 # Phase 2: Engine, CLI and MCP Server
 
 **Duration:** about 2–2.5 months · **Team:** 2–4 · **Depends on:** Phase 1 exit ·
-**Feeds:** Phase 3 (import assistant and forward workflow), Phase 4 (VS Code extension)
+**Feeds:** Phase 3 (the GUI, [phase-3-gui.md](phase-3-gui.md)), Phase 4 (import assistant and forward workflow)
 
 ## Goal
 
@@ -133,7 +133,7 @@ much care as the engine.
    one element bound to `**`.
 
 Optional seeding from directory layout (one element per top-level package, bound by
-glob) gives a coarse but valid model in seconds. Better modelling is Phase 3's
+glob) gives a coarse but valid model in seconds. Better modelling is Phase 4's
 LLM-assisted import.
 
 Integrations shipped in Phase 2:
@@ -217,7 +217,7 @@ after they edit (P4).
 
 ## Out of scope
 
-GUI (Phase 4); LLM-assisted import and requirement inference (Phase 3); provenance and
+GUI (Phase 3); LLM-assisted import and requirement inference (Phase 4); provenance and
 commit structuring; project-management sync; structure packs beyond the base kinds.
 
 ## Risks
@@ -228,4 +228,4 @@ commit structuring; project-management sync; structure packs beyond the base kin
 | Drift findings are noisy and get ignored | Measure with replay from week 8; tune defaults and severities before adding features |
 | Format-preserving writes are harder than expected (now only for requirement Markdown; model files are canonical, ADR 0002) | Prototype the writer in M2.1, since it determines whether agent edits can be reviewed |
 | MCP tool design doesn't match how agents work | Run the agent evaluation in M2.3, not at the end; iterate on the tool descriptions |
-| Scope creep into the GUI | The CLI and Mermaid export are the only views until Phase 4 |
+| Scope creep into the GUI | The CLI is the only view until Phase 3 (the Mermaid export is deprioritised: its subgraphs are trees, and containment is not, ADR 0017 §7) |

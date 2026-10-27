@@ -81,6 +81,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.format(check_only=False, actor)` | unless `check_only` | `FormatResult` | `format` | (none) |
 | `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
 | `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
+| `install_pack(source, packs_dir=None, force=False)` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
 | `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
 | `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
@@ -366,6 +367,26 @@ version pernocta pins, whose release pins each platform's bundle of grammars by 
 `present` are the grammars fetched already. Raises `FetchFailed` if the download fails,
 and `UsageError` for a grammar pernocta doesn't have.
 
+### 4.12 `install_pack`
+
+Copies the pack in `source` (the directory holding its `pack.toml`) into the packs
+directory, as `<packs dir>/<id>/<version>/` (record-format §9.1). Like `init`, it needs no
+project. The pack is loaded first, as a project would load it, and refused with
+`InvalidChange` if it can't be: a pack that doesn't load, or whose code can't be used
+(K12). The copy is made beside the target and renamed into place, without byte-code
+caches.
+
+```json
+{"api": 0, "id": "python", "version": "0.1.0", "path": "/…/pernocta/packs/python/0.1.0", "replaced": false, "already": false, "hash": "sha256:…"}
+```
+
+- **The same pack again** writes nothing: `already` is `true`.
+- **A different pack under an installed version** raises `AlreadyExists`, since every lock
+  that pins the version would stop matching (K10). With `force`, it is replaced, and
+  `replaced` is `true`.
+- **Installing a pack with code is trusting it** (pack-api.md §2): the import policy is a
+  check, not a sandbox.
+
 ## 6. Errors
 
 All errors derive from `api.PernoctaError` and have a JSON form,
@@ -377,7 +398,7 @@ All errors derive from `api.PernoctaError` and have a JSON form,
 | `ProjectLoadError` | the model, its configuration or its lock can't be loaded | `problems`: `[{"location": …, "message": …}]` |
 | `UnknownReference` | a reference names nothing | `ref`, `looked_for` |
 | `UsageError` | arguments that don't make sense | |
-| `AlreadyExists` | `init` into a directory that has a `pernocta/` | `path` |
+| `AlreadyExists` | `init` into a directory that has a `pernocta/`, or `install_pack` over a different pack with the same version | `path` |
 | `StaleWrite` | a file changed after the operation read it (§7) | `files` |
 | `FetchFailed` | grammars that couldn't be downloaded (§4.11) | |
 | `InvalidChange` | a write that would leave the project unable to load, or a removal of a record others refer to (§4.9) | `problems`: `[{"location": …, "message": …}]` |

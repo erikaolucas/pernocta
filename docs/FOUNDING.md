@@ -159,7 +159,9 @@ forcing a pass or fail on partial knowledge.
 
 ## 4. Non-goals
 
-- **Not an editor.** The GUI ships as a VS Code extension, not as a fork or a new IDE.
+- **Not an editor, in the MVP.** The first-class GUI is a local web app served by the
+  core; host integrations (VS Code first) embed it and use host-native features rather
+  than duplicating them ([ADR 0007](decisions/0007-browser-first-frontend.md)).
 - **Not a coding agent.** pernocta gives existing agents (Claude Code, Cursor, Cline, …)
   context, scope and verification.
 - **Not a project-management system.** Jira, Linear or GitHub Issues remain the source

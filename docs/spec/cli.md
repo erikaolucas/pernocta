@@ -143,8 +143,14 @@ S1 reports after a hand edit or a git merge. Records are unchanged; only their t
 Prints the files it rewrote. With `--check`, writes nothing and exits 1 if any file isn't
 canonical, for CI. Pack files are never rewritten.
 
-### 5.5 `pernocta pack lock`, `pernocta pack fetch [--format text|json]` and `pernocta pack list [--format text|json]`
+### 5.5 `pernocta pack install`, `pack lock`, `pack fetch` and `pack list`
 
+- **`pack install <dir> [--force] [--format text|json]`** installs the pack in `<dir>`
+  (the directory holding its `pack.toml`) into the packs directory, for every project; no
+  project is needed. It refuses a pack that doesn't load or whose code can't be used, and
+  a different pack under an installed version unless `--force`. Installing a pack with
+  code is trusting it, which it says. JSON: the result of `install_pack`
+  ([api.md §4.12](api.md#412-install_pack)).
 - **`pack lock`** resolves the packs `[packs]` lists, and what they require, to the newest
   installed versions that fit, and writes `pernocta/packs.lock` (record-format §9.5). It
   prints the versions chosen, and the resolution's findings. Exit 1 if packs can't be

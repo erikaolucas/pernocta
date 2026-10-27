@@ -273,10 +273,15 @@ M0 (model first, code-free), M1 (bind elements as code appears), with a friction
 | **2. Authoring** (done 2026-10-27: api.md §4.9–§4.10, cli.md §5.7. Three generic writes, `create`, `update` and `remove`, rather than one per record type; `remove` takes owned ports and connections and refuses while anything else refers to the record; `accept` waits for ADR 0019's deferred procedure; the pure edits are in `pernocta.authoring`, between the API and the store) | API write operations, then CLI commands over them (cli.md §6): `element add\|edit\|move\|remove\|bind\|accept`, `port add\|edit\|remove`, `link`, `invariant add`, and `template use` (an instance, with `templates` entries, or with `--copy` as a starting point). Each validates the changed model in memory and refuses a change that would make it fail to load; refuses on files changed meanwhile (`StaleWrite`); takes an `actor`; and returns the records written, the files changed and the findings the change adds. An element's `lifecycle_status` is set like any other field |
 | **3. Reading code** (done 2026-10-27: `src/pernocta/code/`, pack-api.md §8, `pernocta pack fetch`, K15; SCIP waits for the code index, as ADR 0020 says) | Tree-sitter support in the core, offered to packs through `pernocta.packapi`; SCIP support behind the same interface, as far as the ADR puts it in this slice |
 | **4. The Python pack** (done 2026-10-27: `packs/python/0.1.0/`; the binding interface, pack-api.md §9; the code index, `src/pernocta/code/index.py`; D1, D4, D8 and K16, `src/pernocta/check/bindings.py`; ranges in `get`. `python.symbol` values and `pep440` versions wait until quakelog needs them) | pernocta's first real pack, in the repository's `packs/`: the `binding` capability (`python:quakelog.sync` → files and symbols) on the core's Tree-sitter support, `python.symbol` values, `pep440` versions. It needs the binding interface in pack-api.md (listing definitions, canonical names, existence, containment; ADR 0004). Then drift between code and model: D1 (a binding to code that doesn't exist), the bound, planned and unmapped states (P9), D4 (unmapped code), and code locations, with ranges, in `get` |
-| **5. quakelog** | `pernocta init` in `portfolio/quakelog/repo`; its requirements and structure written through the CLI (M0); its elements bound to the existing skeleton (M1); the friction log quakelog's plan asks for |
+| **5. quakelog** (moved: phase 3's acceptance test, modelled with the GUI and the CLI) | `pernocta init` in `portfolio/quakelog/repo`; its requirements and structure written through the CLI (M0); its elements bound to the existing skeleton (M1); the friction log quakelog's plan asks for |
 
-**Slice 3 or later:** the SQLite working store and code index, the JSON pack, the Mermaid
-exporter, the MCP server, the integration runner, and the change journal.
+**Slices 3 and 4 are the GUI** ([phase 3](../phases/phase-3-gui.md), planned 2026-10-27):
+the core for a GUI (views and scenes, layout, caching, change notifications, kinds and
+types in the API, the UI server), then the web app. What this line once listed for slice
+3 is placed there: the in-memory cache leads to the SQLite working store; the code index
+stays in memory; the MCP server, SCIP, the JSON pack, the integration runner and the change
+journal follow; the Mermaid exporter is deprioritised. Step 5 below, quakelog, becomes
+phase 3's acceptance test.
 
 ### Decided (2026-10-26, 2026-10-27)
 

@@ -1,7 +1,8 @@
 # ADR 0007: The browser is the first-class frontend
 
-**Status:** proposed (2026-10-13)
-**Amends on acceptance:** [FOUNDING.md §4](../FOUNDING.md#4-non-goals) ("Not an editor.
+**Status:** accepted (2026-10-27, project owner). The GUI is planned in
+[phase 3](../phases/phase-3-gui.md), which also settles the items "to evaluate" below.
+**Amends:** [FOUNDING.md §4](../FOUNDING.md#4-non-goals) ("Not an editor.
 The GUI ships as a VS Code extension, not as a fork or a new IDE"), and the VS Code
 extension mention in [CLAUDE.md](../../CLAUDE.md).
 
@@ -52,7 +53,7 @@ FOUNDING plans the GUI as a VS Code extension. Two concerns emerged in review:
 | **Editor features through LSP**: hover, go to element or requirement from a code symbol, diagnostics | Works unchanged in VS Code, JetBrains, Zed, Neovim and Theia |
 | **The view model is plain TypeScript, separate from the UI framework**, with no browser-only APIs below the rendering layer | Lets the same logic run in Node, webviews, Tauri or Electron |
 
-To evaluate during Phase 4 planning:
+To evaluate during GUI planning (now [phase 3](../phases/phase-3-gui.md)):
 
 - **Eclipse GLSP** (the Graphical Language Server Platform): the "LSP for diagrams", with a
   diagram server and ready-made clients for Theia, VS Code, Eclipse and standalone web.
@@ -64,10 +65,10 @@ To evaluate during Phase 4 planning:
 
 ## Consequences
 
-- On acceptance, FOUNDING §4 changes to roughly: "Not an editor *in the MVP*. The
-  first-class GUI is a local web app; host integrations (VS Code first) embed it and use
-  host-native features rather than duplicating them." Phase 4 is re-planned around the
-  web app, with the VS Code integration as its first host.
+- FOUNDING §4 changes to: "Not an editor *in the MVP*. The first-class GUI is a local web
+  app; host integrations (VS Code first) embed it and use host-native features rather
+  than duplicating them." The GUI is planned as phase 3, around the web app; the VS Code
+  integration is its first host, later.
 - The core needs a UI protocol and a layout service in Phase 2 or 3.
 - Each host integration becomes an integration under P5 (detect → propose → apply →
   verify → remove), not a separate product.

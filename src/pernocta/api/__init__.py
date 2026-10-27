@@ -16,12 +16,14 @@ from pernocta.api.errors import (
     UnknownReference,
     UsageError,
 )
+from pernocta.api.install import install_pack
 from pernocta.api.results import (
     CheckResult,
     FetchResult,
     FormatResult,
     GetResult,
     InitResult,
+    InstallResult,
     ListResult,
     LockResult,
     NewRequirementResult,
@@ -47,6 +49,7 @@ __all__ = [
     "FormatResult",
     "GetResult",
     "InitResult",
+    "InstallResult",
     "InvalidChange",
     "ListResult",
     "LockResult",
@@ -65,5 +68,6 @@ __all__ = [
     "UsageError",
     "WriteResult",
     "init",
+    "install_pack",
     "open_project",
 ]

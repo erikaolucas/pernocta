@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from pernocta.api.version import API_VERSION
@@ -265,6 +266,34 @@ class PacksResult(Result):
         stale = [p.id for p in self.packs if not p.current]
         status = f"; not current: {', '.join(stale)}" if stale else ""
         return f"{len(self.packs)} packs{status}"
+
+
+@dataclass(frozen=True)
+class InstallResult(Result):
+    """A pack installed into the packs directory (api.md §4.12)."""
+
+    id: str
+    version: str
+    path: Path
+    replaced: bool  # a different pack with the same version was there (`force`)
+    already: bool  # the same pack was there already: nothing was written
+    hash: str
+
+    def body(self) -> Json:
+        return {
+            "id": self.id,
+            "version": self.version,
+            "path": str(self.path),
+            "replaced": self.replaced,
+            "already": self.already,
+            "hash": self.hash,
+        }
+
+    def summary(self) -> str:
+        state = (
+            "already installed" if self.already else "replaced" if self.replaced else "installed"
+        )
+        return f"{state} {self.id} {self.version} in {self.path}"
 
 
 @dataclass(frozen=True)

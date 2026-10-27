@@ -181,7 +181,7 @@ For each repo:
 4. Deliberately include at least one planned element and note any orphaned or unmapped
    code you find.
 5. Log time spent per step, everything the format couldn't express, and every judgement
-   call. These logs are the baseline for Phase 3's assisted import.
+   call. These logs are the baseline for Phase 4's assisted import.
 6. **Readability check:** give the model to someone who doesn't know the repo, ask them
    five architecture questions, and compare against reading the code alone.
 
