@@ -16,6 +16,7 @@ from typing import Any
 
 from pernocta.check.invariants import invariant_findings
 from pernocta.check.kinds import kind_findings
+from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import load_code
@@ -74,6 +75,7 @@ def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectRe
     findings.extend(kind_findings(project, registry.registry))
     findings.extend(template_findings(project, registry.registry))
     findings.extend(invariant_findings(project, registry.registry))
+    findings.extend(requirement_findings(project))
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
     return ProjectResult(project, tuple(packs), registry.registry, ordered)
 

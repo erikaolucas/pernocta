@@ -3,6 +3,8 @@
 **Status:** accepted (2026-10-17, project owner). Amended by [ADR 0015](0015-kinds-graphs-invariants.md): packs also provide
 connection kinds, and `kind` records gain `applies_to`, `includes` and set-valued `refines`.
 Amended by [ADR 0017](0017-templates.md): packs contain template contexts (`templates/`) and no protocols (§1).
+Amended by [ADR 0020](0020-reading-code.md): pack code reaches the core's Tree-sitter and SCIP
+support through `pernocta.packapi` (§7).
 **Amends:**
 - [ADR 0009](0009-core-is-format-agnostic.md): "plugins" become **packs**, which are data
   first, with optional code

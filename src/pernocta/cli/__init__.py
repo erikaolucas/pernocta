@@ -295,3 +295,30 @@ def pack_list(options: _Options, output: str) -> None:
         )
     if not result.packs:
         _echo("no packs")
+
+
+@main.group()
+def req() -> None:
+    """Requirements: Markdown files in pernocta/requirements/."""
+
+
+@req.command("new")
+@click.argument("title")
+@click.option(
+    "--kind",
+    required=True,
+    type=click.Choice(["functional", "quality", "constraint", "external"]),
+    help="What kind of requirement it is (record-format §7.1).",
+)
+@click.option("--parent", metavar="REF", help="The requirement it refines.")
+@click.option("--format", "output", type=FORMATS, default="text", show_default=True)
+@click.pass_obj
+def req_new(options: _Options, title: str, kind: str, parent: str | None, output: str) -> None:
+    """Create a requirement titled TITLE, with an empty body to write."""
+    session = _run(output, options.session)
+    result = _run(output, lambda: session.new_requirement(title, kind, parent, _actor()))
+    if output == "json":
+        _json(result)
+        return
+    click.echo(os.path.relpath(session.dir / result.file, options.here))
+    click.echo(f"created requirement {result.id}", err=True)

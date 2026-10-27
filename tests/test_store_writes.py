@@ -39,7 +39,11 @@ def test_save_only_rewrites_changed_files_and_removes_empty_ones(example_copy: P
     changed = store.save(
         dataclasses.replace(model, elements={**model.elements, renamed.id: renamed})
     )
-    assert changed == [Path("model/elements.toml")]
+    # The decoder's requirement lists it by name, so its generated block follows (RL2).
+    assert changed == [
+        Path("model/elements.toml"),
+        Path("requirements/R-38JSYHRG-nulls-not-coerced.md"),
+    ]
 
     changed = store.save(dataclasses.replace(model, kinds={}))
     assert Path("model/kinds.toml") in changed

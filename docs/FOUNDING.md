@@ -117,10 +117,12 @@ errors.
 
 ### P10. Language-, format- and protocol-agnostic core
 
-*(Amended by [ADR 0009](decisions/0009-core-is-format-agnostic.md) and
-[ADR 0014](decisions/0014-packs.md).)* The core has no built-in knowledge of any
-programming language, data format, protocol, type-source format or version scheme. All of
-them come from packs: language packs map code onto language-neutral element kinds;
+*(Amended by [ADR 0009](decisions/0009-core-is-format-agnostic.md),
+[ADR 0014](decisions/0014-packs.md) and [ADR 0020](decisions/0020-reading-code.md).)* The
+core has no built-in knowledge of any programming language, data format, protocol,
+type-source format or version scheme. It may carry language-neutral parsing machinery and
+third-party grammars, which it applies only as a pack directs: a language with no pack is
+not read at all. All of them come from packs: language packs map code onto language-neutral element kinds;
 protocol and type-source packs describe how elements connect; cross-language connections are modelled explicitly through boundary artifacts
 (API schemas, protobuf, SQL schemas, queue topics, FFI declarations), which are
 first-class type sources: the types that connections carry are defined in them

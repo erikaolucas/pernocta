@@ -149,6 +149,18 @@ class ListResult(Result):
 
 
 @dataclass(frozen=True)
+class NewRequirementResult(Result):
+    id: str
+    file: str  # relative to the pernocta/ directory
+
+    def body(self) -> Json:
+        return {"id": self.id, "file": self.file}
+
+    def summary(self) -> str:
+        return f"created requirement {self.id}: {self.file}"
+
+
+@dataclass(frozen=True)
 class FormatResult(Result):
     rewritten: tuple[str, ...]  # relative to the pernocta/ directory
     canonical: bool  # whether every file already was

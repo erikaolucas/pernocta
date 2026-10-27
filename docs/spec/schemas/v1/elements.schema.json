@@ -97,6 +97,20 @@
           },
           "uniqueItems": true
         },
+        "lifecycle_status": {
+          "enum": [
+            "proposed",
+            "planning",
+            "requirements_analysis",
+            "design",
+            "implementation",
+            "testing",
+            "deployment",
+            "maintenance",
+            "deprecated",
+            "decommissioned"
+          ]
+        },
         "language": {
           "type": "string",
           "minLength": 1,

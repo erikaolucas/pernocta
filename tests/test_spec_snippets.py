@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import REPO
 
+from pernocta import api
 from pernocta.store import ModelStore
 from pernocta.store.files import HEADER
 
@@ -29,10 +30,25 @@ def test_there_are_snippets() -> None:
     assert len(SNIPPETS) == 4
 
 
+def _requirement_stubs(snippet: str, project: Path) -> None:
+    """A requirement file for each requirement a snippet names, with the sections it names."""
+    sections: dict[str, set[str]] = {}
+    for key, section in re.findall(r"(R-[0-9A-HJKMNP-TV-Z]{8})(?:#([a-z0-9-]+))?", snippet):
+        sections.setdefault(key, set()).update({section} if section else set())
+    for key, slugs in sections.items():
+        body = "".join(f"\n## {slug.replace('-', ' ').capitalize()}\n" for slug in sorted(slugs))
+        (project / "requirements").mkdir(exist_ok=True)
+        (project / "requirements" / f"{key}-stub.md").write_text(
+            f"---\nid: {key}\ntitle: Stub\nkind: functional\n---\n{body}", encoding="utf-8"
+        )
+
+
 @pytest.mark.parametrize("snippet", SNIPPETS, ids=lambda s: s.split("\n")[2])
 def test_snippet_loads_in_canonical_form(snippet: str, empty_project: Path) -> None:
     for name, body in _files(snippet).items():
         path = empty_project / name
         path.parent.mkdir(exist_ok=True)
         path.write_text(HEADER + "\n" + body, encoding="utf-8")
+    _requirement_stubs(snippet, empty_project)
+    api.open_project(empty_project).format()  # writes the stubs' generated blocks
     assert ModelStore(empty_project).load().findings == ()

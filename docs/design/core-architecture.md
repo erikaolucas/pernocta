@@ -251,6 +251,68 @@ Moved to slice 2:
 - the Mermaid exporter
 - the Python and JSON packs, run against quakelog
 
+(Revised in the slice 2 plan below: SQLite, the JSON pack and the Mermaid exporter wait
+for slice 3.)
+
+## 6a. Slice 2 plan (agreed 2026-10-26, revised 2026-10-27, in progress)
+
+**Goal: quakelog is modelled forward with pernocta.** Its requirements and structure are
+written through pernocta, its elements are bound to its code, and `pernocta check`
+reports drift between them. It is the first real measure of P12: whether the model is
+cheaper to keep current than the documentation it replaces. quakelog's plan
+([`portfolio/quakelog/PLAN.md`](../../portfolio/quakelog/PLAN.md)) gives the milestones:
+M0 (model first, code-free), M1 (bind elements as code appears), with a friction log.
+
+### Steps
+
+| Step | Content |
+|---|---|
+| **0. Decisions first** (done: ADRs 0019 and 0020, accepted 2026-10-27; `lifecycle_status` implemented, record-format revision 10) | An ADR for `lifecycle_status` (below), and one for reading code: the core owns Tree-sitter and SCIP support, and how bindings are found, validated and checked for drift (below). Both before the steps that need them |
+| **1. Requirements** (done 2026-10-27) | Load `pernocta/requirements/*.md` (record-format §7): YAML front matter with `ruamel.yaml` (§5), heading slugs, the body kept byte for byte. `satisfies` resolves to requirements and their sections (D7 for one that doesn't exist); pernocta writes the reverse-link block (RL2 when it is out of date); D6 for coverage gaps. Requirements in the API's `get`, `list` and `pernocta://requirement/…`, and `pernocta req new`; otherwise people edit requirement files by hand |
+| **2. Authoring** | API write operations, then CLI commands over them (cli.md §6): `element add\|edit\|move\|remove\|bind\|accept`, `port add\|edit\|remove`, `link`, `invariant add`, and `template use` (an instance, with `templates` entries, or with `--copy` as a starting point). Each validates the changed model in memory and refuses a change that would make it fail to load; refuses on files changed meanwhile (`StaleWrite`); takes an `actor`; and returns the records written, the files changed and the findings the change adds. An element's `lifecycle_status` is set like any other field |
+| **3. Reading code** | Tree-sitter support in the core, offered to packs through `pernocta.packapi`; SCIP support behind the same interface, as far as the ADR puts it in this slice |
+| **4. The Python pack** | pernocta's first real pack, in the repository's `packs/`: the `binding` capability (`python:quakelog.sync` → files and symbols) on the core's Tree-sitter support, `python.symbol` values, `pep440` versions. It needs the binding interface in pack-api.md (listing definitions, canonical names, existence, containment; ADR 0004). Then drift between code and model: D1 (a binding to code that doesn't exist), the bound, planned and unmapped states (P9), D4 (unmapped code), and code locations, with ranges, in `get` |
+| **5. quakelog** | `pernocta init` in `portfolio/quakelog/repo`; its requirements and structure written through the CLI (M0); its elements bound to the existing skeleton (M1); the friction log quakelog's plan asks for |
+
+**Slice 3 or later:** the SQLite working store and code index, the JSON pack, the Mermaid
+exporter, the MCP server, the integration runner, and the change journal.
+
+### Decided (2026-10-26, 2026-10-27)
+
+1. **Lifecycle is a field on elements, `lifecycle_status`** ("status" alone is too vague;
+   "phase" was considered). Its values: `proposed`, `planning`, `requirements_analysis`,
+   `design`, `implementation`, `testing`, `deployment`, `maintenance`, `deprecated`,
+   `decommissioned` ([ADR 0019](../decisions/0019-lifecycle-status.md), proposed). It is a thin layer for now: set arbitrarily, like any field, with no
+   provenance, acceptance or arbitration procedure. Those wait for real usage data. This
+   lifts part of structure-format D-5's deferral.
+2. **Git alone tracks authorship** for the foreseeable future. The change journal and its
+   commit trailers (ADR 0001) are deferred; so is any `accept` command.
+3. **API write operations stay separate from store operations.** Slice 2 writes files
+   directly through the store, which departs from ADR 0001's write path (validate, apply in
+   a SQLite transaction, then rewrite files): nothing needs SQLite yet. So that the
+   working store can be put between the two later, the API's write operations never write
+   files themselves: they validate, then hand a change to the store. The files remain the
+   source of truth throughout.
+4. **Tree-sitter and SCIP are first-class**, not Python's `ast`: reading code must not
+   favour one language over others (P10). **The core owns both** and offers them to pack
+   code. Allow-listed pack dependencies wait until something needs them; if Tree-sitter
+   grammars need them straight away, they come in the next pass.
+5. **Bindings are found and validated with Tree-sitter and SCIP,** in both directions: from
+   existing code to an element (new or existing), and from an existing element to the code
+   written for it ([ADR 0020](../decisions/0020-reading-code.md), proposed). Model files
+   hold only binding strings; locations are derived, with ranges (lines from 1, columns in
+   code points). Slice 2's findings: D1 (graded by `lifecycle_status`), D4 and D8
+   (ambiguous bindings); rename suggestions, D2 and D3 wait. Grammars come bundled in one
+   core dependency (`tree-sitter-language-pack`), reconsidered only if its costs prove
+   prohibitive; SCIP arrives with the code index (slice 3).
+6. **The JSON pack and the Mermaid exporter** wait for the next slice.
+
+### Superseded: how packs read code
+
+Raised 2026-10-26 with three options: the core owns the machinery, packs declare allowed
+dependencies, or both. Decided 2026-10-27: both, with the allow-list deferred until
+needed (decision 4 above).
+
 ## 7. Phase 1 status
 
 Resolved 2026-10-13: Phase 1's exit criteria were revised. Hand modelling and the

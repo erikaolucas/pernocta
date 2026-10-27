@@ -12,6 +12,11 @@ and set domains; packs, registry and core vocabulary; kinds, templates, graded c
 invariants (record-format revision 9); and the core API (version 0) with the `pernocta`
 CLI: `init`, `check`, `show`, `format`, `pack lock`, `pack list`; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
+Slice 2 is in progress: quakelog modelled forward with pernocta. Done: `lifecycle_status`
+(ADR 0019) and requirements (record-format §7, `pernocta req new`). Next: authoring,
+Tree-sitter and SCIP in the core (ADR 0020), a Python pack for bindings; its plan and
+decisions are in
+[core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict), `uv run ruff check`
 and `uv run ruff format`; `uv run pernocta` runs the CLI. After changing record

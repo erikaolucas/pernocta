@@ -16,6 +16,6 @@ references:
 - An empty window is a successful run that stores nothing.
 
 <!-- pernocta:begin implemented-by (generated from model/, do not edit) -->
-- [E-4V92381F](../model/elements.toml) sync (component)
-- [E-Z8H0AMQJ](../model/elements.toml) fetcher (component)
+- [E-4V92381F](../model/elements.toml) sync (c4.component)
+- [E-Z8H0AMQJ](../model/elements.toml) fetcher (c4.component)
 <!-- pernocta:end implemented-by -->

@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 9 (2026-10-22).** This is the concrete format that ADRs
+> **Status: draft v1, revision 10 (2026-10-27).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -8,8 +8,10 @@
 > [0013](../decisions/0013-ports-parents-isolation.md),
 > [0014](../decisions/0014-packs.md), [0015](../decisions/0015-kinds-graphs-invariants.md) and
 > [0016](../decisions/0016-connections-describe-themselves.md),
-> [0017](../decisions/0017-templates.md) and
-> [0018](../decisions/0018-affected-by-lists-are-exact.md) decided, revised by the 2026-10-14 review
+> [0017](../decisions/0017-templates.md),
+> [0018](../decisions/0018-affected-by-lists-are-exact.md),
+> [0019](../decisions/0019-lifecycle-status.md) and
+> [0020](../decisions/0020-reading-code.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -23,6 +25,13 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 10 changes** ([ADR 0019](../decisions/0019-lifecycle-status.md),
+[ADR 0020](../decisions/0020-reading-code.md); in progress with slice 2):
+- Elements gain `lifecycle_status` (§3.1).
+- Requirement files are loaded: their front matter and headings, links from `satisfies`,
+  and the generated block, which `pernocta format` rewrites (§6, §7). The block shows an
+  element's kinds when they are exact.
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
 - A written `affected_by` list is exact in the model: an output is affected by exactly the
@@ -285,6 +294,7 @@ Columns:
 | `kinds` | interval of element kinds | | What the element is: `kind`s whose `applies_to` includes `element` (from packs or `kinds.toml`), as an interval of sets (§2.3). Default `[∅, ⊤]`. Every element is a `unit`, whatever its kinds say |
 | `name` | name | yes | Unique among each parent's children |
 | `parents` | set of `E-` ids | | Containing elements: several are allowed, and they need not nest ([ADR 0017](../decisions/0017-templates.md) §7). Absent means top level. Must not form a cycle |
+| `lifecycle_status` | `proposed`, `planning`, `requirements_analysis`, `design`, `implementation`, `testing`, `deployment`, `maintenance`, `deprecated` or `decommissioned` | | The stage the element is at ([ADR 0019](../decisions/0019-lifecycle-status.md)), set like any field. Absent: not stated |
 | `language` | registry name | | Implementation language: a domain that a pack declares with the `binding` capability (§3.10), normally the language pack's ID |
 | `language_version` | interval of versions | | Versions of `language` the element works with |
 | `version` | interval of versions | | The element's own version, typically for externals and libraries |
@@ -698,6 +708,7 @@ Two outcomes are distinguished:
 | A `protocols.toml`, in a project or a pack: protocols were replaced by templates | error |
 | An ID used in both the project's model and its templates (§2.1) | error |
 | Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
+| A requirement file without front matter, with front matter that isn't YAML, without `id`, `title` or a valid `kind`, with a malformed `parent` or `references`, or with an ID another requirement file has (§7) | error |
 | A cycle through `parents` | finding **S2** (error severity), once per group of elements that contain each other |
 | Duplicate names among one parent's children (or among top-level elements), within one element's ports, or among views | finding **S3** (warning) |
 | A `positions` entry for an element not in the view | finding **S4** (warning) |
@@ -706,7 +717,12 @@ Two outcomes are distinguished:
 | A port owned by an element that has children: not yet delegated to a child | finding **S7** (info) |
 | `affected_by` on a consuming port, a list naming anything but `unmodelled` and consuming ports of the same element (or of elements inside it), or a list for a kind the port can't carry | finding **S8** (warning) |
 | `affected_by` on a port owned by an element that has children: a claim no code backs until the port is delegated | finding **S9** (warning) |
-| Reference to a missing record, requirement section, type-source definition or icon file, to a name that nothing defines, or to an instance root that doesn't exist | finding **D7** broken reference (error severity) |
+| Reference to a missing record, requirement, requirement section (in `satisfies`, structure-format RL3), parent requirement, type-source definition or icon file, to a name that nothing defines, or to an instance root that doesn't exist | finding **D7** broken reference (error severity) |
+| A requirement's front matter with a key §7.1 doesn't define | finding **RQ1** (warning) |
+| A requirement file whose name isn't `<its ID>-<slug>.md` | finding **RQ2** (warning): the ID in the front matter is the one that counts |
+| Requirements whose `parent`s form a cycle | finding **RQ3** (error severity) |
+| A requirement's generated block that doesn't match the model (§7.2, structure-format RL2) | finding **RL2** (warning); `pernocta format` rewrites it |
+| A requirement that no element or invariant satisfies | finding **D6** coverage gap (info) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
 | A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
 | A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
@@ -769,7 +785,9 @@ preserving everything else byte for byte.
 | `references` | list of strings (repo-relative paths with optional `#anchor`, or URLs) | |
 
 Unknown keys are a finding (warning), not an error. Provenance is not stored here
-([ADR 0001](../decisions/0001-source-of-truth.md)). The body is CommonMark.
+([ADR 0001](../decisions/0001-source-of-truth.md)). The body is CommonMark. A file
+pernocta creates (`pernocta req new`) has its keys in the order above, and an empty
+generated block.
 
 ### 7.2 Reverse-link block
 
@@ -784,8 +802,9 @@ requirement (structure-format §10). Forward links are the source of truth.
 
 - One line per (element, section) pair, sorted by element ID, then by slug.
 - The format is: `- [<id>](<relative path to the file or shard holding the record>)
-  <name> (<kind>)`, followed by `, section [<heading text>](#<slug>)` when the reference
-  names a section.
+  <name> (<kinds>)`, `<kinds>` being the element's kinds separated by `, ` when they are
+  exact, and left out with their parentheses otherwise; followed by
+  `, section [<heading text>](#<slug>)` when the reference names a section.
 - If no element satisfies the requirement, the block holds no lines.
 - If the block is missing, pernocta appends it at the end of the file after one blank
   line. If it is present, pernocta replaces only the lines between the markers.

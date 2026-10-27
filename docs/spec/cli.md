@@ -33,6 +33,7 @@ Wherever a command takes a record, any of these name it:
 | Element path | `quakelog.sync`, `usgs_exchange.usgs_event_service` | An element, by names along any of its paths |
 | Port path | `quakelog.sync:fetch` | A port of the element the path names |
 | Template reference | `custom:E-6Q2CA7KW`, `testkit:P-TKC00001` | A record of a template context |
+| Requirement ID | `R-EY9YGQ5V` | A requirement (record-format §7) |
 
 A path is resolved to an ID before anything else happens, so two paths to one element
 are the same reference. A reference that names nothing is a usage error (exit 2) that
@@ -66,7 +67,7 @@ does, and are reviewed in git. Changes that reach outside the model (integration
 follow P5: detect, propose, apply after confirmation, verify, and remove. pernocta never
 writes pack files.
 
-## 5. Commands (slice 1)
+## 5. Commands
 
 ### 5.1 `pernocta init [<dir>] [--name <name>]`
 
@@ -127,6 +128,7 @@ One record, with its neighbourhood and its findings.
 | Connection | both ports, by path; its kinds, type and phase; its `templates` entries |
 | Invariant | its shape, kind and references, by path; its `templates` entries |
 | Template record | its context (pack or project); the same as above inside the context; and the records of the model that are its images, by instance |
+| Requirement | its front matter and file; the elements and invariants that satisfy it, with the sections they name; its parent and children; its headings |
 
 Then the findings located on the record, as `check` prints them. `--depth <n>` (default
 1) sets how far the neighbourhood reaches. JSON: the result of `get`
@@ -148,6 +150,16 @@ canonical, for CI. Pack files are never rewritten.
 - **`pack list`** shows, for each pack the project lists or needs: the range asked for,
   the version locked, the versions installed, and whether the lock is current.
 
+### 5.6 `pernocta req new <title> --kind <kind> [--parent <ref>] [--format text|json]`
+
+Creates a requirement file in `pernocta/requirements/`, with a new ID, its front matter
+and an empty generated block, and prints its path; write its body next. `--kind` is one of
+`functional`, `quality`, `constraint` and `external`; `--parent` names the requirement it
+refines. `pernocta show <R-ID>` shows a requirement: its front matter, the elements and
+invariants that satisfy it (with the sections they name), its parent, children and
+headings. JSON: the result of `new_requirement`
+([api.md §4.8](api.md#48-new_requirement)).
+
 ## 6. Later commands
 
 | Command | Purpose | When |
@@ -158,7 +170,7 @@ canonical, for CI. Pack files are never rewritten.
 | `pernocta link <from-port> <to-port>` | Create a connection | slice 2 |
 | `pernocta invariant add` | Invariants | slice 2 |
 | `pernocta template use <template> --around <element>…` | Write an instance, with `templates` entries, or with `--copy` as a starting point that keeps no link (ADR 0017) | slice 2 |
-| `pernocta req new\|edit\|accept` | Requirement authoring | with requirement loading |
+| `pernocta req edit\|accept` | Requirement authoring beyond `req new` (§5.6) | when needed |
 | `pernocta init --guided` | Detect, propose, apply and verify a setup for an existing repository (phase 2) | phase 2 |
 | `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations (P5) | phase 2 |
 | `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |

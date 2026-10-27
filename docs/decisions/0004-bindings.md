@@ -3,7 +3,8 @@
 **Status:** accepted (2026-10-13, project owner). Amended by
 [ADR 0013](0013-ports-parents-isolation.md): only leaf elements bind to code. Amended by
 [ADR 0014](0014-packs.md): a binding scheme is a pack's domain that declares the `binding`
-capability.
+capability. Amended by [ADR 0020](0020-reading-code.md): the core holds Tree-sitter and SCIP
+support, which language packs use; the binding operations are listed there (§2).
 
 ## Context
 

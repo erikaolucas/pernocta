@@ -7,7 +7,7 @@ import re
 
 from conftest import REPO
 
-CODE = re.compile(r"(S|D|K|G|M)[0-9]+")
+CODE = re.compile(r"(S|D|K|G|M|RL|RQ)[0-9]+")
 
 
 def _emitted() -> set[str]:
@@ -26,7 +26,7 @@ def _emitted() -> set[str]:
 def _documented() -> set[str]:
     spec = (REPO / "docs" / "spec" / "record-format.md").read_text(encoding="utf-8")
     section = spec[spec.index("## 6. Loading and validation") : spec.index("## 7.")]
-    return set(re.findall(r"\*\*((?:S|D|K|G|M)[0-9]+)\*\*", section))
+    return set(re.findall(r"\*\*((?:S|D|K|G|M|RL|RQ)[0-9]+)\*\*", section))
 
 
 def test_codes_match_the_spec() -> None:

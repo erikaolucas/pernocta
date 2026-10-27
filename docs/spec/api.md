@@ -1,6 +1,6 @@
 # The core API, version 0
 
-> **Status: draft (2026-10-23).** The operations every frontend uses: the CLI
+> **Status: draft (2026-10-23; requirements added 2026-10-27).** The operations every frontend uses: the CLI
 > ([cli.md](cli.md)), the MCP server (phase 2), and later the GUI
 > ([ADR 0007](../decisions/0007-browser-first-frontend.md)). FOUNDING P6: anything one
 > frontend can do, the others can, because they all call this API. Version 0 lasts until
@@ -48,7 +48,7 @@ print(result.to_json())
 ## 3. References
 
 Every operation that takes a record takes a **reference**: an ID (any case, with the
-Crockford aliases), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
+Crockford aliases; an `R-` ID names a requirement), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
 or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-references) lists.
 
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
@@ -77,11 +77,12 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
 | `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
+| `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), `context_for_change`, the
-writing operations behind `write_element` and `write_requirement` and the CLI's authoring
-commands, `use_template`, and `export_diagram`.
+writing operations behind `write_element` and the rest of `write_requirement`, the
+CLI's other authoring commands, `use_template`, and `export_diagram`.
 
 ### 4.1 `init`
 
@@ -162,6 +163,30 @@ level deeper (an element's descendants, each with its own `children`).
   files their glob matches; language bindings have no locations until their packs can
   resolve them (ADR 0004).
 
+For a requirement, `record` is its front matter with the file it is in, and the
+neighbourhood says what it is linked to:
+
+```json
+{
+  "api": 0,
+  "ref": {"id": "R-3FC8JVSW", "record_type": "requirement", "context": "model", "path": null},
+  "record": {"id": "R-3FC8JVSW", "title": "What happens to events deleted upstream", "kind": "functional", "file": "requirements/R-3FC8JVSW-deleted-events.md"},
+  "neighbourhood": {
+    "satisfied_by": [{"ref": {}, "section": "options"}],
+    "invariants": [],
+    "parent": null,
+    "children": [],
+    "headings": [{"slug": "options", "text": "Options", "line": 10}]
+  },
+  "findings": []
+}
+```
+
+`satisfied_by` and `invariants` are the elements and invariants whose `satisfies` name the
+requirement, each with the section named (`null` for the whole requirement). `parent` and
+`children` are requirement references; `headings` are the sections a `satisfies` can name
+(record-format §7.3), with the lines they are on.
+
 ### 4.4 `list`
 
 The records of one type in one context, ordered by ID, a page at a time:
@@ -170,7 +195,10 @@ The records of one type in one context, ordered by ID, a page at a time:
 {"api": 0, "items": [{"id": "E-3MCS7Q1A", "record_type": "element", "context": "model", "path": "quakelog.cli_sync", "name": "cli_sync"}], "next": "E-4V92381F"}
 ```
 
-`next` is the cursor for the following page, or `null` after the last.
+`next` is the cursor for the following page, or `null` after the last. `record_type` is
+one of the model's record types or `requirement`; requirements, which belong to the
+project and not to a template context, are listed with their `title`, and only in the
+`model` context.
 
 ### 4.5 `format`
 
@@ -214,9 +242,24 @@ What MCP exposes as resources, and any frontend can read through `read_resource`
 | `pernocta://requirement/{id}` | The requirement file (record-format §7) | `text/markdown` |
 | `pernocta://findings` | `check` | `application/json` |
 
-Requirements wait for requirement loading; until then their URIs are listed in results but
-`read_resource` raises `UnknownReference`. Code is never a `pernocta://` resource: results
+Code is never a `pernocta://` resource: results
 link to it with `file://` URIs (§1).
+
+### 4.8 `new_requirement`
+
+Creates `requirements/<ID>-<slug>.md` (record-format §7.1) with a new ID, front matter
+(`id`, `title`, `kind` and, if given, `parent`) and an empty generated block; the body is
+for a person or an agent to write next. The slug is the title's words in lower-case ASCII,
+joined by hyphens and cut at 60 characters.
+
+```json
+{"api": 0, "id": "R-RQ3YNQSJ", "file": "requirements/R-RQ3YNQSJ-fetch-a-time-window-of-events.md"}
+```
+
+Raises `UsageError` for a title that is empty or more than one line, or a `kind` §7.1
+doesn't define; `UnknownReference` for a `parent` that isn't a requirement; and
+`ProjectLoadError` if the project can't be loaded. Editing a requirement is editing its
+file (§1: agents have their own tools for that); its block is pernocta's (§4.5).
 
 ## 6. Errors
 
@@ -250,8 +293,9 @@ structured content and the message as its text, so the agent can act on it.
 - **Each file is replaced atomically** (a temporary file, then a rename). A write touching
   several files is not atomic as a whole; a failure part-way leaves some files written,
   which `check` and git show.
-- **What agents create is proposed, until a person accepts it** (P8). The record format
-  has no lifecycle status yet (structure-format D-5), so this applies from when it does.
+- **What agents create is proposed, until a person accepts it** (P8). Elements have a
+  `lifecycle_status` (ADR 0019), but how a proposal is accepted waits for real use; until
+  then authorship is what git records.
 
 ## 8. In MCP
 

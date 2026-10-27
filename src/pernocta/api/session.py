@@ -26,12 +26,13 @@ from pernocta.api.results import (
     Json,
     ListResult,
     LockResult,
+    NewRequirementResult,
     PacksResult,
     PackStatus,
     Ref,
     ResourceResult,
 )
-from pernocta.model.ids import normalize_id
+from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
 from pernocta.model.records import Connection, Element, Invariant, Port, View
@@ -39,6 +40,9 @@ from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.registry.directory import default_packs_dir, scan
 from pernocta.registry.lock import read_lock, write_lock
 from pernocta.registry.selection import select
+from pernocta.requirements import DIRECTORY as REQUIREMENTS_DIR
+from pernocta.requirements import KINDS as REQUIREMENT_KINDS
+from pernocta.requirements import file_slug, links, new_file_text
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.files import emit_record
@@ -64,7 +68,7 @@ SPECS: dict[str, RecordSpec] = {
     "invariant": INVARIANT,
     "view": VIEW,
 }
-_ID = re.compile(r"[EPCIVepciv]-[0-9A-Za-z]{8}")
+_ID = re.compile(r"[EPCIVRepcivr]-[0-9A-Za-z]{8}")
 _TEMPLATE_REF = re.compile(r"([a-z][a-z0-9]*(?:_[a-z0-9]+)*):([EPCIepci]-[0-9A-Za-z]{8})")
 _PORT_PATH = re.compile(r"([a-z0-9_.]+):([a-z][a-z0-9_]*)")
 
@@ -169,6 +173,10 @@ class Session:
             return self._ref(context.model, owner, record_type, key)
         if _ID.fullmatch(text):
             key = normalize_id(text)
+            if key.startswith("R-"):
+                if key not in project.project.requirements:
+                    raise UnknownReference(ref, f"no requirement {key}")
+                return Ref(key, "requirement", "model", None)
             record_type = PREFIXES[key[0]]
             if key not in _table(model, record_type):
                 raise UnknownReference(ref, f"no {record_type} {key} in the model")
@@ -259,6 +267,8 @@ class Session:
             raise UsageError("depth is 0 or more")
         project = self._load()
         resolved = self._resolve(project, ref)
+        if resolved.record_type == "requirement":
+            return self._get_requirement(project, resolved, depth)
         model = self._space_model(project, resolved.context)
         record = _lookup(model, resolved.record_type, resolved.id)
         neighbourhood = (
@@ -268,6 +278,48 @@ class Session:
         return GetResult(
             resolved, record_json(resolved.record_type, record), neighbourhood, findings
         )
+
+    def _get_requirement(self, project: ProjectResult, ref: Ref, depth: int) -> GetResult:
+        """A requirement (api.md §4.3): its front matter, and what it is linked to."""
+        requirements = project.project.requirements
+        requirement = requirements[ref.id]
+        model = project.project.model
+        record: Json = {**requirement.front_matter, "file": requirement.file.as_posix()}
+        neighbourhood: Json = {}
+        if depth > 0:
+
+            def linked(records: Iterable[Element | Invariant], record_type: str) -> list[Json]:
+                found: list[Json] = []
+                for item in sorted(records, key=lambda r: r.id):
+                    for reference in sorted(item.satisfies):
+                        key, _, section = reference.partition("#")
+                        if key == ref.id:
+                            found.append(
+                                {
+                                    "ref": self._ref(model, "model", record_type, item.id).object(),
+                                    "section": section or None,
+                                }
+                            )
+                return found
+
+            def requirement_ref(key: str) -> Json:
+                return {"id": key, "record_type": "requirement", "context": "model", "path": None}
+
+            neighbourhood = {
+                "satisfied_by": linked(model.elements.values(), "element"),
+                "invariants": linked(model.invariants.values(), "invariant"),
+                "parent": None
+                if requirement.parent is None
+                else requirement_ref(requirement.parent),
+                "children": [
+                    requirement_ref(r.id) for r in requirements.values() if r.parent == ref.id
+                ],
+                "headings": [
+                    {"slug": h.slug, "text": h.text, "line": h.line} for h in requirement.headings
+                ],
+            }
+        findings = tuple(f for f in project.findings if f.location.record == ref.id)
+        return GetResult(ref, record, neighbourhood, findings)
 
     def _neighbourhood(
         self,
@@ -426,11 +478,28 @@ class Session:
         cursor: str | None = None,
         limit: int = 100,
     ) -> ListResult:
-        if record_type not in SPECS:
-            raise UsageError(f"no record type {record_type!r}: one of {', '.join(SPECS)}")
+        if record_type not in (*SPECS, "requirement"):
+            known = ", ".join((*SPECS, "requirement"))
+            raise UsageError(f"no record type {record_type!r}: one of {known}")
         if limit < 1:
             raise UsageError("limit is 1 or more")
         project = self._load()
+        if record_type == "requirement":
+            # Requirements belong to the project, not to template contexts.
+            requirements = project.project.requirements
+            found = sorted(requirements) if context == "model" else []
+            page = [k for k in found if k >= (cursor or "")][: limit + 1]
+            listed: list[Json] = [
+                {
+                    "id": key,
+                    "record_type": "requirement",
+                    "context": "model",
+                    "path": None,
+                    "title": requirements[key].title,
+                }
+                for key in page[:limit]
+            ]
+            return ListResult(tuple(listed), page[limit] if len(page) > limit else None)
         if context != "model" and context not in project.registry.templates:
             raise UnknownReference(context, f"no template context {context!r}")
         model = self._space_model(project, context)
@@ -449,6 +518,34 @@ class Session:
             items.append(item)
         return ListResult(tuple(items), page[limit] if len(page) > limit else None)
 
+    # ---- requirements (api.md §4.8)
+
+    def new_requirement(
+        self, title: str, kind: str, parent: str | None = None, actor: Actor | None = None
+    ) -> NewRequirementResult:
+        """A new requirement file, with front matter and an empty body (record-format §7)."""
+        del actor  # for the change journal (api.md §7)
+        if not title.strip() or "\n" in title:
+            raise UsageError("a requirement's title is one line of text")
+        if kind not in REQUIREMENT_KINDS:
+            raise UsageError(f"a requirement's kind is one of {', '.join(REQUIREMENT_KINDS)}")
+        store = ModelStore(self.dir)
+        try:
+            loaded = store.load()
+        except LoadError as error:
+            raise ProjectLoadError(error.problems) from error
+        parent_id = None
+        if parent is not None:
+            parent_id = normalize_id(parent) if _ID.fullmatch(parent.strip()) else parent
+            if parent_id not in loaded.requirements:
+                raise UnknownReference(parent, f"no requirement {parent_id}")
+        key = new_id("R", loaded.requirements.keys())
+        file = REQUIREMENTS_DIR / f"{key}-{file_slug(title)}.md"
+        if (self.dir / file).exists():
+            raise AlreadyExists(self.dir / file)
+        store.write_texts({file: new_file_text(key, title.strip(), kind, parent_id)})
+        return NewRequirementResult(key, file.as_posix())
+
     # ---- format (api.md §4.5)
 
     def format(self, check_only: bool = False, actor: Actor | None = None) -> FormatResult:
@@ -460,6 +557,10 @@ class Session:
         except LoadError as error:
             raise ProjectLoadError(error.problems) from error
         rendered = store.render(loaded.model, loaded.config, loaded.templates)
+        # Requirement files: only their generated blocks (record-format §7.2).
+        rendered |= links.rendered(
+            loaded.model, loaded.requirements, store.placement(loaded.model, loaded.config)
+        )
         rewritten = sorted(
             path.as_posix()
             for path in set(before) | set(rendered)
@@ -476,10 +577,14 @@ class Session:
         return FormatResult(tuple(rewritten), False)
 
     def _files(self) -> dict[Path, str]:
-        """The model and template files, by path relative to `pernocta/`."""
+        """The model, template and requirement files, by path relative to `pernocta/`."""
         found: dict[Path, str] = {}
-        for directory in ("model", "templates"):
-            for path in sorted((self.dir / directory).rglob("*.toml")):
+        for directory, pattern in (
+            ("model", "*.toml"),
+            ("templates", "*.toml"),
+            ("requirements", "*.md"),
+        ):
+            for path in sorted((self.dir / directory).rglob(pattern)):
                 found[path.relative_to(self.dir)] = path.read_text(encoding="utf-8")
         return found
 
@@ -532,8 +637,11 @@ class Session:
             ref = match.group(2)
         elif template:
             ref = f"{template.group(1)}:{template.group(2)}"
-        elif uri.startswith("pernocta://requirement/"):
-            raise UnknownReference(uri, "requirements aren't loaded yet (api.md §5)")
+        elif requirement := re.fullmatch(r"pernocta://requirement/(\S+)", uri):
+            project = self._load()
+            key = self._resolve(project, requirement.group(1)).id
+            text = project.project.requirements[key].text
+            return ResourceResult(uri, "text/markdown", text)
         else:
             raise UnknownReference(uri, "no pernocta resource has that URI")
         text = json.dumps(self.get(ref).to_json(), ensure_ascii=False)

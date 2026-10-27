@@ -15,7 +15,8 @@ still loads, and the problems can be shown and fixed.
 | S8 | Malformed `affected_by` |
 | S9 | `affected_by` on a port owned by an element with children |
 
-Requirement references (`satisfies`) are checked once requirement files are loaded.
+Requirement references (`satisfies`) are checked with the requirement files
+(`pernocta.requirements.links`).
 """
 
 from __future__ import annotations

@@ -10,6 +10,7 @@ from pernocta.model import names
 from pernocta.model.records import (
     ANY_NAMES,
     CAPABILITIES,
+    LIFECYCLE,
     SHAPES,
     TOP,
     AttrDecl,
@@ -182,6 +183,7 @@ ELEMENT = RecordSpec(
         FieldSpec("kinds", ELEMENT_KINDS, default=ANY_NAMES),
         FieldSpec("name", SNAKE, required=True),
         FieldSpec("parents", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("lifecycle_status", Choice(*LIFECYCLE)),
         FieldSpec("language", REGISTRY),
         FieldSpec("language_version", VERSIONS, default=TOP),
         FieldSpec("version", VERSIONS, default=TOP),

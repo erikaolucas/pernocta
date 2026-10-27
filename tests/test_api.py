@@ -219,8 +219,10 @@ def test_resources(example: api.Session) -> None:
     assert json.loads(template.text)["ref"]["context"] == "custom"
     findings = json.loads(example.read_resource("pernocta://findings").text)
     assert findings["api"] == 0 and "counts" in findings
+    requirement = example.read_resource("pernocta://requirement/R-EY9YGQ5V")
+    assert requirement.mime_type == "text/markdown"
     with pytest.raises(api.UnknownReference):
-        example.read_resource("pernocta://requirement/R-EY9YGQ5V")
+        example.read_resource("pernocta://requirement/R-0000000Z")
     with pytest.raises(api.UnknownReference):
         example.read_resource("https://example.com")
 

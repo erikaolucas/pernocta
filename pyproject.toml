@@ -7,8 +7,10 @@ requires-python = ">=3.12"
 dependencies = [
     "click>=8.5.0",
     "defusedxml>=0.7.1",
+    "markdown-it-py>=4.2.0",
     "platformdirs>=4.13.4",
     "resolvelib>=1.2.1",
+    "ruamel-yaml>=0.19.1",
 ]
 
 [project.scripts]

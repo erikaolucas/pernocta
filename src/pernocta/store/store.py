@@ -8,9 +8,12 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pernocta.model.model import Model
+
+if TYPE_CHECKING:
+    from pernocta.requirements import Requirement
 from pernocta.store.config import Config, load_config
 from pernocta.store.files import (
     Indexed,
@@ -48,6 +51,8 @@ class LoadResult:
     template_locations: Mapping[tuple[str, str], Location] = field(
         default_factory=dict[tuple[str, str], Location]
     )
+    # Requirement files (record-format §7), by ID.
+    requirements: Mapping[str, Requirement] = field(default_factory=dict[str, "Requirement"])
 
     def locate(self, record_type: str, key: str) -> Location:
         return self.locations.get((record_type, key), Location(record=key))
@@ -84,6 +89,9 @@ class ModelStore:
     def load(self) -> LoadResult:
         """Load and validate the model and the project's templates. Raises LoadError;
         returns findings otherwise."""
+        from pernocta.requirements import load_requirements
+        from pernocta.requirements.links import link_findings
+
         config = load_config(self.dir)
         problems: list[Problem] = []
         texts = self._read_files(MODEL, problems)
@@ -91,6 +99,8 @@ class ModelStore:
         indexed = self._index(MODEL, texts, problems)
         template_indexed = self._index(TEMPLATES, template_texts, problems)
         self._shared_ids(indexed.locations, template_indexed.locations, problems)
+        requirements = load_requirements(self.dir)
+        problems += requirements.problems
         if problems:
             raise LoadError(problems)
 
@@ -107,6 +117,8 @@ class ModelStore:
             model.kinds.values(), config.root, lambda name: indexed.locate(KIND.type, name)
         )
         findings += self._canonical_findings(model, templates, config, texts | template_texts)
+        findings += requirements.findings
+        findings += link_findings(model, requirements.requirements, indexed.locate)
         return LoadResult(
             model=model,
             findings=tuple(findings),
@@ -114,6 +126,7 @@ class ModelStore:
             locations=indexed.locations,
             templates=templates,
             template_locations=template_indexed.locations,
+            requirements=requirements.requirements,
         )
 
     def _index(
@@ -232,6 +245,36 @@ class ModelStore:
                     files[directory.path / spec.stem / f"{shard}.toml"] = emit_file(spec, members)
         return files
 
+    def placement(
+        self, model: Model, config: Config | None = None
+    ) -> Callable[[str, str], Location]:
+        """Where `render` puts each of the model's records: a `locate` for their file."""
+        config = config or load_config(self.dir)
+        paths: dict[tuple[str, str], Path] = {}
+        for spec in MODEL.specs:
+            length = config.shards.get(spec.type, 0)
+            for record in getattr(model, spec.stem).values():
+                key = record_key(spec, record)
+                paths[spec.type, key] = (
+                    MODEL_DIR / spec.stem / f"{key[2 : 2 + length]}.toml"
+                    if length
+                    else MODEL_DIR / f"{spec.stem}.toml"
+                )
+
+        def locate(record_type: str, key: str) -> Location:
+            return Location(file=paths.get((record_type, key)), record=key)
+
+        return locate
+
+    def requirement_texts(self, model: Model, config: Config | None = None) -> dict[Path, str]:
+        """The requirement files on disk, with their generated blocks up to date for `model`.
+        Files that can't be read are left out: loading reports them."""
+        from pernocta.requirements import load_requirements
+        from pernocta.requirements.links import rendered
+
+        loaded = load_requirements(self.dir)
+        return rendered(model, loaded.requirements, self.placement(model, config))
+
     def save(self, model: Model, templates: Model | None = None) -> list[Path]:
         """Write `model`, and `templates` if given, canonically. Only changed files are
         touched. Returns the changed paths."""
@@ -257,6 +300,25 @@ class ModelStore:
                 shard_dir = self.dir / directory.path / spec.stem
                 if shard_dir.is_dir() and not any(shard_dir.iterdir()):
                     shard_dir.rmdir()
+        # The writer keeps requirements' generated blocks in step (structure-format RL2).
+        changed += self.write_texts(self.requirement_texts(model))
+        return changed
+
+    def write_texts(self, texts: Mapping[Path, str]) -> list[Path]:
+        """Write files by path relative to `pernocta/`, each atomically; only those whose
+        content differs. Requirement files go through here: pernocta writes their generated
+        block, and nothing else of them (record-format §7)."""
+        changed: list[Path] = []
+        for relative, text in sorted(texts.items()):
+            path = self.dir / relative
+            data = text.encode("utf-8")
+            if path.is_file() and path.read_bytes() == data:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_name(f".{path.name}.tmp")
+            temporary.write_bytes(data)
+            os.replace(temporary, path)
+            changed.append(relative)
         return changed
 
     def _existing_files(self, directories: tuple[_Directory, ...]) -> set[Path]:

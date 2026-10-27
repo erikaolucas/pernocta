@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 
 from pernocta.model import (
     CAPABILITIES,
+    LIFECYCLE,
     AttrDecl,
     Basis,
     Connection,
@@ -100,6 +101,7 @@ elements = st.builds(
     name=snake,
     kinds=name_sets(),
     parents=st.frozensets(ids("E"), max_size=3),
+    lifecycle_status=st.none() | st.sampled_from(LIFECYCLE),
     language=st.none() | registry,
     language_version=intervals(version_values),
     version=intervals(version_values),

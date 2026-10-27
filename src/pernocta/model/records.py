@@ -17,6 +17,31 @@ Basis = Literal["open", "external"]
 Phase = Literal["build", "load", "run"]
 Direction = Literal["produces", "consumes"]
 Shape = Literal["no_path", "no_cycle"]  # invariants (ADR 0015 §6)
+# An element's stage (ADR 0019), in order.
+LifecycleStatus = Literal[
+    "proposed",
+    "planning",
+    "requirements_analysis",
+    "design",
+    "implementation",
+    "testing",
+    "deployment",
+    "maintenance",
+    "deprecated",
+    "decommissioned",
+]
+LIFECYCLE: tuple[LifecycleStatus, ...] = (
+    "proposed",
+    "planning",
+    "requirements_analysis",
+    "design",
+    "implementation",
+    "testing",
+    "deployment",
+    "maintenance",
+    "deprecated",
+    "decommissioned",
+)
 SHAPES: tuple[Shape, ...] = ("no_path", "no_cycle")
 # What a pack's code implements for a domain (ADR 0014 §4).
 Capability = Literal["set", "version_scheme", "type_source", "binding"]
@@ -104,6 +129,7 @@ class Element:
     name: str
     kinds: NameSet = ANY_NAMES  # every element is a `unit`, whatever its kinds say
     parents: frozenset[str] = frozenset()
+    lifecycle_status: LifecycleStatus | None = None  # None: not stated (ADR 0019)
     language: str | None = None
     language_version: Interval = TOP
     version: Interval = TOP
