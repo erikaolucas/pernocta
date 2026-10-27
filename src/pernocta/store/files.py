@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.model.names import owner_of
 from pernocta.store.codecs import describe, emit_field_lines, parse_fields
 from pernocta.store.problems import Location, Problem
@@ -50,13 +51,21 @@ def parse_file(
     `owner` is whoever the file belongs to: the project, or a pack's ID. Definitions in a
     registry namespace must belong to it (ADR 0014 §3).
     """
+    key = ("parse_file", id(spec), display, owner, files.digest(text.encode("utf-8")))
+    records, problems = files.memo(key, lambda: _parse_file(spec, text, display, owner))
+    return list(records), list(problems)
+
+
+def _parse_file(
+    spec: RecordSpec, text: str, display: Path, owner: str
+) -> tuple[tuple[ParsedRecord, ...], tuple[Problem, ...]]:
     file_location = Location(file=display)
     if text.startswith("\ufeff"):
-        return [], [Problem(file_location, "starts with a byte-order mark (rule C1)")]
+        return (), (Problem(file_location, "starts with a byte-order mark (rule C1)"),)
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
-        return [], [Problem(file_location, f"invalid TOML: {error}")]
+        return (), (Problem(file_location, f"invalid TOML: {error}"),)
 
     problems: list[Problem] = []
     for top_level_key in data:
@@ -71,7 +80,7 @@ def parse_file(
     raw_records = data.get(spec.type, [])
     if not isinstance(raw_records, list):
         problems.append(Problem(file_location, f"`{spec.type}` must be an array of tables"))
-        return [], problems
+        return (), tuple(problems)
     items = cast(list[object], raw_records)
 
     header = f"[[{spec.type}]]"
@@ -109,7 +118,7 @@ def parse_file(
             problems.append(Problem(location, message))
             continue
         records.append(ParsedRecord(record, location))
-    return records, problems
+    return tuple(records), tuple(problems)
 
 
 @dataclass(frozen=True)

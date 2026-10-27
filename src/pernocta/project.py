@@ -11,14 +11,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from pernocta import files
 from pernocta.check.bindings import binding_findings
 from pernocta.check.invariants import invariant_findings
 from pernocta.check.kinds import kind_findings
 from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
+from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import GuardedBinding, load_code
@@ -49,7 +52,8 @@ def load_project(
     """Load a project with its packs. Raises LoadError if its own files can't be loaded.
     `overrides` load some files as they would be after a change (`ModelStore.load`)."""
     project = ModelStore(pernocta_dir).load(overrides)
-    index = scan(packs_dir or default_packs_dir())
+    index = scan(packs_dir or files.value("packs_dir", default_packs_dir))
+    grammar_state = files.value("grammars", _grammar_state)
     selection = select(project.config.packs, index, read_lock(pernocta_dir))
     findings = [*project.findings, *selection.findings]
     explained = set(selection.explained)
@@ -58,7 +62,9 @@ def load_project(
     schemes: dict[str, GuardedBinding] = {}
     for pack_id, installed in selection.chosen.items():
         try:
-            result = load_pack(installed.root)
+            digest = tree_hash(installed.root)
+            root = installed.root
+            result = files.memo(("load_pack", root, digest), partial(load_pack, root))
         except LoadError as error:
             explained.add(pack_id)
             problems = "; ".join(str(problem) for problem in error.problems)
@@ -74,7 +80,8 @@ def load_project(
             continue
         packs.append(result.pack)
         findings.extend(result.findings)
-        code = load_code(result.pack)
+        pack = result.pack
+        code = files.memo(("load_code", root, digest, grammar_state), partial(load_code, pack))
         implementations.update(code.implementations)
         schemes.update(code.bindings)
         findings.extend(code.findings)
@@ -92,6 +99,12 @@ def load_project(
     findings.extend(binding_findings(project, pernocta_dir, index))
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
     return ProjectResult(project, tuple(packs), registry.registry, ordered, index)
+
+
+def _grammar_state() -> tuple[int, frozenset[str]]:
+    """Which grammars can be loaded, and from where: K15 and the code index depend on it."""
+    source = grammars.current()
+    return id(source), source.available()
 
 
 @dataclass(frozen=True)

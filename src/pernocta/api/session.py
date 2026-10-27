@@ -6,10 +6,12 @@ import json
 import re
 import tomllib
 from collections.abc import Iterable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from pernocta import files
 from pernocta.api import writes
 from pernocta.api.errors import (
     AlreadyExists,
@@ -138,20 +140,32 @@ class _Space:
 
 
 class Session:
-    """One project. Every operation sees the files as they are when it starts: in version 0,
-    each loads the project afresh."""
+    """One project. Every operation sees the files as they are when it starts (api.md §2).
+    A session keeps what it loaded, and loads again only what changed (`pernocta.files`)."""
 
     def __init__(self, pernocta_dir: Path, packs_dir: Path | None = None) -> None:
         self.dir = pernocta_dir
         self.packs_dir = packs_dir or default_packs_dir()
+        self._cache = files.Cache()
 
     # ---- loading
 
     def _load(self) -> ProjectResult:
+        cache = self._cache
+        if cache.valid() and isinstance(cache.result, ProjectResult):
+            return cache.result
         try:
-            return load_project(self.dir, self.packs_dir)
+            with cache.loading():
+                result = load_project(self.dir, self.packs_dir)
         except LoadError as error:
             raise ProjectLoadError(error.problems) from error
+        cache.keep(result)
+        return result
+
+    def _memos(self) -> AbstractContextManager[None]:
+        """Loads of files as they would be (a write's check) share the session's memos,
+        but say nothing about the files on disk, so they aren't recorded."""
+        return self._cache.loading(record=False)
 
     def _spaces(self, project: ProjectResult) -> list[_Space]:
         return [

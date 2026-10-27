@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.code import grammars
 from pernocta.code.bindings import (
     BindingScheme,
@@ -79,12 +80,15 @@ DENIED = frozenset(
 def import_problems(code_dir: Path) -> list[str]:
     """Imports in the pack's `.py` files that the policy refuses, found without running them."""
     problems: list[str] = []
-    for path in sorted(code_dir.rglob("*.py")):
-        if "__pycache__" in path.parts:
-            continue
+    sources: list[Path] = []
+    for directory, subdirectories, names in files.walk(code_dir):
+        if "__pycache__" in subdirectories:
+            subdirectories.remove("__pycache__")
+        sources += [directory / name for name in names if name.endswith(".py")]
+    for path in sorted(sources):
         shown = path.relative_to(code_dir.parent).as_posix()
         try:
-            tree = ast.parse(path.read_bytes(), filename=shown)
+            tree = ast.parse(files.read_bytes(path), filename=shown)
         except (SyntaxError, ValueError) as error:
             problems.append(f"{shown}: not valid Python: {error}")
             continue

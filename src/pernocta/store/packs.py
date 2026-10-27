@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.model.model import Model
 from pernocta.model.records import DomainDef, Kind, TypeDef
 from pernocta.store.files import PACK_HEADER, ParsedRecord, emit_file, index_records, parse_file
@@ -106,12 +107,12 @@ def _read_pack_files(
 ) -> dict[str, str]:
     """The pack's record files by stem; problems for anything a pack may not hold."""
     texts: dict[str, str] = {}
-    for entry in sorted(root.iterdir()):
+    for entry in files.iterdir(root):
         where = Location(file=display / entry.name)
-        stem = entry.stem if entry.is_file() else entry.name
-        if stem in RETIRED_STEMS and (entry.is_dir() or entry.suffix == ".toml"):
+        stem = entry.stem if files.is_file(entry) else entry.name
+        if stem in RETIRED_STEMS and (files.is_dir(entry) or entry.suffix == ".toml"):
             problems.append(Problem(where, RETIRED_STEMS[stem]))
-        elif stem in MODEL_ONLY and (entry.is_dir() or entry.suffix == ".toml"):
+        elif stem in MODEL_ONLY and (files.is_dir(entry) or entry.suffix == ".toml"):
             what = MODEL_ONLY[stem].type
             message = (
                 f"a pack holds {what} records only as templates, in {TEMPLATE_DIR}/ (ADR 0017)"
@@ -119,15 +120,15 @@ def _read_pack_files(
                 else f"packs don't hold {what} records (ADR 0014 §1)"
             )
             problems.append(Problem(where, message))
-        elif entry.is_file() and entry.suffix == ".toml" and entry.name != MANIFEST:
+        elif files.is_file(entry) and entry.suffix == ".toml" and entry.name != MANIFEST:
             if stem not in PACK_FILES:
                 problems.append(Problem(where, "unknown pack file"))
                 continue
             try:
-                texts[stem] = entry.read_bytes().decode("utf-8")
+                texts[stem] = files.read_bytes(entry).decode("utf-8")
             except UnicodeDecodeError:
                 problems.append(Problem(where, "not UTF-8"))
-    has_code_dir = (root / CODE_DIR).is_dir()
+    has_code_dir = files.is_dir(root / CODE_DIR)
     if manifest.has_code and not has_code_dir:
         problems.append(
             Problem(Location(file=display / MANIFEST, field="code"), f"no {CODE_DIR}/ directory")
@@ -146,15 +147,15 @@ def _read_template_files(root: Path, display: Path, problems: list[Problem]) -> 
     """The pack's template files by stem, from `templates/`."""
     texts: dict[str, str] = {}
     directory = root / TEMPLATE_DIR
-    if not directory.is_dir():
+    if not files.is_dir(directory):
         return texts
-    for entry in sorted(directory.iterdir()):
+    for entry in files.iterdir(directory):
         where = Location(file=display / TEMPLATE_DIR / entry.name)
-        if not (entry.is_file() and entry.suffix == ".toml" and entry.stem in TEMPLATE_FILES):
+        if not (files.is_file(entry) and entry.suffix == ".toml" and entry.stem in TEMPLATE_FILES):
             problems.append(Problem(where, "unknown template file"))
             continue
         try:
-            texts[entry.stem] = entry.read_bytes().decode("utf-8")
+            texts[entry.stem] = files.read_bytes(entry).decode("utf-8")
         except UnicodeDecodeError:
             problems.append(Problem(where, "not UTF-8"))
     return texts

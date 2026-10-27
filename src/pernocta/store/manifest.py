@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pernocta import files
 from pernocta.model.names import SNAKE_NAME, is_snake_name
 from pernocta.semver import SEMVER, check_range
 from pernocta.store.codecs import DottedSpec, FieldSpec, InlineRecord, Integer, Text, parse_fields
@@ -107,10 +108,10 @@ def parse_manifest(text: str, display: Path) -> PackManifest:
 
 def load_manifest(root: Path, display: Path) -> PackManifest:
     path = root / MANIFEST
-    if not path.is_file():
+    if not files.is_file(path):
         raise LoadError([Problem(Location(file=display), f"no {MANIFEST} in {root}")])
     try:
-        text = path.read_bytes().decode("utf-8")
+        text = files.read_bytes(path).decode("utf-8")
     except UnicodeDecodeError as error:
         raise LoadError([Problem(Location(file=display), "not UTF-8")]) from error
     return parse_manifest(text, display)

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import platformdirs
 
+from pernocta import files
 from pernocta.semver import Version
 from pernocta.store.manifest import MANIFEST, PackManifest, check_pack_id, load_manifest
 from pernocta.store.problems import Finding, LoadError, Location, Severity
@@ -75,10 +76,10 @@ def scan(root: Path) -> PackIndex:
     """Index the packs installed under `root`. A missing directory holds no packs."""
     found: defaultdict[str, list[Installed]] = defaultdict(list)
     problems: defaultdict[str, list[Finding]] = defaultdict(list)
-    if not root.is_dir():
+    if not files.is_dir(root):
         return PackIndex(root, {})
-    for id_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-        for version_dir in sorted(p for p in id_dir.iterdir() if p.is_dir()):
+    for id_dir in sorted(p for p in files.iterdir(root) if files.is_dir(p)):
+        for version_dir in sorted(p for p in files.iterdir(id_dir) if files.is_dir(p)):
             where = Path(id_dir.name, version_dir.name)
             problem = _check(id_dir.name, version_dir, where, found)
             if problem is not None:

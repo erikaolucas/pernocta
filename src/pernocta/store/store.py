@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pernocta import files
 from pernocta.model.model import Model
 
 if TYPE_CHECKING:
@@ -189,26 +190,26 @@ class ModelStore:
     def _read_disk(self, directory: _Directory, problems: list[Problem]) -> dict[Path, str]:
         texts: dict[Path, str] = {}
         root = self.dir / directory.path
-        if not root.is_dir():
+        if not files.is_dir(root):
             return texts
         stems = directory.stems
-        for entry in sorted(root.iterdir()):
+        for entry in files.iterdir(root):
             relative = directory.path / entry.name
-            stem = entry.stem if entry.is_file() else entry.name
-            if stem in RETIRED_STEMS and (entry.is_dir() or entry.suffix == ".toml"):
+            stem = entry.stem if files.is_file(entry) else entry.name
+            if stem in RETIRED_STEMS and (files.is_dir(entry) or entry.suffix == ".toml"):
                 problems.append(Problem(Location(file=relative), RETIRED_STEMS[stem]))
             elif stem in SPECS_BY_STEM and stem not in stems:
                 what = SPECS_BY_STEM[stem].type
                 where = "in packs (ADR 0014)" if directory is MODEL else "in the model"
                 problems.append(Problem(Location(file=relative), f"{what} records belong {where}"))
-            elif entry.is_file() and entry.suffix == ".toml" and stem not in stems:
+            elif files.is_file(entry) and entry.suffix == ".toml" and stem not in stems:
                 problems.append(Problem(Location(file=relative), "unknown record file"))
-            elif entry.is_dir() and stem not in stems:
+            elif files.is_dir(entry) and stem not in stems:
                 problems.append(Problem(Location(file=relative), "unknown record directory"))
         for spec in directory.specs:
             single = root / f"{spec.stem}.toml"
             shards = root / spec.stem
-            if single.is_file() and shards.is_dir():
+            if files.is_file(single) and files.is_dir(shards):
                 problems.append(
                     Problem(
                         Location(file=directory.path / single.name),
@@ -217,16 +218,16 @@ class ModelStore:
                 )
                 continue
             paths = (
-                sorted(shards.glob("*.toml"))
-                if shards.is_dir()
+                [p for p in files.iterdir(shards) if p.suffix == ".toml"]
+                if files.is_dir(shards)
                 else [single]
-                if single.is_file()
+                if files.is_file(single)
                 else []
             )
             for path in paths:
                 relative = path.relative_to(self.dir)
                 try:
-                    texts[relative] = path.read_bytes().decode("utf-8")
+                    texts[relative] = files.read_bytes(path).decode("utf-8")
                 except UnicodeDecodeError:
                     problems.append(Problem(Location(file=relative), "not UTF-8"))
         return texts

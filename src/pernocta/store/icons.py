@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 from pathlib import Path
 
+from pernocta import files
 from pernocta.model.records import Kind
 from pernocta.store.problems import Finding, Location, Severity
 from pernocta.store.svg import svg_problems
@@ -25,7 +26,7 @@ def icon_findings(
             continue
         where = replace(locate(kind.name), field="icon")
         path = root / kind.icon
-        if not path.is_file():
+        if not files.is_file(path):
             findings.append(
                 Finding("D7", Severity.ERROR, f"icon file {kind.icon} does not exist", where)
             )
@@ -33,7 +34,7 @@ def icon_findings(
         if not path.resolve().is_relative_to(root.resolve()):
             problems = [f"{kind.icon} leads outside its owner's directory"]
         else:
-            problems = svg_problems(path.read_bytes())
+            problems = svg_problems(files.read_bytes(path))
         if problems:
             findings.append(
                 Finding(

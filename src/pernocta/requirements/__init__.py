@@ -21,6 +21,7 @@ from markdown_it.token import Token
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from pernocta import files
 from pernocta.model.ids import is_id
 from pernocta.store.problems import Finding, Location, Problem, Severity
 
@@ -88,11 +89,13 @@ def load_requirements(
     findings: list[Finding] = []
     directory = pernocta_dir / DIRECTORY
     texts: dict[Path, str | None] = {}
-    if directory.is_dir():
-        for path in sorted(directory.glob("*.md")):
+    if files.is_dir(directory):
+        for path in files.iterdir(directory):
+            if path.suffix != ".md":
+                continue
             relative = path.relative_to(pernocta_dir)
             try:
-                texts[relative] = path.read_bytes().decode("utf-8")
+                texts[relative] = files.read_bytes(path).decode("utf-8")
             except UnicodeDecodeError:
                 problems.append(Problem(Location(file=relative), "not UTF-8"))
     for relative, override in (overrides or {}).items():
@@ -124,6 +127,21 @@ def parse_requirement(
     text: str, file: Path
 ) -> tuple[Requirement | None, list[Problem], list[Finding]]:
     """One requirement file: its front matter, headings and generated block."""
+    key = ("parse_requirement", file, files.digest(text.encode("utf-8")))
+    requirement, problems, findings = files.memo(key, lambda: _parse(text, file))
+    return requirement, list(problems), list(findings)
+
+
+def _parse(
+    text: str, file: Path
+) -> tuple[Requirement | None, tuple[Problem, ...], tuple[Finding, ...]]:
+    requirement, problems, findings = _parse_requirement(text, file)
+    return requirement, tuple(problems), tuple(findings)
+
+
+def _parse_requirement(
+    text: str, file: Path
+) -> tuple[Requirement | None, list[Problem], list[Finding]]:
     where = Location(file=file)
     lines = text.split("\n")
     if not lines or lines[0].rstrip("\r") != "---":

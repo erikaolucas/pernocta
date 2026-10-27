@@ -11,13 +11,15 @@ The working store (ADR 0001) will cache it, keyed by each file's content.
 
 from __future__ import annotations
 
-import os
+import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, Resolution, SourceFile
 from pernocta.model.names import owner_of
@@ -71,9 +73,9 @@ def matching_files(root: Path, glob: str) -> list[str]:
         literal.append(segment)
     start = root.joinpath(*literal)
     found: list[str] = []
-    if not start.is_dir():
+    if not files.is_dir(start):
         return found
-    for directory, _, names in os.walk(start):
+    for directory, _, names in files.walk(start):
         for name in names:
             relative = Path(directory, name).relative_to(root).as_posix()
             if pattern.fullmatch(relative):
@@ -167,14 +169,24 @@ def _include(settings: Mapping[str, Any]) -> tuple[list[str], list[str]]:
 
 
 def _read(
-    root: Path, files: list[str], settings: Mapping[str, Any], scheme: GuardedBinding
+    root: Path, paths: list[str], settings: Mapping[str, Any], scheme: GuardedBinding
 ) -> DefinitionIndex:
     definitions: dict[str, tuple[Definition, ...]] = {}
     incomplete: dict[str, str] = {}
-    for path in files:
+    for path in paths:
         try:
-            source = (root / path).read_bytes()
-            found = scheme.definitions(SourceFile(path, source, settings))
+            source = files.read_bytes(root / path)
+            # A file's definitions depend on its content, the settings, and the scheme's
+            # code, which is loaded once per process (registry/code.py).
+            key = (
+                "definitions",
+                id(scheme.inner),
+                id(grammars.current()),
+                path,
+                files.digest(source),
+                json.dumps(settings, sort_keys=True, default=str),
+            )
+            found = files.memo(key, partial(scheme.definitions, SourceFile(path, source, settings)))
         except (OSError, LookupError, DomainFailure) as error:
             incomplete[path] = str(error)
             continue

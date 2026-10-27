@@ -232,7 +232,8 @@ def _commit(
     else:
         changes = store.changes(project.project.model, space)
     try:
-        after = load_project(session.dir, session.packs_dir, overrides=changes)
+        with session._memos():  # pyright: ignore[reportPrivateUsage]
+            after = load_project(session.dir, session.packs_dir, overrides=changes)
     except LoadError as error:
         raise InvalidChange(
             "the change would leave the project unable to load, so nothing was written",

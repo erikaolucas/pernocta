@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.model.names import is_registry_name
 from pernocta.semver import check_range
 from pernocta.store.manifest import check_pack_id
@@ -46,10 +47,10 @@ def _table(
 def load_config(pernocta_dir: Path) -> Config:
     path = pernocta_dir / "pernocta.toml"
     location = Location(file=Path("pernocta.toml"))
-    if not path.is_file():
+    if not files.is_file(path):
         raise LoadError([Problem(location, f"no pernocta.toml in {pernocta_dir}")])
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(files.read_text(path))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise LoadError([Problem(location, f"cannot read: {error}")]) from error
 

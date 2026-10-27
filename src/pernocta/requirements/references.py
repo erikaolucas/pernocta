@@ -17,6 +17,7 @@ import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
+from pernocta import files
 from pernocta.requirements import Requirement, headings
 from pernocta.store.problems import Finding, Location, Severity
 
@@ -71,7 +72,7 @@ class _Checker:
             path = (base / path_part).resolve()
         if not path.is_relative_to(self.root):
             return "leads outside the project"
-        if not path.exists():
+        if not files.exists(path):
             return "names a file that doesn't exist"
         if anchor and path.suffix.lower() in _MARKDOWN:
             slugs = self._slugs(path)
@@ -92,7 +93,7 @@ class _Checker:
 def _file_slugs(path: Path) -> frozenset[str] | None:
     """The heading slugs of a Markdown file, front matter skipped; None if unreadable."""
     try:
-        text = path.read_text(encoding="utf-8")
+        text = files.read_text(path)
     except (OSError, UnicodeDecodeError):
         return None
     lines = text.split("\n")

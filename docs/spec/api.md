@@ -42,10 +42,14 @@ print(result.to_json())
   `pernocta/pernocta.toml` in `start` or one of its parents (or `start` itself if it is the
   `pernocta/` directory). `packs_dir` defaults to `PERNOCTA_PACKS_DIR`, then the
   user-global packs directory. Raises `ProjectNotFound`.
-- **Every operation sees the files as they are when it starts.** In version 0, a session
-  loads the project afresh for each operation; within one operation it loads once. Caching,
-  keyed on each file's modification time, size and content hash, is an optimisation for
-  later, behind the same interface. A long-running frontend (the MCP server) keeps one
+- **Every operation sees the files as they are when it starts.** A session keeps what it
+  loaded, with a record of everything the load read, listed and checked: the files under
+  `pernocta/`, the code files packs include, the files requirements link to, the packs
+  directory, and which grammars are available. It loads again only when one of those
+  changed, and then reuses what it parsed before, by content (`src/pernocta/files.py`).
+  Files are compared by size and modification time, and by content when they changed
+  recently, so an edit within one tick of the clock isn't missed. A cached answer equals a
+  fresh load (a property test checks it). A long-running frontend (the MCP server) keeps one
   session; the CLI opens one per command.
 - A session is not thread-safe; a frontend that serves calls concurrently uses one per
   worker.

@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta import files
 from pernocta.semver import SEMVER
 from pernocta.store.codecs import FieldSpec, Text, emit_field_lines, parse_fields
 from pernocta.store.manifest import PACK_ID
@@ -52,13 +53,13 @@ ENTRY = (
 def tree_hash(root: Path) -> str:
     """The content hash of a pack directory."""
     lines: list[str] = []
-    for directory, subdirectories, files in os.walk(root):
+    for directory, subdirectories, names in files.walk(root):
         subdirectories[:] = sorted(d for d in subdirectories if d != "__pycache__")
-        for name in files:
+        for name in names:
             if name.endswith((".pyc", ".pyo")):
                 continue
             path = Path(directory, name)
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            digest = hashlib.sha256(files.read_bytes(path)).hexdigest()
             lines.append(f"{digest}  {path.relative_to(root).as_posix()}\n")
     listing = "".join(sorted(lines, key=lambda line: line.split("  ", 1)[1]))
     return "sha256:" + hashlib.sha256(listing.encode("utf-8")).hexdigest()
@@ -78,11 +79,11 @@ def read_lock(pernocta_dir: Path) -> tuple[tuple[Locked, ...], bool] | None:
     Raises LoadError for a lock that can't be read, for example after a merge conflict.
     """
     path = pernocta_dir / LOCK
-    if not path.is_file():
+    if not files.is_file(path):
         return None
     display = Location(file=Path(LOCK))
     try:
-        text = path.read_bytes().decode("utf-8")
+        text = files.read_bytes(path).decode("utf-8")
         data = tomllib.loads(text)
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise LoadError([Problem(display, f"cannot read: {error}")]) from error
