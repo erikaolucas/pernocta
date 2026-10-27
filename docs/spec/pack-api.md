@@ -1,6 +1,6 @@
 # The pack API, version 1
 
-> **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22).** How a pack's code plugs its domains into pernocta. The
+> **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22; reading code, §8, added 2026-10-27 with [ADR 0020](../decisions/0020-reading-code.md)).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
 > [record-format.md §9](record-format.md#9-packs). The test pack
 > [`tests/packs/testkit/0.1.0/`](../../tests/packs/testkit/0.1.0/) is a complete example.
@@ -63,6 +63,8 @@ deferred (ADR 0014).
 | `Answer` | `YES`, `NO` or `UNKNOWN`; `Answer.of(bool)` |
 | `RangeDomain` | The core's generic domain of version ranges, over a `KeyScheme` |
 | `FinitePoset` | The core's generic domain of names ordered by `refines` |
+| `Grammar`, `SyntaxTree`, `SyntaxNode`, `Query`, `Match` | Reading code with Tree-sitter (§8) |
+| `Position`, `Range` | Places in a file: lines and columns from 1, columns in code points (§8) |
 | `API_VERSION` | `1` |
 
 ## 4. The registrar
@@ -80,6 +82,7 @@ def register(pack: Registrar) -> None:
 |---|---|---|
 | `set_domain(name, domain)` | a `Domain` whose `id` is `name` | `set`; and `type_source` if the domain overrides `resolve` |
 | `version_scheme(name, scheme)` | a `KeyScheme` | `version_scheme`, and with it `set`: the core builds a `RangeDomain` over the scheme |
+| `grammar(name)` | nothing: returns a `Grammar` (§8) | reading files with a grammar one of the pack's domains declares |
 
 - **Only what `domains.toml` declares.** Registering a name the pack doesn't declare, a
   capability its domain doesn't declare, the same name twice, the wrong kind of object, or
@@ -164,3 +167,46 @@ Each `check_*` raises `AssertionError` listing every problem; `pack_problems`,
 `domain_problems` and `key_scheme_problems` return the lists instead. A few well-chosen
 values go a long way: nested, overlapping, disjoint, single members, unbounded. Values drawn
 by a property-testing library such as Hypothesis work too.
+
+## 8. Reading code
+
+The core holds the Tree-sitter machinery and its grammars; a pack says what the code means
+([ADR 0020](../decisions/0020-reading-code.md) §1). A domain declares the grammar its code
+reads files with (`grammar = "python"` in `domains.toml`, record-format §3.10), and the
+entry function asks the registrar for it:
+
+```python
+from pernocta.packapi import Registrar
+
+DEFINITIONS = "(function_definition name: (identifier) @name) @definition"
+
+def register(pack: Registrar) -> None:
+    python = pack.grammar("python")
+    pack.set_domain("example.names", Names(python, python.query(DEFINITIONS)))
+```
+
+- **Ask in the entry function.** `grammar(name)` for a grammar no domain declares is
+  refused (K12), like a registration `domains.toml` doesn't declare, and the `Grammar` it
+  returns can't be used.
+- **A grammar is loaded when first used,** and only from what `pernocta pack fetch`
+  fetched: a check never downloads. While a grammar isn't fetched, every method that needs
+  it raises `LookupError`, which makes the answer that depended on it *unknown* (§5), and
+  the project shows K15. Compile queries lazily, or catch `LookupError` in the entry
+  function, so that a grammar not yet fetched doesn't stop the code from registering.
+- **Queries** are Tree-sitter queries, in `.scm` syntax; a pack keeps them in its own
+  files and reads them relative to its code, or writes them inline.
+
+| Name | What it is |
+|---|---|
+| `Grammar.parse(source)` | The `SyntaxTree` of `source`: `bytes` (UTF-8) or `str` |
+| `Grammar.query(text)` | A compiled `Query`. Raises `ValueError` if it isn't a valid query for the grammar |
+| `Grammar.available` | Whether the grammar can be loaded now |
+| `SyntaxTree.root` | The root `SyntaxNode` |
+| `SyntaxNode` | `type`, `is_named`, `has_error` (a syntax error or missing token inside it), `text`, `range`, `byte_range`, `parent`, `children`, `named_children`, `field(name)`, `fields(name)`. Equal when it is the same node of the same tree |
+| `Query.captures(node)` | `(capture name, node)` pairs inside `node`, in document order |
+| `Query.matches(node)` | `Match`es inside `node`, in document order: `pattern` (the pattern's index) and `captures` (name → nodes) |
+| `Position`, `Range` | `Position(line, column)`, both from 1, the column in Unicode code points; `Range(start, end)`, `end` just after the last character, with `contains(other)`. As the API gives code locations (api.md §4.3) |
+
+The binding capability's operations, which a language pack implements on top of this
+(`definitions(file)`, `resolve(symbol)` and `contains(a, b)`, ADR 0020 §2), come with the
+first language pack.

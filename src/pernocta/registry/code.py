@@ -5,6 +5,8 @@
 | K11 | A declared capability without an implementation: its values are unknown (info) |
 | K12 | Pack code that can't be used (error): a forbidden import, an unsupported API |
 |     | version, a failed import or entry function, or a wrong registration |
+| K15 | A domain's grammar that pernocta doesn't have (error), or that isn't fetched |
+|     | (warning): what the pack reads with it is unknown |
 
 Python can't be sandboxed, so the import policy is a check, not security: trust is decided
 when a pack is installed. It keeps packs to the standard library and `pernocta.packapi`,
@@ -24,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from pernocta.code import grammars
+from pernocta.code.syntax import Grammar
 from pernocta.model.records import Capability, DomainDef
 from pernocta.registry.lock import tree_hash
 from pernocta.sets.domain import Domain, DomainFailure
@@ -116,6 +120,19 @@ class Registrar:
         self.domains: dict[str, Domain[Any]] = {}
         self.provided: dict[str, set[Capability]] = {}
         self.problems: list[str] = []
+        self._grammars: dict[str, Grammar] = {}
+
+    def grammar(self, name: str) -> Grammar:
+        """The Tree-sitter grammar `name`, which one of the pack's domains declares. It is
+        loaded when first used, and raises LookupError while it isn't fetched."""
+        if name not in self._grammars:
+            declared = {d.grammar for d in self._declared.values() if d.grammar is not None}
+            refusal = None
+            if name not in declared:
+                refusal = f"uses grammar {name!r}, which no domain in domains.toml declares"
+                self.problems.append(refusal)
+            self._grammars[name] = Grammar(name, refusal)
+        return self._grammars[name]
 
     def set_domain(self, name: str, domain: Domain[Any]) -> None:
         """A set algebra over the domain's values. If the domain overrides `resolve`, it also
@@ -254,6 +271,7 @@ def load_code(pack: Pack) -> CodeResult:
             Finding("K12", Severity.ERROR, f"pack {manifest.id}'s code {problem}", where)
             for problem in registrar.problems
         )
+    findings.extend(_grammar_findings(pack))
     for name, declared in sorted(pack.domains.items()):
         provided = registrar.provided.get(name, set())
         for capability in sorted(declared.capabilities - provided):
@@ -274,6 +292,42 @@ def load_code(pack: Pack) -> CodeResult:
         name: Guarded(domain, manifest.id) for name, domain in sorted(registrar.domains.items())
     }
     return CodeResult(implementations, tuple(findings))
+
+
+def _grammar_findings(pack: Pack) -> list[Finding]:
+    """K15: grammars the pack's domains declare that can't be loaded now (ADR 0020 §1)."""
+    findings: list[Finding] = []
+    if all(d.grammar is None for d in pack.domains.values()):
+        return findings
+    available = grammars.current().available()
+    for name, declared in sorted(pack.domains.items()):
+        grammar = declared.grammar
+        if grammar is None or grammar in available:
+            continue
+        where = pack.locations.get(("domain", name), Location(record=name))
+        where = Location(where.file, where.line, name, "grammar")
+        if grammar not in grammars.GRAMMAR_NAMES:
+            findings.append(
+                Finding(
+                    "K15",
+                    Severity.ERROR,
+                    f"domain {name!r} reads grammar {grammar!r}, which pernocta doesn't have "
+                    f"(tree-sitter-language-pack {grammars.PACKAGE_VERSION}): what it reads "
+                    "is unknown",
+                    where,
+                )
+            )
+        else:
+            findings.append(
+                Finding(
+                    "K15",
+                    Severity.WARNING,
+                    f"domain {name!r} reads grammar {grammar!r}, which isn't fetched, so what "
+                    "it reads is unknown: `pernocta pack fetch` fetches it",
+                    where,
+                )
+            )
+    return findings
 
 
 class _Unusable(Exception):

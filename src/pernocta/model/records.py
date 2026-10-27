@@ -248,6 +248,7 @@ class DomainDef:
 
     name: str
     capabilities: frozenset[Capability]
+    grammar: str | None = None  # the Tree-sitter grammar its code reads (ADR 0020 §1)
     description: str | None = None
 
 

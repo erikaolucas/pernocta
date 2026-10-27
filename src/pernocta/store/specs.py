@@ -303,6 +303,7 @@ DOMAIN = RecordSpec(
     fields=(
         FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a domain name"), required=True),
         FieldSpec("capabilities", SetOf(Choice(*CAPABILITIES)), required=True),
+        FieldSpec("grammar", Text(pattern=r"[a-z][a-z0-9_]*", what="a grammar name")),
         FieldSpec("description", DESCRIPTION),
     ),
     validate=_some_capability,

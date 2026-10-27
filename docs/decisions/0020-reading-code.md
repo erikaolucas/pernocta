@@ -119,9 +119,20 @@ columns count Unicode code points, which language servers can be asked for (prot
 - **Dependencies:** Tree-sitter's Python bindings and `tree-sitter-language-pack`.
   Checked 2026-10-27: actively maintained (85 releases, 1.22.1 on 2026-10-12), MIT, its
   bundled native components all permissively licensed; grammars fetched on demand (§1),
-  each under its own grammar's licence. To confirm while implementing: that a package
-  version pins each grammar's version and checksum, and how to keep a lookup from
-  downloading. Later, SCIP's protobuf definitions.
+  each under its own grammar's licence. Later, SCIP's protobuf definitions.
+- **Confirmed while implementing (2026-10-27):**
+  - *Pinning.* A package version names one GitHub release. Its manifest pins one bundle
+    per platform (all 372 grammars, about 23 MB) by SHA-256, which the package checks on
+    download. Grammars have no versions or checksums of their own: pinning the package
+    exactly pins them all. pernocta pins `tree-sitter-language-pack==1.22.1`.
+  - *Implicit downloads.* `get_language` downloads the bundle if it isn't cached. Once it
+    is, every grammar loads from the cache, offline. So pernocta loads a grammar only if
+    `downloaded_languages()` (a listing of its cache directory) has it, and calls
+    `download` only in `pernocta pack fetch`. The cache is pernocta's own
+    (`PERNOCTA_GRAMMARS_DIR`, or the user's cache directory).
+  - *Grammars are declared in data:* a domain's `grammar` field (record-format §3.10), so
+    the grammars a project needs follow from its packs, and K15 reports one that can't be
+    loaded.
 - **A command fetches grammars** (for example `pernocta pack fetch`, beside `pack lock`),
   and a finding reports a grammar a language pack needs that isn't fetched.
 - **pack-api.md:** the Tree-sitter access and the binding operations (§2), under the same

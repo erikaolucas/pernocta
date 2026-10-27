@@ -11,6 +11,8 @@ dependencies = [
     "platformdirs>=4.13.4",
     "resolvelib>=1.2.1",
     "ruamel-yaml>=0.19.1",
+    "tree-sitter>=0.26.0",
+    "tree-sitter-language-pack==1.22.1",
 ]
 
 [project.scripts]
@@ -23,6 +25,7 @@ dev = [
     "pyright>=1.1.380",
     "pytest>=8",
     "ruff>=0.6",
+    "tree-sitter-python>=0.25.0",
     "types-defusedxml>=0.7.0.20260504",
 ]
 

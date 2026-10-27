@@ -268,6 +268,26 @@ class PacksResult(Result):
 
 
 @dataclass(frozen=True)
+class FetchResult(Result):
+    """Grammars the project's packs read (api.md §4.11)."""
+
+    fetched: tuple[str, ...]  # downloaded by this call
+    present: tuple[str, ...]  # fetched already
+    source: str  # where grammars come from, with its version
+
+    def body(self) -> Json:
+        return {"fetched": list(self.fetched), "present": list(self.present), "source": self.source}
+
+    def summary(self) -> str:
+        if not self.fetched and not self.present:
+            return "no pack reads a grammar"
+        parts = [f"fetched {', '.join(self.fetched)}"] if self.fetched else []
+        if self.present:
+            parts.append(f"already fetched {', '.join(self.present)}")
+        return "; ".join(parts)
+
+
+@dataclass(frozen=True)
 class ResourceResult(Result):
     uri: str
     mime_type: str

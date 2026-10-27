@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pernocta.api import writes
 from pernocta.api.errors import (
     AlreadyExists,
+    FetchFailed,
     ProjectLoadError,
     ProjectNotFound,
     StaleWrite,
@@ -21,6 +22,7 @@ from pernocta.api.errors import (
 )
 from pernocta.api.results import (
     CheckResult,
+    FetchResult,
     FormatResult,
     GetResult,
     InitResult,
@@ -34,6 +36,7 @@ from pernocta.api.results import (
     ResourceResult,
     WriteResult,
 )
+from pernocta.code import grammars
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
@@ -670,6 +673,29 @@ class Session:
                 )
             )
         return PacksResult(tuple(statuses))
+
+    # ---- grammars (api.md §4.11)
+
+    def fetch(self) -> FetchResult:
+        """Download the grammars the project's packs read: the one operation that uses the
+        network (ADR 0020 §1)."""
+        project = self._load()
+        wanted = sorted(
+            {d.grammar for p in project.packs for d in p.domains.values() if d.grammar is not None}
+        )
+        source = grammars.current()
+        if not isinstance(source, grammars.LanguagePack):
+            raise UsageError("this session's grammars are given, not fetched")
+        label = f"tree-sitter-language-pack {grammars.PACKAGE_VERSION}"
+        try:
+            fetched, present = source.fetch(wanted)
+        except grammars.GrammarUnavailable as error:
+            raise UsageError(str(error)) from error
+        except Exception as error:  # the package's download errors
+            raise FetchFailed(
+                f"grammars couldn't be fetched ({label}): {type(error).__name__}: {error}"
+            ) from error
+        return FetchResult(tuple(fetched), tuple(present), label)
 
     # ---- resources (api.md §5)
 

@@ -18,7 +18,8 @@
   MCP text content). The CLI's text output is the CLI's own and may say more.
 - **Deterministic, quiet and local.** The same files give the same results, in the same
   order. The API never prints (on stdio, standard output is the MCP protocol channel),
-  and never uses the network or an LLM (P7).
+  and never uses an LLM (P7). Only `fetch` uses the network (§4.11), as installing a pack
+  would; every other operation reads what is on disk.
 - **Code is pointed to, not served.** Agents have their own tools for reading and editing
   files (P4), so results give code as locations: files and the ranges of definitions in
   them, with `file://` URIs.
@@ -80,6 +81,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.format(check_only=False, actor)` | unless `check_only` | `FormatResult` | `format` | (none) |
 | `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
 | `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
+| `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
 | `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
@@ -347,6 +349,21 @@ The result is a `WriteResult` (§4.9): the records created, the assigned records
 and the findings added, including those the template checks find (M2 for an incomplete
 instance, G5–G9 for conformance).
 
+### 4.11 `fetch`
+
+Downloads the Tree-sitter grammars that the domains of the project's packs declare
+(record-format §3.10, ADR 0020 §1), into pernocta's grammar cache: `PERNOCTA_GRAMMARS_DIR`,
+or the user's cache directory. It is the only operation that uses the network, and it
+writes nothing in the project. Grammars come from `tree-sitter-language-pack` at the
+version pernocta pins, whose release pins each platform's bundle of grammars by SHA-256.
+
+```json
+{"api": 0, "fetched": ["python"], "present": [], "source": "tree-sitter-language-pack 1.22.1"}
+```
+
+`present` are the grammars fetched already. Raises `FetchFailed` if the download fails,
+and `UsageError` for a grammar pernocta doesn't have.
+
 ## 6. Errors
 
 All errors derive from `api.PernoctaError` and have a JSON form,
@@ -360,6 +377,7 @@ All errors derive from `api.PernoctaError` and have a JSON form,
 | `UsageError` | arguments that don't make sense | |
 | `AlreadyExists` | `init` into a directory that has a `pernocta/` | `path` |
 | `StaleWrite` | a file changed after the operation read it (§7) | `files` |
+| `FetchFailed` | grammars that couldn't be downloaded (§4.11) | |
 | `InvalidChange` | a write that would leave the project unable to load, or a removal of a record others refer to (§4.9) | `problems`: `[{"location": …, "message": …}]` |
 
 The CLI exits with code 2, printing the message (or, with `--format json`, the error's

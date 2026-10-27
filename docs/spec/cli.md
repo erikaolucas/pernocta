@@ -21,7 +21,9 @@ pernocta [<command>] --help
   git's `-C` does: the search starts there, and text output shows paths from there.
 - **Finding packs.** The user-global packs directory (record-format §9.1), unless
   `--packs-dir` or the `PERNOCTA_PACKS_DIR` environment variable names another.
-- **No command needs the network or an LLM** (P7).
+- **No command needs an LLM, and only `pack fetch` uses the network** (P7): it downloads
+  the grammars packs read code with, as installing a pack would (§5.5). A check never
+  downloads.
 
 ## 2. References
 
@@ -141,12 +143,18 @@ S1 reports after a hand edit or a git merge. Records are unchanged; only their t
 Prints the files it rewrote. With `--check`, writes nothing and exits 1 if any file isn't
 canonical, for CI. Pack files are never rewritten.
 
-### 5.5 `pernocta pack lock` and `pernocta pack list [--format text|json]`
+### 5.5 `pernocta pack lock`, `pernocta pack fetch [--format text|json]` and `pernocta pack list [--format text|json]`
 
 - **`pack lock`** resolves the packs `[packs]` lists, and what they require, to the newest
   installed versions that fit, and writes `pernocta/packs.lock` (record-format §9.5). It
   prints the versions chosen, and the resolution's findings. Exit 1 if packs can't be
   resolved.
+- **`pack fetch`** downloads the Tree-sitter grammars the project's packs declare
+  (record-format §3.10) into pernocta's grammar cache (`PERNOCTA_GRAMMARS_DIR`, or the
+  user's cache directory), and prints which it fetched and which were fetched already. It
+  is the only command that uses the network; until it has run, what packs read with a
+  grammar is unknown, and `check` shows K15. JSON: the result of `fetch`
+  ([api.md §4.11](api.md#411-fetch)).
 - **`pack list`** shows, for each pack the project lists or needs: the range asked for,
   the version locked, the versions installed, and whether the lock is current.
 

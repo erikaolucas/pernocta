@@ -34,6 +34,12 @@
           },
           "uniqueItems": true
         },
+        "grammar": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a grammar name",
+          "pattern": "^(?:[a-z][a-z0-9_]*)$"
+        },
         "description": {
           "type": "string",
           "minLength": 1,

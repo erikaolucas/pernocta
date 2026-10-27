@@ -34,6 +34,8 @@
   element's kinds when they are exact.
 - A requirement's `references` and the links in its body are checked: a file that doesn't
   exist, or a heading a Markdown file doesn't have, is D7 (§7.4).
+- Domains gain `grammar`, the Tree-sitter grammar their pack's code reads files with
+  (§3.10); one that can't be loaded is K15 (§6).
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
 - A written `affected_by` list is exact in the model: an output is affected by exactly the
@@ -600,6 +602,7 @@ A domain a pack declares, and what the pack's code implements for it
 |---|---|---|---|
 | `name` | registry name | yes | In the pack's namespace |
 | `capabilities` | set of `set`, `version_scheme`, `type_source`, `binding` | yes | At least one (below) |
+| `grammar` | grammar name | | The Tree-sitter grammar the pack's code reads files with, for this domain: a language name of `tree-sitter-language-pack` (`python`, `rust`), [ADR 0020](../decisions/0020-reading-code.md). Pack code may use only the grammars its domains declare, and `pernocta pack fetch` fetches them |
 | `description` | string | | |
 
 | Capability | The pack's code provides |
@@ -740,6 +743,7 @@ Two outcomes are distinguished:
 | Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
 | A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
+| A domain's `grammar` that pernocta doesn't have, or that isn't fetched ([ADR 0020](../decisions/0020-reading-code.md) §1) | finding **K15**: error severity for a grammar pernocta doesn't have, warning for one not fetched (`pernocta pack fetch`). What the pack reads with it is *unknown* |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
 | A `templates` entry naming a template record nothing defines, or a pack not listed in `[packs]` | finding **D7** (error severity). A pack that is listed but unavailable makes the entry *unknown* instead |

@@ -276,6 +276,23 @@ def pack_lock(options: _Options) -> None:
     sys.exit(1 if result.failed else 0)
 
 
+@pack.command("fetch")
+@click.option("--format", "output", type=FORMATS, default="text", show_default=True)
+@click.pass_obj
+def pack_fetch(options: _Options, output: str) -> None:
+    """Download the grammars the project's packs read. Only this command uses the network."""
+    session = _run(output, options.session)
+    result = _run(output, session.fetch)
+    if output == "json":
+        _json(result)
+        return
+    for name in result.fetched:
+        click.echo(f"fetched {name}")
+    for name in result.present:
+        click.echo(f"already fetched {name}")
+    click.echo(result.source if result.fetched or result.present else result.summary(), err=True)
+
+
 @pack.command("list")
 @click.option("--format", "output", type=FORMATS, default="text", show_default=True)
 @click.pass_obj

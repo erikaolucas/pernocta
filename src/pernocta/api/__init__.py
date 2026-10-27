@@ -7,6 +7,7 @@ print(session.check().to_json())
 
 from pernocta.api.errors import (
     AlreadyExists,
+    FetchFailed,
     InvalidChange,
     PernoctaError,
     ProjectLoadError,
@@ -17,6 +18,7 @@ from pernocta.api.errors import (
 )
 from pernocta.api.results import (
     CheckResult,
+    FetchResult,
     FormatResult,
     GetResult,
     InitResult,
@@ -40,6 +42,8 @@ __all__ = [
     "Actor",
     "AlreadyExists",
     "CheckResult",
+    "FetchFailed",
+    "FetchResult",
     "FormatResult",
     "GetResult",
     "InitResult",

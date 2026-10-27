@@ -10,12 +10,17 @@ its `domains.toml` declares:
         pack.set_domain("example.sizes", Sizes())        # a Domain
         pack.version_scheme("example.version", Dotted())  # a KeyScheme
 
+A pack whose domains declare a `grammar` reads code with it: `pack.grammar("python")`
+gives a `Grammar`, which parses source into a `SyntaxTree` and compiles Tree-sitter
+queries (pack-api.md §8).
+
 Pack code imports only the standard library (without networking, processes, native code or
 dynamic imports), this module, and its own modules by relative import. See
 docs/spec/pack-api.md. `pernocta.packapi.testing` checks a pack's domains for pack authors'
 own tests.
 """
 
+from pernocta.code.syntax import Grammar, Match, Position, Query, Range, SyntaxNode, SyntaxTree
 from pernocta.registry.code import API_VERSIONS, Registrar
 from pernocta.sets.domain import Domain
 from pernocta.sets.finite import FinitePoset
@@ -29,7 +34,14 @@ __all__ = [
     "Answer",
     "Domain",
     "FinitePoset",
+    "Grammar",
     "KeyScheme",
+    "Match",
+    "Position",
+    "Query",
+    "Range",
     "RangeDomain",
     "Registrar",
+    "SyntaxNode",
+    "SyntaxTree",
 ]

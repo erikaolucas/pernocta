@@ -115,6 +115,12 @@ class InvalidChange(PernoctaError):
         }
 
 
+class FetchFailed(PernoctaError):
+    """Grammars that couldn't be downloaded (api.md §4.11)."""
+
+    type_name = "FetchFailed"
+
+
 def _location(problem: Problem) -> dict[str, Any]:
     where = problem.location
     return {
