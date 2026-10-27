@@ -96,6 +96,14 @@ is, is derived from the code on each check, and cached once the working store ex
 Edges between definitions (imports, calls), undeclared dependencies (D2) and unsupported
 relations (D3) come with SCIP and the code index.
 
+*Added on implementation (2026-10-27, project owner):* a binding that **nothing can
+check** is an error, **D9**, once per binding: its domain's pack has no working binding
+implementation (no code, code that failed to load), or its grammar can't be loaded, since a
+grammar not fetched is a pack that can't do its work. "A pack that can't tell" above stays
+as it was: a working pack that can't decide one binding, for example because a file has
+syntax errors, gives at most a warning. So a check in CI needs `pernocta pack fetch` first,
+as it needs the packs installed.
+
 ### 6. Code locations in results
 
 The API gives code as locations (api.md §4.3): a file, a `file://` URI, the definition's

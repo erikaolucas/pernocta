@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
-from conftest import EXAMPLE, REPO
+from conftest import REPO, copy_example
 
 from pernocta.cli import main
 
@@ -19,7 +18,7 @@ PACKS = REPO / "tests" / "packs" / "quakelog"
 def repo(tmp_path: Path) -> Path:
     """A copy of the example project, inside a repository, with its packs locked."""
     root = tmp_path / "repo"
-    shutil.copytree(EXAMPLE, root / "pernocta")
+    copy_example(root)
     assert _run(root, "pack", "lock").exit_code == 0
     return root
 
@@ -49,7 +48,7 @@ def test_check(repo: Path) -> None:
     result = _run(repo, "check")
     assert result.exit_code == 0  # warnings and info never fail
     lines = result.stdout.splitlines()
-    assert lines[-1] == "0 errors, 12 warnings, 10 info"
+    assert lines[-1] == "0 errors, 12 warnings, 9 info"
     assert any(
         line.startswith("pernocta/model/ports.toml:108: warning G6 [P-QK3RZN04.type] ")
         for line in lines
@@ -59,7 +58,6 @@ def test_check(repo: Path) -> None:
 
 def test_check_from_a_subdirectory_prints_paths_from_there(repo: Path) -> None:
     sub = repo / "src"
-    sub.mkdir()
     result = _run(sub, "check", "--select-findings", "G6")
     assert result.stdout.startswith("../pernocta/model/")
 

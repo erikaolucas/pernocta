@@ -6,6 +6,8 @@ binding covers.
 | D1 | A binding that names nothing: graded by the element's `lifecycle_status` (ADR 0019) |
 | D4 | A file a language pack includes, with definitions no element binds (info, per file) |
 | D8 | Code that two elements' bindings tie for (ADR 0004, rule 4; warning) |
+| D9 | A binding nothing can check: its domain's pack has no working binding |
+|    | implementation, or its grammar can't be loaded (error) |
 
 Each piece of code is owned by at most one element (ADR 0004): a symbol binding beats a
 path binding, the innermost bound definition wins among symbol bindings, and the most
@@ -96,7 +98,17 @@ class _Checker:
             return
         resolution = self.index.resolve(binding)
         if resolution is None:
-            return  # no scheme can tell: K11 or K15 says so once
+            # A binding to a domain no pack declares is already an error (K6, D7).
+            if (why := self.index.unusable.get(scheme)) is not None:
+                self.findings.append(
+                    Finding(
+                        "D9",
+                        Severity.ERROR,
+                        f"binding {binding} can't be checked against the code: {why}",
+                        where,
+                    )
+                )
+            return
         if resolution.answer is Answer.YES:
             self.symbols.append(_Symbol(element.id, binding, scheme, resolution.definitions))
         elif resolution.answer is Answer.NO:

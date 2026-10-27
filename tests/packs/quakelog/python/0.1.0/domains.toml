@@ -5,6 +5,7 @@ name = "python"
 capabilities = [
   "binding",
 ]
+grammar = "python"
 description = "Python symbols, for bindings."
 
 [[domain]]

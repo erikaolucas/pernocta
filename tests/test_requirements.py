@@ -4,12 +4,11 @@ blocks, and requirements in the API and CLI."""
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from conftest import EXAMPLE, REPO
+from conftest import EXAMPLE, REPO, copy_example
 
 from pernocta import api
 from pernocta.cli import main
@@ -28,7 +27,7 @@ PERSON = api.Actor("person", "tester")
 @pytest.fixture
 def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
-    shutil.copytree(EXAMPLE, root / "pernocta")
+    copy_example(root)
     session = api.open_project(root, PACKS)
     session.lock(PERSON)
     return session

@@ -3,6 +3,7 @@ D8, K16, and code locations in `get`. The grammar is the `tree-sitter-python` wh
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -293,11 +294,38 @@ def test_settings_the_pack_refuses_are_k16(project: api.Session) -> None:
     assert "globs are relative" in _codes(project, "K16")[0][2]
 
 
-def test_without_the_grammar_nothing_is_known(project: api.Session) -> None:
-    _element(project, "built", "python:app.store:Gone", status="implementation")
+def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
+    built = _element(project, "built", "python:app.store:Gone", status="implementation")
+    _element(project, "planned", "python:app.store:Later", status="design")
     previous = grammars.use(grammars.Preloaded({}))
     try:
-        codes = {code for code, _, _ in _codes(project, "D1", "D4", "K15")}
+        found = [f for f in project.check().findings if f.code in ("D1", "D4", "D9", "K15")]
     finally:
         grammars.use(previous)
-    assert codes == {"K15"}
+    # Not even a planned element's binding can be checked without its pack working.
+    assert sorted((f.code, str(f.severity)) for f in found) == [
+        ("D9", "error"),
+        ("D9", "error"),
+        ("K15", "warning"),
+    ]
+    assert "grammar 'python' can't be loaded" in found[0].message
+    assert built in {f.location.record for f in found}
+
+    # A pack whose code doesn't implement the binding capability: K11, and D9.
+    packs = project.dir.parent / "packs"
+    shutil.copytree(PACKS, packs)
+    (packs / "python" / "0.1.0" / "code" / "python_code.py").write_text(
+        "from pernocta.packapi import Registrar\n\n\ndef register(pack: Registrar) -> None:\n"
+        "    pass\n",
+        "utf-8",
+    )
+    session = api.open_project(project.dir, packs)
+    session.lock(PERSON)
+    codes = sorted(f.code for f in session.check().findings if f.code in ("D9", "K11"))
+    assert codes == ["D9", "D9", "K11"]
+
+
+def test_the_stand_in_carries_the_real_code() -> None:
+    stand_in = REPO / "tests" / "packs" / "quakelog" / "python" / "0.1.0" / "code"
+    real = PACK / "code" / "python_code.py"
+    assert (stand_in / "python_code.py").read_bytes() == real.read_bytes()

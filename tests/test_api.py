@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
-from conftest import EXAMPLE, REPO
+from conftest import REPO, copy_example
 
 from pernocta import api
 
@@ -17,7 +16,7 @@ PACKS = REPO / "tests" / "packs" / "quakelog"
 @pytest.fixture
 def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
-    shutil.copytree(EXAMPLE, root / "pernocta")
+    copy_example(root)
     session = api.open_project(root, PACKS)
     session.lock(api.Actor("person", "tester"))
     return session
@@ -90,7 +89,7 @@ def test_references(example: api.Session) -> None:
 def test_check_scopes_and_filters(example: api.Session) -> None:
     everything = example.check()
     assert not everything.failed
-    assert everything.to_json()["counts"] == {"error": 0, "warning": 12, "info": 10}
+    assert everything.to_json()["counts"] == {"error": 0, "warning": 12, "info": 9}
     scoped = example.check(["quakelog.sync"])
     assert {f.location.record for f in scoped.findings} == {
         "C-E1KWA3JN",
@@ -113,8 +112,10 @@ def test_get(example: api.Session) -> None:
     assert near["requirements"] == [
         {"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}
     ]
-    # The stand-in python pack has no code, so nothing can tell (K11).
-    assert near["code"] == [{"binding": "python:quakelog.sync", "resolves": None, "locations": []}]
+    (code,) = near["code"]
+    assert (code["binding"], code["resolves"]) == ("python:quakelog.sync", "yes")
+    (module,) = code["locations"]
+    assert (module["file"], module["kind"]) == ("src/quakelog/sync.py", "module")
     assert example.get("quakelog.sync", depth=0).neighbourhood == {}
     # An output's composed relation, definite and possible (ADR 0018).
     results = example.get("P-W4C2CD3J").to_json()["neighbourhood"]["affected_by"]

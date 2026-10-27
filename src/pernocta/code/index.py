@@ -90,6 +90,8 @@ class CodeIndex:
     schemes: Mapping[str, GuardedBinding] = field(default_factory=dict[str, GuardedBinding])
     indexes: Mapping[str, DefinitionIndex] = field(default_factory=dict[str, DefinitionIndex])
     files: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+    # Binding domains a pack declares that nothing can check, and why (D9).
+    unusable: Mapping[str, str] = field(default_factory=dict[str, str])
 
     def resolve(self, binding: str) -> Resolution | None:
         """What a symbol binding names; None when no scheme can tell (no implementation,
@@ -125,12 +127,19 @@ def build_index(
     usable: dict[str, GuardedBinding] = {}
     indexes: dict[str, DefinitionIndex] = {}
     included: dict[str, tuple[str, ...]] = {}
+    unusable: dict[str, str] = {}
+    for name, domain in sorted(declared.items()):
+        if "binding" in domain.capabilities and name not in schemes:
+            unusable[name] = (
+                f"pack {owner_of(name)} has no working binding implementation for it (K11, K12)"
+            )
     for name, scheme in sorted(schemes.items()):
         grammar = declared[name].grammar if name in declared else None
         if grammar is not None:
             available = grammars.current().available() if available is None else available
             if grammar not in available:
-                continue  # K15 says so; nothing this scheme says can be known
+                unusable[name] = f"its grammar {grammar!r} can't be loaded (K15)"
+                continue
         owner = owner_of(name)
         settings = pack_config.get(owner, {})
         where = Location(file=Path("pernocta.toml"), field=f"pack.{owner}")
@@ -145,7 +154,7 @@ def build_index(
         usable[name] = scheme
         included[name] = tuple(files)
         indexes[name] = _read(root, files, settings, scheme)
-    return CodeIndex(root, usable, indexes, included), findings
+    return CodeIndex(root, usable, indexes, included, unusable), findings
 
 
 def _include(settings: Mapping[str, Any]) -> tuple[list[str], list[str]]:

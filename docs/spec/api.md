@@ -167,7 +167,7 @@ level deeper (an element's descendants, each with its own `children`).
 - **`requirements`** are the requirements the record `satisfies`, as references and
   resource URIs.
 - **`code`** is each binding, whether it `resolves` (`yes`, `no`, `unknown`, or `null`
-  when no pack can tell: K11, K15), and the locations it resolves to (ADR 0020 §6):
+  when nothing can check it: D9), and the locations it resolves to (ADR 0020 §6):
 
   ```json
   {"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py", "kind": "module",

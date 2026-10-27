@@ -36,8 +36,8 @@
   exist, or a heading a Markdown file doesn't have, is D7 (§7.4).
 - Domains gain `grammar`, the Tree-sitter grammar their pack's code reads files with
   (§3.10); one that can't be loaded is K15 (§6).
-- Bindings are checked against the code: D1 (names nothing), D4 (unmapped code) and D8
-  (ambiguous), with `[pack.<id>] include` naming the files a language pack reads (§6, §8).
+- Bindings are checked against the code: D1 (names nothing), D4 (unmapped code), D8
+  (ambiguous) and D9 (nothing can check it), with `[pack.<id>] include` naming the files a language pack reads (§6, §8).
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
 - A written `affected_by` list is exact in the model: an output is affected by exactly the
@@ -730,8 +730,9 @@ Two outcomes are distinguished:
 | Requirements whose `parent`s form a cycle | finding **RQ3** (error severity) |
 | A requirement's generated block that doesn't match the model (§7.2, structure-format RL2) | finding **RL2** (warning); `pernocta format` rewrites it |
 | A requirement that no element or invariant satisfies | finding **D6** coverage gap (info) |
-| A binding that names nothing: a symbol its language pack resolves to no definition, or a `path` glob that matches no file ([ADR 0020](../decisions/0020-reading-code.md) §5) | finding **D1**, graded by the element's `lifecycle_status` ([ADR 0019](../decisions/0019-lifecycle-status.md) §2): info from `proposed` to `design` and when `decommissioned`, error from `implementation` to `deprecated`, warning when not stated. When the pack can't tell (a file it couldn't read completely), at most a warning. A binding scheme with no implementation, or whose grammar isn't fetched, gives no D1: K11 or K15 says so once |
+| A binding that names nothing: a symbol its language pack resolves to no definition, or a `path` glob that matches no file ([ADR 0020](../decisions/0020-reading-code.md) §5) | finding **D1**, graded by the element's `lifecycle_status` ([ADR 0019](../decisions/0019-lifecycle-status.md) §2): info from `proposed` to `design` and when `decommissioned`, error from `implementation` to `deprecated`, warning when not stated. When the pack can't tell (a file it couldn't read completely), at most a warning. A binding nothing can check is D9 instead |
 | A file a language pack's `include` takes, whose top-level definitions some element's bindings don't cover, unless `[unmapped] exclude` names it | finding **D4** unmapped code (info), once per file |
+| A binding nothing can check: its domain's pack declares the `binding` capability but has no working implementation of it (K11, K12), or its grammar can't be loaded (K15). A binding to a domain no pack declares is K6 or D7 | finding **D9** (error severity), once per binding |
 | Code two elements' bindings tie for, by [ADR 0004](../decisions/0004-bindings.md)'s resolution: a symbol binding beats a path binding, the innermost bound definition wins, then the most specific glob | finding **D8** ambiguous binding (warning), once per group of tied elements |
 | A requirement's `references` entry, or a relative link in its body, to a file that doesn't exist or lies outside the project, or to a heading a Markdown file doesn't have (§7.4) | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |

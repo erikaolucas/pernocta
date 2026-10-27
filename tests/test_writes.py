@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import EXAMPLE, REPO
+from conftest import REPO, copy_example
 
 from pernocta import api
 from pernocta.api import writes
@@ -23,7 +23,7 @@ PERSON = api.Actor("person", "tester")
 @pytest.fixture
 def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
-    shutil.copytree(EXAMPLE, root / "pernocta")
+    copy_example(root)
     session = api.open_project(root, PACKS)
     session.lock(PERSON)
     return session

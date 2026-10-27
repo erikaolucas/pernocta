@@ -9,12 +9,11 @@ at a time, and each must be found.
 from __future__ import annotations
 
 import dataclasses
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from conftest import EXAMPLE, REPO
+from conftest import REPO, copy_example
 
 from pernocta.model import Connection, Model, NameSet, Port
 from pernocta.project import ProjectResult, load_project, lock_packs
@@ -27,8 +26,7 @@ DATABASE, CLI, USGS = "E-X83MCHW3", "E-C1T3GKQ2", "E-85SYEMAH"
 
 @pytest.fixture
 def example(tmp_path: Path) -> Path:
-    copy = tmp_path / "pernocta"
-    shutil.copytree(EXAMPLE, copy)
+    copy = copy_example(tmp_path)
     lock_packs(copy, PACKS)
     return copy
 

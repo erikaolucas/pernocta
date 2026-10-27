@@ -1,20 +1,31 @@
 from __future__ import annotations
 
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import tree_sitter
+import tree_sitter_python
+
+from pernocta.code import grammars
 
 REPO = Path(__file__).resolve().parent.parent
 EXAMPLE = REPO / "docs" / "spec" / "examples" / "records" / "pernocta"
 
 
+def copy_example(root: Path) -> Path:
+    """A copy of the example project, with the code it binds to, in `root`; returns its
+    `pernocta/` directory."""
+    shutil.copytree(EXAMPLE.parent / "src", root / "src")
+    shutil.copytree(EXAMPLE, root / "pernocta")
+    return root / "pernocta"
+
+
 @pytest.fixture
 def example_copy(tmp_path: Path) -> Path:
     """A writable copy of the spec's example project; returns its `pernocta/` directory."""
-    target = tmp_path / "project" / "pernocta"
-    shutil.copytree(EXAMPLE, target)
-    return target
+    return copy_example(tmp_path / "project")
 
 
 @pytest.fixture
@@ -24,3 +35,13 @@ def empty_project(tmp_path: Path) -> Path:
     target.mkdir(parents=True)
     (target / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
     return target
+
+
+@pytest.fixture(autouse=True)
+def _python_grammar() -> Iterator[None]:
+    """The Python grammar from the `tree-sitter-python` wheel: tests never fetch grammars."""
+    previous = grammars.use(
+        grammars.Preloaded({"python": tree_sitter.Language(tree_sitter_python.language())})
+    )
+    yield
+    grammars.use(previous)

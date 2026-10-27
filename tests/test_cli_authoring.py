@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
-from conftest import EXAMPLE, REPO
+from conftest import REPO, copy_example
 
 from pernocta.cli import main
 from pernocta.store import ModelStore
@@ -19,7 +18,7 @@ PACKS = REPO / "tests" / "packs" / "quakelog"
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
-    shutil.copytree(EXAMPLE, root / "pernocta")
+    copy_example(root)
     assert _run(root, "pack", "lock").exit_code == 0
     return root
 
