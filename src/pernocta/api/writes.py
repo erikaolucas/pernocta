@@ -13,15 +13,17 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING, Any, cast
 
 from pernocta import authoring
+from pernocta.api import names
 from pernocta.api.errors import InvalidChange, StaleWrite, UnknownReference, UsageError
 from pernocta.api.results import Ref, WriteResult
 from pernocta.authoring import instances
 from pernocta.model.ids import new_id
 from pernocta.model.model import Model
+from pernocta.model.names import owner_of
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.problems import Finding, Location, Problem
-from pernocta.store.specs import TEMPLATE_SPECS, RecordSpec
+from pernocta.store.specs import KIND, TEMPLATE_SPECS, TYPE, RecordSpec
 from pernocta.store.store import StaleFiles
 from pernocta.vocabulary import PROJECT
 
@@ -52,6 +54,20 @@ def create(
     model, templates = project.project.model, project.project.templates
     resolver = _Resolver(session, project, context)
     table = resolver.fields(record_type, fields)
+    if record_type in authoring.NAMED:
+        name = table.get("name")
+        if not isinstance(name, str):
+            raise UsageError(f"a new {record_type} needs a `name`")
+        if owner_of(name) != PROJECT:
+            raise UsageError(
+                f"the project's own {record_type}s are named `{PROJECT}.…`; "
+                f"{name!r} would be {owner_of(name)}'s"
+            )
+        if name in getattr(model, authoring.STEMS[record_type]):
+            raise UsageError(f"the project has a {record_type} {name} already")
+        record = _build(spec, table)
+        space = authoring.put(model, record_type, record)
+        return _commit(session, project, context, space, created=[(record_type, name)])
     taken = _ids(model) | _ids(templates)
     key = new_id(_PREFIX[record_type], taken)  # pyright: ignore[reportArgumentType]
     record = _build(spec, {"id": key, **table})
@@ -64,34 +80,44 @@ def update(
 ) -> WriteResult:
     project = session._load()  # pyright: ignore[reportPrivateUsage]
     target = session._resolve(project, ref)  # pyright: ignore[reportPrivateUsage]
-    spec = _spec(session, target.record_type, target.context)
+    _own(project, target)
+    context = "model" if target.record_type in authoring.NAMED else target.context
+    spec = _spec(session, target.record_type, context)
     unset = list(unset)
     for name in [*set_fields, *unset]:
         if name == "id":
             raise UsageError("a record's `id` never changes")
+        if name == "name" and target.record_type in authoring.NAMED:
+            raise UsageError(
+                f"a {target.record_type}'s name never changes, since records refer to it: "
+                "create one under the new name instead"
+            )
     known = {f.key for f in spec.fields} | {d.key for d in spec.dotted}
     for name in unset:
         if name not in known:
             raise UsageError(f"{target.record_type} records have no field {name!r}")
         if name in set_fields:
             raise UsageError(f"{name!r} is both set and unset")
-    resolver = _Resolver(session, project, target.context)
+    resolver = _Resolver(session, project, context)
     from pernocta.api.session import record_json
 
-    table = record_json(target.record_type, _record(resolver.space, target))
+    if target.record_type in authoring.NAMED:
+        table = names.record_json(target.record_type, _record(resolver.space, target))
+    else:
+        table = record_json(target.record_type, _record(resolver.space, target))
     for name in unset:
         table.pop(name, None)
     table.update(resolver.fields(target.record_type, set_fields))
     record = _build(spec, table)
     space = authoring.put(resolver.space, target.record_type, record)
-    return _commit(
-        session, project, target.context, space, updated=[(target.record_type, target.id)]
-    )
+    return _commit(session, project, context, space, updated=[(target.record_type, target.id)])
 
 
 def remove(session: Session, ref: str) -> WriteResult:
     project = session._load()  # pyright: ignore[reportPrivateUsage]
     target = session._resolve(project, ref)  # pyright: ignore[reportPrivateUsage]
+    if target.record_type in authoring.NAMED:
+        return _remove_name(session, project, target)
     _spec(session, target.record_type, target.context)
     resolver = _Resolver(session, project, target.context)
     space = resolver.space
@@ -213,6 +239,37 @@ def _template_part(
     raise UnknownReference(key, f"a port {port_name!r} in the template {root.id}")
 
 
+def _own(project: ProjectResult, target: Ref) -> None:
+    """Only the project's own kinds and types are written: never a pack's or the core's."""
+    if target.context != names.REGISTRY:
+        return
+    if target.record_type not in authoring.NAMED:
+        raise UsageError("domains are declared by packs, which pernocta never writes")
+    if target.id not in getattr(project.project.model, authoring.STEMS[target.record_type]):
+        entry = names.entry(project, target.record_type, target.id)
+        owner = "the core's" if entry is None else f"pack {entry.origin.owner}'s"
+        raise UsageError(
+            f"{target.record_type} {target.id} is {owner}: pernocta writes only the "
+            "project's own kinds and types"
+        )
+
+
+def _remove_name(session: Session, project: ProjectResult, target: Ref) -> WriteResult:
+    """A kind or type is removed only once nothing uses it, so no name dangles (D7)."""
+    _own(project, target)
+    uses = [u for u in project.registry.uses.get(target.id, ()) if u.location.record != target.id]
+    if uses:
+        problems = [Problem(u.location, f"uses {target.record_type} {target.id}") for u in uses]
+        count = len(problems)
+        raise InvalidChange(
+            f"{target.record_type} {target.id} can't be removed: it is used {count} "
+            f"time{'s' * (count != 1)}",
+            problems,
+        )
+    space = authoring.drop(project.project.model, [(target.record_type, target.id)])
+    return _commit(session, project, "model", space, removed=[target])
+
+
 # ---- committing
 
 
@@ -290,8 +347,13 @@ def _take(
 def _spec(session: Session, record_type: str, context: str) -> RecordSpec:
     from pernocta.api.session import SPECS
 
+    if record_type in authoring.NAMED:
+        if context != "model":
+            raise UsageError(f"{record_type}s belong to the model, not a template context")
+        return KIND if record_type == "kind" else TYPE
     if record_type not in SPECS:
-        raise UsageError(f"no record type {record_type!r}: one of {', '.join(SPECS)}")
+        known = ", ".join((*SPECS, *sorted(authoring.NAMED)))
+        raise UsageError(f"no record type {record_type!r}: one of {known}")
     if context not in _CONTEXTS:
         raise UsageError(
             f"records are written to the model or the project's templates ({PROJECT}), "
@@ -354,7 +416,7 @@ class _Resolver:
 
     def fields(self, record_type: str, fields: Mapping[str, object]) -> Json:
         table: Json = dict(fields)
-        for name, wanted in _REFERENCES[record_type].items():
+        for name, wanted in _REFERENCES.get(record_type, {}).items():
             value = table.get(name)
             if isinstance(value, str):
                 table[name] = self.one(value, wanted, name)

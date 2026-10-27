@@ -36,6 +36,7 @@ Wherever a command takes a record, any of these name it:
 | Port path | `quakelog.sync:fetch` | A port of the element the path names |
 | Template reference | `custom:E-6Q2CA7KW`, `testkit:P-TKC00001` | A record of a template context |
 | Requirement ID | `R-EY9YGQ5V` | A requirement (record-format §7) |
+| Registry name | `kind:c4.component`, `type:custom.event`, `domain:python` | A kind, type or domain, from the project, a pack or the core (api.md §4.14) |
 
 A path is resolved to an ID before anything else happens, so two paths to one element
 are the same reference. A reference that names nothing is a usage error (exit 2) that

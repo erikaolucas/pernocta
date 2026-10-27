@@ -80,7 +80,7 @@ class Ref(Result):
         return {"ref": self.ref, **self.object()}
 
     def summary(self) -> str:
-        where = "" if self.context == "model" else f" in {self.context}'s templates"
+        where = "" if self.context in ("model", "registry") else f" in {self.context}'s templates"
         shown = f"{self.path} ({self.id})" if self.path else self.id
         return f"{self.record_type} {shown}{where}"
 

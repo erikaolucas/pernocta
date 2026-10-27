@@ -57,7 +57,8 @@ print(result.to_json())
 ## 3. References
 
 Every operation that takes a record takes a **reference**: an ID (any case, with the
-Crockford aliases; an `R-` ID names a requirement), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
+Crockford aliases; an `R-` ID names a requirement), a registry name with its sort
+(`kind:c4.component`, `type:custom.event`, `domain:python`), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
 or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-references) lists.
 
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
@@ -66,7 +67,10 @@ or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-referenc
 {"api": 0, "ref": "quakelog.sync", "record_type": "element", "id": "E-4V92381F", "context": "model", "path": "quakelog.sync"}
 ```
 
-`context` is `model`, or the owner of a template context (`custom`, a pack ID). `path` is
+`context` is `model`, the owner of a template context (`custom`, a pack ID), or
+`registry` for kinds, types and domains, which belong to no one context: they come from
+the project, its packs or the core. `kind:`, `type:` and `domain:` are read first, so the
+ports of a top-level element named `kind`, `type` or `domain` are referred to by ID. `path` is
 the shortest path (record-format §2.1), or `null` for records without one. A reference
 that names nothing raises `UnknownReference`.
 
@@ -224,7 +228,9 @@ The records of one type in one context, ordered by ID, a page at a time:
 ```
 
 `next` is the cursor for the following page, or `null` after the last. `record_type` is
-one of the model's record types or `requirement`; requirements, which belong to the
+one of the model's record types, `requirement`, `kind`, `type` or `domain`. Kinds, types
+and domains are listed by name, from the project, its packs and the core, with their
+`owner` (`null` for the core) and `description`. Requirements, which belong to the
 project and not to a template context, are listed with their `title`, and only in the
 `model` context.
 
@@ -268,6 +274,8 @@ What MCP exposes as resources, and any frontend can read through `read_resource`
 | `pernocta://element/{id}`, `pernocta://port/{id}`, `pernocta://connection/{id}`, `pernocta://invariant/{id}`, `pernocta://view/{id}` | `get` at depth 1 | `application/json` |
 | `pernocta://template/{owner}/{id}` | `get` of a template record | `application/json` |
 | `pernocta://requirement/{id}` | The requirement file (record-format §7) | `text/markdown` |
+| `pernocta://kind/{name}`, `pernocta://type/{name}`, `pernocta://domain/{name}` | `get` at depth 1 | `application/json` |
+| `pernocta://icon/{kind}` | The kind's icon: its own, or the one its ancestors agree on, once K1 has found it usable | `image/svg+xml` |
 | `pernocta://findings` | `check` | `application/json` |
 
 Code is never a `pernocta://` resource: results
@@ -428,6 +436,25 @@ look, it starts a **revision**:
   watched too. Events are gathered until `step_ms` pass without one, and once a second it
   also looks for changes nothing signalled. It uses `watchfiles`. A session is not
   thread-safe (§2): while it watches, use it from the watching thread only.
+
+### 4.14 Kinds, types and domains
+
+`get` of a registry name gives, as `record`, its table as its file holds it (record-format
+§3.6, §3.7, §3.10; for the core's own names, `unit`, `data`, `trigger`, `any` and
+`nothing`, only a name and a description), and as `neighbourhood`:
+
+| For | Neighbourhood |
+|---|---|
+| every name | `origin` (`owner`, `version`, `file`, `line`; all `null` for the core) and `uses`: each place that names it, as `{by, owner, location}`, where `by` is a reference object to the record that uses it (an element, a port, a kind's `refines`, …) or `null` (the configuration's `[conventions.kinds]`) |
+| a kind | `sorts`; `refines`, `refined_by`, `includes`, `included_by` and `ancestors` (every element kind's include `unit`); `attrs`, as declared and inherited, with `type`, `default` and `declared_by`; and `icon`: `{uri, from}`, `from` being the kind whose icon it is, or `null` |
+| a type | `refines`, `refined_by`, and `definition` |
+| a domain | `capabilities`, those `implemented` by its pack's code, `grammar`, and `unusable`: why its bindings can't be checked, if they can't (D9) |
+
+**Writing them.** The project's own kinds and types, named `custom.…`, are written with
+`create`, `update` and `remove` (§4.9) as `kind` and `type`, keyed by `name` rather than
+an ID, and only in the model. A name never changes, since records refer to it by name.
+Removing one that is used is refused with `InvalidChange`, naming each use. A pack's
+names, the core's, and domains are never written.
 
 ## 6. Errors
 

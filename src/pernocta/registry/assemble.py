@@ -18,6 +18,7 @@ definitions, and the result doesn't depend on the order packs are given in.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -26,7 +27,7 @@ from typing import Any, Literal
 from pernocta.model.model import Model
 from pernocta.model.names import owner_of
 from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, TypeDef
-from pernocta.registry.registry import Entry, Origin, Registry, TemplateContext
+from pernocta.registry.registry import Entry, Origin, Registry, TemplateContext, Use
 from pernocta.sets.domain import Domain
 from pernocta.store.packs import Pack
 from pernocta.store.problems import Finding, Location, Severity, finding_order
@@ -90,7 +91,8 @@ def assemble(
     findings += _unused(project, checker.used)
     findings += _cycles(registry)
     ordered = sorted(dict.fromkeys(findings), key=finding_order)
-    return RegistryResult(registry, tuple(ordered))
+    uses = {name: tuple(dict.fromkeys(found)) for name, found in sorted(checker.uses.items())}
+    return RegistryResult(replace(registry, uses=uses), tuple(ordered))
 
 
 def _unavailable(
@@ -195,6 +197,7 @@ class _Checker:
         self.installed = installed
         self.findings: list[Finding] = []
         self.used: set[str] = set()  # owners of the names the project uses
+        self.uses: defaultdict[str, list[Use]] = defaultdict(list)
 
     def _add(self, code: str, severity: Severity, message: str, where: Location) -> None:
         self.findings.append(Finding(code, severity, message, where))
@@ -221,6 +224,7 @@ class _Checker:
 
     def name(self, name: str, category: Category, where: Location, user: _User) -> bool:
         """Check one reference. True if it names something of `category`."""
+        self.uses[name].append(Use(where, user.owner))
         if user.is_project:
             self.used.add(owner_of(name))
         if self._defined(category, name):
@@ -409,6 +413,7 @@ class _Checker:
     ) -> None:
         """A kind named in another kind's `refines` or `includes`: of one of its sorts."""
         if any(self.registry.has_kind(name, sort) for sort in sorts):
+            self.uses[name].append(Use(where, user.owner))
             if user.is_project:
                 self.used.add(owner_of(name))
             self._declared(name, where, user)

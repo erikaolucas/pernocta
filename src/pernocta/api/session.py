@@ -16,7 +16,7 @@ from typing import Any, Literal
 import watchfiles
 
 from pernocta import files
-from pernocta.api import revisions, writes
+from pernocta.api import names, revisions, writes
 from pernocta.api.errors import (
     AlreadyExists,
     FetchFailed,
@@ -246,6 +246,10 @@ class Session:
     def _resolve(self, project: ProjectResult, ref: str) -> Ref:
         text = ref.strip()
         model = project.project.model
+        # `kind:`, `type:` and `domain:` come first: a port of a top-level element named
+        # `kind`, `type` or `domain` is referred to by its ID (api.md §3).
+        if (named := names.resolve(project, text)) is not None:
+            return named
         if match := _TEMPLATE_REF.fullmatch(text):
             owner, key = match.group(1), normalize_id(match.group(2))
             context = project.registry.templates.get(owner)
@@ -287,6 +291,8 @@ class Session:
         return current
 
     def _ref(self, model: Model, context: str, record_type: str, key: str) -> Ref:
+        if record_type in names.NAME_TYPES:
+            return names.ref(record_type, key)
         if record_type == "element":
             path = model.path(key)
         elif record_type == "port":
@@ -317,6 +323,8 @@ class Session:
 
     def _scope(self, project: ProjectResult, ref: Ref) -> set[str]:
         """The records a reference covers (cli.md §5.2)."""
+        if ref.context == names.REGISTRY:
+            return {ref.id}
         model = self._space_model(project, ref.context)
         if ref.record_type == "element":
             elements = {ref.id, *model.descendants(ref.id)}
@@ -330,8 +338,8 @@ class Session:
             c.id for c in model.connections.values() if c.from_port in ports or c.to_port in ports
         }
         for invariant in model.invariants.values():
-            names = invariant.from_refs | invariant.to_refs | invariant.within
-            if (names | invariant.unless_through) & (elements | ports):
+            named = invariant.from_refs | invariant.to_refs | invariant.within
+            if (named | invariant.unless_through) & (elements | ports):
                 covered.add(invariant.id)
         for records in (model.elements, model.ports, model.connections, model.invariants):
             for record in records.values():
@@ -353,6 +361,8 @@ class Session:
         resolved = self._resolve(project, ref)
         if resolved.record_type == "requirement":
             return self._get_requirement(project, resolved, depth)
+        if resolved.context == names.REGISTRY:
+            return names.get(project, resolved, depth)
         model = self._space_model(project, resolved.context)
         record = _lookup(model, resolved.record_type, resolved.id)
         neighbourhood = (
@@ -579,12 +589,15 @@ class Session:
         cursor: str | None = None,
         limit: int = 100,
     ) -> ListResult:
-        if record_type not in (*SPECS, "requirement"):
-            known = ", ".join((*SPECS, "requirement"))
+        if record_type not in (*SPECS, "requirement", *names.NAME_TYPES):
+            known = ", ".join((*SPECS, "requirement", *names.NAME_TYPES))
             raise UsageError(f"no record type {record_type!r}: one of {known}")
         if limit < 1:
             raise UsageError("limit is 1 or more")
         project = self._load()
+        if record_type in names.NAME_TYPES:
+            # Names belong to the registry: the project's, its packs' and the core's.
+            return names.list_names(project, record_type, cursor, limit)
         if record_type == "requirement":
             # Requirements belong to the project, not to template contexts.
             requirements = project.project.requirements
@@ -805,6 +818,10 @@ class Session:
             ref = match.group(2)
         elif template:
             ref = f"{template.group(1)}:{template.group(2)}"
+        elif named := re.fullmatch(r"pernocta://(kind|type|domain)/(\S+)", uri):
+            ref = f"{named.group(1)}:{named.group(2)}"
+        elif icon := re.fullmatch(r"pernocta://icon/(\S+)", uri):
+            return names.icon(self._load(), uri, icon.group(1))
         elif requirement := re.fullmatch(r"pernocta://requirement/(\S+)", uri):
             project = self._load()
             key = self._resolve(project, requirement.group(1)).id

@@ -22,7 +22,14 @@ STEMS = {
     "connection": "connections",
     "invariant": "invariants",
     "view": "views",
+    "kind": "kinds",  # keyed by name: the project's own kinds and types
+    "type": "types",
 }
+NAMED = frozenset({"kind", "type"})
+
+
+def key_of(record_type: str, record: Any) -> str:
+    return record.name if record_type in NAMED else record.id
 
 
 class FieldErrors(ValueError):
@@ -48,7 +55,7 @@ def put(model: Model, record_type: str, record: Any) -> Model:
     """The model with `record` added, or replacing the record with its ID."""
     stem = STEMS[record_type]
     records = dict[str, Any](getattr(model, stem))
-    records[record.id] = record
+    records[key_of(record_type, record)] = record
     return replace(model, **{stem: records})
 
 

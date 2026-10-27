@@ -112,7 +112,10 @@ or MCP, a hand-edited requirement, code being written.
   yields revisions. The UI server pushes them (3g), and the MCP server can turn them into
   resource-update notifications.
 
-### 3d. Kinds and types in the API
+### 3d. Kinds and types in the API (done 2026-10-27)
+
+*Done:* api.md §4.14, `src/pernocta/api/names.py`, the uses recorded by the registry's
+name checks, and writes of the project's kinds and types; `tests/test_names.py`.
 
 A GUI needs legends, palettes, icons and descriptions of kinds, and authoring needs the
 project's own kinds and types.

@@ -89,7 +89,7 @@ def test_create_refuses_bad_arguments(example: api.Session) -> None:
     with pytest.raises(api.UsageError, match="assigned by pernocta"):
         example.create("element", {"id": "E-AAAAAAAA", "name": "x"})
     with pytest.raises(api.UsageError, match="no record type"):
-        example.create("kind", {"name": "custom.thing"})
+        example.create("domain", {"name": "custom.thing"})
     with pytest.raises(api.UsageError, match="never writes pack files"):
         example.create("element", {"name": "x"}, context="testkit")
     with pytest.raises(api.UnknownReference):

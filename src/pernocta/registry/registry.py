@@ -45,6 +45,15 @@ class Origin:
 
 
 @dataclass(frozen=True, slots=True)
+class Use:
+    """Where a name is used: a record's field in the model, a template, a pack's
+    definitions, or the project's configuration."""
+
+    location: Location
+    owner: str | None  # who uses it: the project (`custom`) or a pack
+
+
+@dataclass(frozen=True, slots=True)
 class Entry[R]:
     record: R
     origin: Origin
@@ -91,6 +100,8 @@ class Registry:
     implementations: Mapping[str, Domain[Any]] = field(default_factory=dict[str, Domain[Any]])
     # Owner → its template context, for references `<owner>:<ID>` (ADR 0017 §1).
     templates: Mapping[str, TemplateContext] = field(default_factory=dict[str, TemplateContext])
+    # Name → where it is used, in the order the checks found them (api.md §4.3).
+    uses: Mapping[str, tuple[Use, ...]] = field(default_factory=dict[str, tuple[Use, ...]])
 
     # ---- lookups
 
