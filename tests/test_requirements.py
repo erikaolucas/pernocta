@@ -186,6 +186,53 @@ def test_format_adds_a_missing_block(fresh: api.Session) -> None:
     assert "RL2" not in _codes(fresh)
 
 
+def test_stale_references_and_links(fresh: api.Session) -> None:
+    root = fresh.dir.parent
+    (root / "docs").mkdir()
+    (root / "docs" / "design.md").write_text("---\ntitle: x\n---\n# Storage\n", "utf-8")
+    (root / "src").mkdir()
+    (root / "src" / "store.py").write_text("", "utf-8")
+    _write(
+        fresh,
+        "R-BBBBBBBB-b.md",
+        new_file_text("R-BBBBBBBB", "b", "functional", None).replace(
+            "---\n\n", "---\n\n## Scope\n\n", 1
+        ),
+    )
+    front = (
+        "---\nid: R-AAAAAAAA\ntitle: a\nkind: functional\nreferences:\n"
+        "  - docs/design.md#storage\n  - docs/design.md#title\n  - src/gone.py\n"
+        "  - https://example.com/nowhere\n  - ../outside.md\n---\n"
+    )
+    body = (
+        "\nSee [the store](../../src/store.py), [scope](R-BBBBBBBB-b.md#scope) and\n"
+        "[here](#nothing), ![a diagram](img/missing.svg) and [b](R-BBBBBBBB-b.md#none).\n"
+        "Also [web](https://example.com) and [line](../../src/store.py#L12).\n\n"
+    )
+    _write(fresh, "R-AAAAAAAA-a.md", f"{front}{body}{render_block([])}\n")
+    found = {
+        (f.location.line, f.location.field, f.message)
+        for f in fresh.check().findings
+        if f.code == "D7"
+    }
+    assert found == {
+        (
+            7,
+            "references",
+            "reference `docs/design.md#title` names a heading #title that design.md doesn't have",
+        ),
+        (8, "references", "reference `src/gone.py` names a file that doesn't exist"),
+        (10, "references", "reference `../outside.md` leads outside the project"),
+        (14, None, "link `#nothing` names a heading #nothing that R-AAAAAAAA-a.md doesn't have"),
+        (14, None, "link `img/missing.svg` names a file that doesn't exist"),
+        (
+            14,
+            None,
+            "link `R-BBBBBBBB-b.md#none` names a heading #none that R-BBBBBBBB-b.md doesn't have",
+        ),
+    }
+
+
 # ---- the API
 
 

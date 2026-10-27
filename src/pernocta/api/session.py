@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 import re
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from pernocta.api import writes
 from pernocta.api.errors import (
     AlreadyExists,
     ProjectLoadError,
@@ -31,6 +32,7 @@ from pernocta.api.results import (
     PackStatus,
     Ref,
     ResourceResult,
+    WriteResult,
 )
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
@@ -464,7 +466,8 @@ class Session:
                     {
                         "file": file.relative_to(root).as_posix(),
                         "uri": file.resolve().as_uri(),
-                        "lines": None,
+                        "range": None,
+                        "name_range": None,
                     }
                 )
         return {"binding": binding, "locations": locations}
@@ -517,6 +520,49 @@ class Session:
                 item["name"] = name
             items.append(item)
         return ListResult(tuple(items), page[limit] if len(page) > limit else None)
+
+    # ---- writing records (api.md §4.9)
+
+    def create(
+        self,
+        record_type: str,
+        fields: Mapping[str, object],
+        context: str = "model",
+        actor: Actor | None = None,
+    ) -> WriteResult:
+        """Add a record; pernocta assigns its ID."""
+        del actor  # for the change journal (api.md §7)
+        return writes.create(self, record_type, fields, context)
+
+    def update(
+        self,
+        ref: str,
+        set: Mapping[str, object] | None = None,
+        unset: Iterable[str] = (),
+        actor: Actor | None = None,
+    ) -> WriteResult:
+        """Replace some of a record's fields, and remove others."""
+        del actor  # for the change journal (api.md §7)
+        return writes.update(self, ref, set or {}, unset)
+
+    def remove(self, ref: str, actor: Actor | None = None) -> WriteResult:
+        """Remove a record, with the ports and connections that can't exist without it."""
+        del actor  # for the change journal (api.md §7)
+        return writes.remove(self, ref)
+
+    def use_template(
+        self,
+        template: str,
+        name: str,
+        parents: Iterable[str] = (),
+        assign: Mapping[str, str] | None = None,
+        copy: bool = False,
+        context: str = "model",
+        actor: Actor | None = None,
+    ) -> WriteResult:
+        """Write an instance of a template, around existing records if `assign` names them."""
+        del actor  # for the change journal (api.md §7)
+        return writes.use_template(self, template, name, parents, assign or {}, copy, context)
 
     # ---- requirements (api.md §4.8)
 

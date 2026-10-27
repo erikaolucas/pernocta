@@ -97,6 +97,24 @@ class StaleWrite(PernoctaError):
         return {"files": list(self.files)}
 
 
+class InvalidChange(PernoctaError):
+    """A write refused before anything was written (api.md §4.9)."""
+
+    type_name = "InvalidChange"
+
+    def __init__(self, message: str, problems: Sequence[Problem]) -> None:
+        super().__init__(message)
+        self.problems = tuple(problems)
+
+    def details(self) -> dict[str, Any]:
+        return {
+            "problems": [
+                {"location": _location(problem), "message": problem.message}
+                for problem in self.problems
+            ]
+        }
+
+
 def _location(problem: Problem) -> dict[str, Any]:
     where = problem.location
     return {

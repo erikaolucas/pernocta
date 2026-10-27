@@ -153,24 +153,53 @@ canonical, for CI. Pack files are never rewritten.
 ### 5.6 `pernocta req new <title> --kind <kind> [--parent <ref>] [--format text|json]`
 
 Creates a requirement file in `pernocta/requirements/`, with a new ID, its front matter
-and an empty generated block, and prints its path; write its body next. `--kind` is one of
+and an empty generated block, and prints its path; write its body next. Requirements are
+otherwise edited by hand, by people or agents, so there is no `req edit`; `check` reports
+what their edits leave stale (record-format §7.4). `--kind` is one of
 `functional`, `quality`, `constraint` and `external`; `--parent` names the requirement it
 refines. `pernocta show <R-ID>` shows a requirement: its front matter, the elements and
 invariants that satisfy it (with the sections they name), its parent, children and
 headings. JSON: the result of `new_requirement`
 ([api.md §4.8](api.md#48-new_requirement)).
 
+### 5.7 Authoring
+
+Each command is one `create`, `update` or `remove` ([api.md §4.9](api.md#49-create-update-and-remove)):
+the change is checked in memory and written only if the project still loads, and never
+over files changed meanwhile. Wherever a command takes a record, any reference (§2) names
+it; `--context custom` on an `add` writes into the project's templates
+(`pernocta/templates/`), where references are template IDs.
+
+| Command | Does |
+|---|---|
+| `pernocta element add <name> [--parent <ref>]… [--kind <kind>]… [--lifecycle-status <status>] [--bind <binding>]… [--satisfies <req>]…` | Create an element: top-level unless given parents; `--kind` gives its kinds exactly |
+| `pernocta element edit <ref> [--name <name>] [--kind <kind>]… [--lifecycle-status <status>] [--satisfies <req>]… [--unset <field>]…` | Change an element's fields; a repeated option replaces that field's list |
+| `pernocta element move <ref> (--parent <ref>… \| --top-level)` | Replace an element's parents |
+| `pernocta element bind <ref> <binding>… [--remove]` | Add bindings to an element's `binds`, or remove them |
+| `pernocta element remove <ref>` | Remove an element with its ports and their connections |
+| `pernocta port add <element> <name> (--produces \| --consumes) [--kind <kind>]… [--type <type>]` | Create a port |
+| `pernocta port edit <ref> [--name <name>] [--kind <kind>]… [--type <type>] [--unset <field>]…` | Change a port's fields |
+| `pernocta port remove <ref>` | Remove a port with its connections |
+| `pernocta link <from-port> <to-port> [--kind <kind>]… [--type <type>] [--phase <phase>]` | Create a connection |
+| `pernocta unlink (<connection> \| <from-port> <to-port>)` | Remove a connection, or every connection from one port to the other |
+| `pernocta invariant add <kind> --shape no_path\|no_cycle [--from <ref>]… [--to <ref>]… [--within <ref>]… [--unless-through <ref>]… [--satisfies <req>]…` | Create an invariant |
+| `pernocta invariant remove <ref>` | Remove an invariant |
+| `pernocta template use <template> <name> [--parent <ref>]… [--as <part>=<ref>]… [--copy]` | Write an instance of a template (api.md §4.10) |
+
+- **`--fields <json>`**, on every `add` and `edit`, gives fields as a JSON object in the
+  record's shape (api.md §4.3), for what the options don't cover: `kinds` as `must` and
+  `may`, `affected_by`, `attrs`, `templates`. Options win over the same field in it.
+- **`--kind`** sets `kinds = { exact = […] }`; **`--type`** sets `type = { exact = … }`.
+- **Output:** what was created, updated or removed, by path and ID, then the findings the
+  change added and resolved. `--format json` prints the result of the operation. A change
+  that is refused exits 2 and says why; one that adds findings is written, and exits 0.
+
 ## 6. Later commands
 
 | Command | Purpose | When |
 |---|---|---|
 | `pernocta trace <ref> [--up\|--down]` | Requirement → elements → code, or the reverse | with requirements and the index |
-| `pernocta element add\|edit\|move\|remove\|bind\|accept` | Structure authoring; `accept` records a person accepting what an agent proposed (P8) | slice 2 |
-| `pernocta port add\|edit\|remove` | Ports | slice 2 |
-| `pernocta link <from-port> <to-port>` | Create a connection | slice 2 |
-| `pernocta invariant add` | Invariants | slice 2 |
-| `pernocta template use <template> --around <element>…` | Write an instance, with `templates` entries, or with `--copy` as a starting point that keeps no link (ADR 0017) | slice 2 |
-| `pernocta req edit\|accept` | Requirement authoring beyond `req new` (§5.6) | when needed |
+| `pernocta element accept` | Record a person accepting what an agent proposed (P8) | when ADR 0019's deferred procedure is decided |
 | `pernocta init --guided` | Detect, propose, apply and verify a setup for an existing repository (phase 2) | phase 2 |
 | `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations (P5) | phase 2 |
 | `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |

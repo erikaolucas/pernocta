@@ -149,6 +149,44 @@ class ListResult(Result):
 
 
 @dataclass(frozen=True)
+class WriteResult(Result):
+    """What a write did (api.md §4.9)."""
+
+    created: tuple[Ref, ...] = ()
+    updated: tuple[Ref, ...] = ()
+    removed: tuple[Ref, ...] = ()
+    files: tuple[str, ...] = ()  # relative to the pernocta/ directory
+    findings_added: tuple[Finding, ...] = ()
+    findings_resolved: tuple[Finding, ...] = ()
+
+    def body(self) -> Json:
+        return {
+            "created": [r.object() for r in self.created],
+            "updated": [r.object() for r in self.updated],
+            "removed": [r.object() for r in self.removed],
+            "files": list(self.files),
+            "findings_added": [finding_json(f) for f in self.findings_added],
+            "findings_resolved": [finding_json(f) for f in self.findings_resolved],
+        }
+
+    def summary(self) -> str:
+        lines: list[str] = []
+        for verb, refs in (
+            ("created", self.created),
+            ("updated", self.updated),
+            ("removed", self.removed),
+        ):
+            lines += [f"{verb} {ref.summary()}" for ref in refs]
+        if not self.files:
+            lines.append("no file changed")
+        if self.findings_added:
+            lines.append(f"findings added: {counted(counts(self.findings_added))}")
+        if self.findings_resolved:
+            lines.append(f"findings resolved: {counted(counts(self.findings_resolved))}")
+        return "\n".join(lines)
+
+
+@dataclass(frozen=True)
 class NewRequirementResult(Result):
     id: str
     file: str  # relative to the pernocta/ directory

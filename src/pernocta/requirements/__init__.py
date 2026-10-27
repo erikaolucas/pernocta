@@ -14,6 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -39,6 +40,14 @@ class Heading:
     line: int  # 1-based, in the file
 
 
+@dataclass(frozen=True, slots=True)
+class Link:
+    """A Markdown link or image in a requirement's body, outside its generated block."""
+
+    target: str  # as written, percent-decoded
+    line: int  # 1-based, in the file
+
+
 @dataclass(frozen=True)
 class Requirement:
     id: str
@@ -50,6 +59,8 @@ class Requirement:
     references: tuple[str, ...] = ()
     headings: tuple[Heading, ...] = ()
     block_line: int | None = None  # where the generated block begins, if it has one
+    links: tuple[Link, ...] = ()
+    reference_lines: Mapping[str, int] = field(default_factory=dict[str, int])
     front_matter: Mapping[str, Any] = field(default_factory=dict[str, Any])
 
     @property
@@ -64,20 +75,31 @@ class Loaded:
     findings: tuple[Finding, ...]
 
 
-def load_requirements(pernocta_dir: Path) -> Loaded:
-    """Every requirement file in `requirements/`. Problems stop loading; findings don't."""
+def load_requirements(
+    pernocta_dir: Path,
+    root: Path | None = None,
+    overrides: Mapping[Path, str | None] | None = None,
+) -> Loaded:
+    """Every requirement file in `requirements/`. Problems stop loading; findings don't.
+    `root` is the project root, which front-matter `references` are relative to;
+    `overrides` replace files' contents, as `ModelStore.load` says."""
     found: dict[str, Requirement] = {}
     problems: list[Problem] = []
     findings: list[Finding] = []
     directory = pernocta_dir / DIRECTORY
-    if not directory.is_dir():
-        return Loaded({}, (), ())
-    for path in sorted(directory.glob("*.md")):
-        relative = path.relative_to(pernocta_dir)
-        try:
-            text = path.read_bytes().decode("utf-8")
-        except UnicodeDecodeError:
-            problems.append(Problem(Location(file=relative), "not UTF-8"))
+    texts: dict[Path, str | None] = {}
+    if directory.is_dir():
+        for path in sorted(directory.glob("*.md")):
+            relative = path.relative_to(pernocta_dir)
+            try:
+                texts[relative] = path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                problems.append(Problem(Location(file=relative), "not UTF-8"))
+    for relative, override in (overrides or {}).items():
+        if relative.parent == DIRECTORY and relative.suffix == ".md":
+            texts[relative] = override
+    for relative, text in sorted(texts.items()):
+        if text is None:
             continue
         requirement, file_problems, file_findings = parse_requirement(text, relative)
         problems += file_problems
@@ -91,6 +113,10 @@ def load_requirements(pernocta_dir: Path) -> Loaded:
             )
             continue
         found[requirement.id] = requirement
+    if not problems:
+        from pernocta.requirements.references import reference_findings
+
+        findings += reference_findings(found, pernocta_dir, root or pernocta_dir.parent)
     return Loaded(dict(sorted(found.items())), tuple(problems), tuple(findings))
 
 
@@ -164,6 +190,14 @@ def parse_requirement(
             )
         )
     block = next((i + 1 for i, line in enumerate(lines) if line.strip() == BLOCK_BEGIN), None)
+    block_end = None
+    if block is not None:
+        block_end = next(
+            (i + 1 for i in range(block, len(lines)) if lines[i].strip() == BLOCK_END), None
+        )
+    body = "\n".join(lines[end + 1 :])
+    # Links in the generated block are pernocta's, and checked as RL2.
+    in_block = range(block, block_end + 1) if block and block_end else range(0)
     requirement = Requirement(
         id=key,
         title=title,
@@ -172,11 +206,23 @@ def parse_requirement(
         text=text,
         parent=cast(str | None, parent),
         references=tuple(references),
-        headings=headings("\n".join(lines[end + 1 :]), first_line=end + 2),
+        headings=headings(body, first_line=end + 2),
         block_line=block,
+        links=tuple(link for link in body_links(body, end + 2) if link.line not in in_block),
+        reference_lines=_reference_lines(lines[1:end], references),
         front_matter=front,
     )
     return requirement, [], findings
+
+
+def _reference_lines(front: list[str], references: list[str]) -> dict[str, int]:
+    """The line each front-matter reference is written on (the front matter starts on 2)."""
+    found: dict[str, int] = {}
+    start = next((i for i, line in enumerate(front) if line.startswith("references:")), 0)
+    for reference in references:
+        line = next((i for i in range(start, len(front)) if reference in front[i]), start)
+        found[reference] = line + 2
+    return found
 
 
 def _yaml() -> YAML:
@@ -204,6 +250,22 @@ def headings(body: str, first_line: int = 1) -> tuple[Heading, ...]:
         found.append(
             Heading(base if count == 0 else f"{base}-{count}", text, first_line + token.map[0])
         )
+    return tuple(found)
+
+
+def body_links(body: str, first_line: int = 1) -> tuple[Link, ...]:
+    """The link and image targets of a Markdown body, with the lines they are on."""
+    found: list[Link] = []
+    for token in _MARKDOWN.parse(body):
+        if token.type != "inline" or token.map is None:
+            continue
+        line = first_line + token.map[0]
+        for child in token.children or []:
+            if child.type in ("softbreak", "hardbreak"):
+                line += 1
+            target = child.attrs.get("href" if child.type == "link_open" else "src")
+            if child.type in ("link_open", "image") and isinstance(target, str):
+                found.append(Link(unquote(target), line))
     return tuple(found)
 
 

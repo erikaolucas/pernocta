@@ -842,6 +842,9 @@ Rules:
 - **RL2.** The format-preserving writer regenerates the block. A stale block is a finding
   (an extension of D7), never silently fixed in CI (P2).
 - **RL3.** A broken heading slug is a D7 finding.
+- **RL4.** Requirements are edited by hand, by people or agents. Their own references
+  (front-matter `references`, and links in the body) are checked as drift: a file or
+  heading that no longer exists is a D7 finding (record-format §7.4).
 
 Storing both directions is a deliberate exception to "derive, don't duplicate". It is
 there so a person or agent can navigate from a requirement without tools (P13), and RL1

@@ -7,6 +7,7 @@ print(session.check().to_json())
 
 from pernocta.api.errors import (
     AlreadyExists,
+    InvalidChange,
     PernoctaError,
     ProjectLoadError,
     ProjectNotFound,
@@ -27,18 +28,22 @@ from pernocta.api.results import (
     Ref,
     ResourceResult,
     Result,
+    WriteResult,
 )
 from pernocta.api.session import Actor, Session, init, open_project
 from pernocta.api.version import API_VERSION
+from pernocta.model.records import LIFECYCLE
 
 __all__ = [
     "API_VERSION",
+    "LIFECYCLE",
     "Actor",
     "AlreadyExists",
     "CheckResult",
     "FormatResult",
     "GetResult",
     "InitResult",
+    "InvalidChange",
     "ListResult",
     "LockResult",
     "NewRequirementResult",
@@ -54,6 +59,7 @@ __all__ = [
     "StaleWrite",
     "UnknownReference",
     "UsageError",
+    "WriteResult",
     "init",
     "open_project",
 ]

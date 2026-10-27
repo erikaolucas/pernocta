@@ -32,6 +32,8 @@
 - Requirement files are loaded: their front matter and headings, links from `satisfies`,
   and the generated block, which `pernocta format` rewrites (§6, §7). The block shows an
   element's kinds when they are exact.
+- A requirement's `references` and the links in its body are checked: a file that doesn't
+  exist, or a heading a Markdown file doesn't have, is D7 (§7.4).
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
 - A written `affected_by` list is exact in the model: an output is affected by exactly the
@@ -723,6 +725,7 @@ Two outcomes are distinguished:
 | Requirements whose `parent`s form a cycle | finding **RQ3** (error severity) |
 | A requirement's generated block that doesn't match the model (§7.2, structure-format RL2) | finding **RL2** (warning); `pernocta format` rewrites it |
 | A requirement that no element or invariant satisfies | finding **D6** coverage gap (info) |
+| A requirement's `references` entry, or a relative link in its body, to a file that doesn't exist or lies outside the project, or to a heading a Markdown file doesn't have (§7.4) | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
 | A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
 | A name from a pack its user doesn't declare: the project uses a pack it doesn't list in `[packs]` (one present only as another pack's dependency), or a pack uses one it doesn't `require` | finding **K3**: error severity for the project, warning for a pack (the project can't fix a pack) |
@@ -822,6 +825,23 @@ headings):
 4. Replace each space with `-`.
 5. If the same slug occurred earlier in the document, append `-1`, `-2`, … in document
    order.
+
+### 7.4 References and links
+
+People and agents edit requirement files by hand; pernocta writes only the generated
+block. What a requirement points to drifts as the repository changes, so `check` reports a
+stale reference as D7:
+
+- **Front-matter `references`** are relative to the project root (§8, `project.root`).
+  **Links and images in the body** are relative to the requirement file, as Markdown
+  renders them; a target starting with `/` is relative to the project root, and one that
+  is only `#anchor` names a heading of the same file.
+- The file must exist inside the project. An `#anchor` into a Markdown file must be one of
+  its headings' slugs (§7.3; front matter is skipped). An anchor into any other file isn't
+  checked.
+- URLs, and anything else with a scheme (`https:`, `mailto:`), aren't checked: checks run
+  offline (P7).
+- Links inside the generated block are pernocta's, and checked as RL2.
 
 ## 8. `pernocta.toml`
 

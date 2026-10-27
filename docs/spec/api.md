@@ -20,8 +20,12 @@
   order. The API never prints (on stdio, standard output is the MCP protocol channel),
   and never uses the network or an LLM (P7).
 - **Code is pointed to, not served.** Agents have their own tools for reading and editing
-  files (P4), so results give code as locations: files, symbols and line ranges, with
-  `file://` URIs.
+  files (P4), so results give code as locations: files and the ranges of definitions in
+  them, with `file://` URIs.
+- **Positions are derived, never stored.** Line numbers and ranges in results, of code or
+  of records in model files, are worked out from the files on each call. No file pernocta
+  writes holds them (ADR 0020 §3), so they never cause a diff; the examples below show
+  them as `…`.
 
 ## 2. Sessions
 
@@ -78,11 +82,14 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
 | `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
+| `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
+| `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
+| `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
+| `Session.use_template(template, name, parents=(), assign={}, copy=False, context="model", actor)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
-`search` (with the index), `trace` (with requirements), `context_for_change`, the
-writing operations behind `write_element` and the rest of `write_requirement`, the
-CLI's other authoring commands, `use_template`, and `export_diagram`.
+`search` (with the index), `trace` (with requirements), `context_for_change`, several
+changes applied as one, and `export_diagram`.
 
 ### 4.1 `init`
 
@@ -112,7 +119,7 @@ codes.
       "code": "G5",
       "severity": "error",
       "message": "lacks kind 'c4.software_system', which element server (custom:E-9T4FD3RD) requires",
-      "location": {"file": "model/elements.toml", "line": 82, "record": "E-85SYEMAH", "field": "kinds"}
+      "location": {"file": "model/elements.toml", "line": …, "record": "E-85SYEMAH", "field": "kinds"}
     }
   ],
   "counts": {"error": 1, "warning": 0, "info": 0}
@@ -157,11 +164,20 @@ level deeper (an element's descendants, each with its own `children`).
   (ADR 0018).
 - **`requirements`** are the requirements the record `satisfies`, as references and
   resource URIs.
-- **`code`** is each binding with the locations it resolves to:
-  `{"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py", "lines": [12, 80]}`,
-  `lines` being `null` for a whole file. In version 0, `path:` bindings resolve to the
-  files their glob matches; language bindings have no locations until their packs can
-  resolve them (ADR 0004).
+- **`code`** is each binding with the locations it resolves to (ADR 0020 §6):
+
+  ```json
+  {"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py",
+   "range": {"start": {"line": …, "column": …}, "end": {"line": …, "column": …}},
+   "name_range": {"start": {"line": …, "column": …}, "end": {"line": …, "column": …}}}
+  ```
+
+  `range` is the whole definition and `name_range` its name, as language servers tell
+  them apart: an editor jumps to the name, a view highlights the whole. Lines and columns
+  count from 1, columns in Unicode code points, and `end` is the position just after the
+  last character, as in SARIF. Both are `null` for a whole file. In version 0, `path:`
+  bindings resolve to the files their glob matches; language bindings have no locations
+  until their packs can resolve them (ADR 0004).
 
 For a requirement, `record` is its front matter with the file it is in, and the
 neighbourhood says what it is linked to:
@@ -176,7 +192,7 @@ neighbourhood says what it is linked to:
     "invariants": [],
     "parent": null,
     "children": [],
-    "headings": [{"slug": "options", "text": "Options", "line": 10}]
+    "headings": [{"slug": "options", "text": "Options", "line": …}]
   },
   "findings": []
 }
@@ -261,6 +277,76 @@ doesn't define; `UnknownReference` for a `parent` that isn't a requirement; and
 `ProjectLoadError` if the project can't be loaded. Editing a requirement is editing its
 file (§1: agents have their own tools for that); its block is pernocta's (§4.5).
 
+### 4.9 `create`, `update` and `remove`
+
+The model's records are written through three operations: elements, ports, connections,
+invariants and views (a project's own kinds and types, later). Each loads the project, makes the change in memory, and checks the changed project
+before writing anything (§7).
+
+- **`create(record_type, fields, context)`** adds one record. `fields` is its table in the
+  shape `get` returns as `record` (§4.3; the JSON Schemas in `schemas/v1/`), without an
+  `id`: pernocta assigns a new one, unused in the model and its templates. `context` is `model` or `custom` (the project's
+  templates, ADR 0017); packs are never written.
+- **`update(ref, set, unset)`** changes one record. Each field in `set` replaces that
+  field's value whole: a list given is the new list, not an addition to it. Each name in
+  `unset` removes a field, so it takes its default. The `id` can't change; a `name` can.
+- **`remove(ref)`** removes one record. An element takes its ports with it, and a port its
+  connections, since neither can exist without its owner. Anything else that refers to the
+  record (children's `parents`, invariants, views, `templates` entries, connections of
+  other ports) makes the removal refused, naming each reference, so nothing is left
+  dangling silently.
+- **References in fields** may be given in any form §3 accepts, and are written as IDs:
+  an element's `parents`, a port's `element`, a connection's `from` and `to`, an
+  invariant's `from`, `to`, `within` and `unless_through`, a view's `elements` and its
+  positions' `element`, and a `templates` entry's `root`. A `templates` entry's `of` is a
+  template reference (`custom:E-…`, `<pack>:E-…`).
+
+```json
+{
+  "api": 0,
+  "created": [{"id": "E-7KQ2M4XD", "record_type": "element", "context": "model", "path": "quakelog.parser"}],
+  "updated": [],
+  "removed": [],
+  "files": ["model/elements.toml"],
+  "findings_added": [],
+  "findings_resolved": []
+}
+```
+
+`files` are the files written or removed, relative to `pernocta/`; they include
+requirement files whose generated block changed (record-format §7.2). `findings_added` and
+`findings_resolved` compare the project's findings before and after the change, ignoring
+line numbers, which shift with every write. A field that isn't valid raises `UsageError`;
+a reference that names nothing, `UnknownReference`; a change that is refused,
+`InvalidChange`.
+
+### 4.10 `use_template`
+
+Writes an instance of a template in one step (ADR 0017 §2): an instance root called
+`name`, with `parents`, following the template root `template` (a template reference,
+`custom:E-…` or `<pack>:E-…`, to an element with no parents in its context); and an image
+of each of the template's records, the ones the template checks count: its elements, their
+ports, the connections between those ports, and the invariants over them.
+
+- **`assign`** maps parts of the template to existing records, which become their images,
+  so an instance can be written around elements that exist already (structure-format
+  §3.2). A part is a template reference, an ID in the template's context, or a path from
+  the template root (`caller`, `caller.part`, `caller:out` for a port). An assigned element
+  gains the images of its template parents as parents; an assigned port must be on the
+  right element with the same direction, and an assigned connection between the right
+  ports, or the call is refused.
+- **Everything else is created,** copied from the template: names, kinds, types, `phase`,
+  `affected_by` (its ports mapped to their images) and `attrs`. Invariants are copied as
+  strong as their templates (ADR 0017 §6), without the template's `satisfies`.
+- **Every image gets a `templates` entry** (`{ of, root }`, and `{ of }` on the instance
+  root), so the instance is checked against its template. With `copy`, none does: the
+  records are a starting point that keeps no link.
+- `context` is where the instance is written: `model`, or `custom` for a meta-template.
+
+The result is a `WriteResult` (§4.9): the records created, the assigned records updated,
+and the findings added, including those the template checks find (M2 for an incomplete
+instance, G5–G9 for conformance).
+
 ## 6. Errors
 
 All errors derive from `api.PernoctaError` and have a JSON form,
@@ -274,6 +360,7 @@ All errors derive from `api.PernoctaError` and have a JSON form,
 | `UsageError` | arguments that don't make sense | |
 | `AlreadyExists` | `init` into a directory that has a `pernocta/` | `path` |
 | `StaleWrite` | a file changed after the operation read it (§7) | `files` |
+| `InvalidChange` | a write that would leave the project unable to load, or a removal of a record others refer to (§4.9) | `problems`: `[{"location": …, "message": …}]` |
 
 The CLI exits with code 2, printing the message (or, with `--format json`, the error's
 JSON). The MCP server returns a tool result marked as an error, with the JSON as its
@@ -287,6 +374,11 @@ structured content and the message as its text, so the agent can act on it.
   and so comes from the call or the server's configuration. It is what the change journal
   will turn into commit trailers (ADR 0001, P8); in version 0, which has no journal, it is
   checked and passed to the store.
+- **A write is checked before it is made.** The changed files are rendered in memory and
+  the whole project loaded from them, packs and checks included. A change that would leave
+  the project unable to load raises `InvalidChange` and writes nothing. A change that only
+  adds findings is written, and returns them: findings are graded and often expected
+  while a model is being built (P14).
 - **Writes never overwrite unseen changes.** An operation that writes compares each file it
   replaces with the content it loaded, and raises `StaleWrite`, writing nothing, if any
   changed in between.

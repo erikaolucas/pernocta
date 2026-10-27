@@ -53,12 +53,25 @@ class LoadResult:
     )
     # Requirement files (record-format §7), by ID.
     requirements: Mapping[str, Requirement] = field(default_factory=dict[str, "Requirement"])
+    # Every file read, by path relative to `pernocta/`: what a write compares against.
+    files: Mapping[Path, str] = field(default_factory=dict[Path, str])
 
     def locate(self, record_type: str, key: str) -> Location:
         return self.locations.get((record_type, key), Location(record=key))
 
     def locate_template(self, record_type: str, key: str) -> Location:
         return self.template_locations.get((record_type, key), Location(record=key))
+
+
+type Changes = Mapping[Path, str | None]  # path relative to `pernocta/` → text, None: remove
+
+
+class StaleFiles(Exception):
+    """Files that changed on disk after they were read: a write would overwrite them."""
+
+    def __init__(self, files: list[Path]) -> None:
+        super().__init__(", ".join(str(f) for f in files))
+        self.files = files
 
 
 @dataclass(frozen=True)
@@ -86,20 +99,21 @@ class ModelStore:
 
     # ---- loading
 
-    def load(self) -> LoadResult:
+    def load(self, overrides: Changes | None = None) -> LoadResult:
         """Load and validate the model and the project's templates. Raises LoadError;
-        returns findings otherwise."""
+        returns findings otherwise. `overrides` replace files' contents (None: the file is
+        gone), so a change can be checked before it is written."""
         from pernocta.requirements import load_requirements
         from pernocta.requirements.links import link_findings
 
         config = load_config(self.dir)
         problems: list[Problem] = []
-        texts = self._read_files(MODEL, problems)
-        template_texts = self._read_files(TEMPLATES, problems)
+        texts = self._read_files(MODEL, problems, overrides)
+        template_texts = self._read_files(TEMPLATES, problems, overrides)
         indexed = self._index(MODEL, texts, problems)
         template_indexed = self._index(TEMPLATES, template_texts, problems)
         self._shared_ids(indexed.locations, template_indexed.locations, problems)
-        requirements = load_requirements(self.dir)
+        requirements = load_requirements(self.dir, config.root, overrides)
         problems += requirements.problems
         if problems:
             raise LoadError(problems)
@@ -127,6 +141,11 @@ class ModelStore:
             templates=templates,
             template_locations=template_indexed.locations,
             requirements=requirements.requirements,
+            files={
+                **texts,
+                **template_texts,
+                **{r.file: r.text for r in requirements.requirements.values()},
+            },
         )
 
     def _index(
@@ -153,8 +172,21 @@ class ModelStore:
             if clash is not None:
                 problems.append(Problem(location, f"ID {key} is also used at {clash}"))
 
-    def _read_files(self, directory: _Directory, problems: list[Problem]) -> dict[Path, str]:
+    def _read_files(
+        self, directory: _Directory, problems: list[Problem], overrides: Changes | None = None
+    ) -> dict[Path, str]:
         """Every record file in one directory, keyed by its path relative to `pernocta/`."""
+        texts = self._read_disk(directory, problems)
+        for relative, text in (overrides or {}).items():
+            if relative.parts[0] != directory.path.name:
+                continue
+            if text is None:
+                texts.pop(relative, None)
+            else:
+                texts[relative] = text
+        return dict(sorted(texts.items()))
+
+    def _read_disk(self, directory: _Directory, problems: list[Problem]) -> dict[Path, str]:
         texts: dict[Path, str] = {}
         root = self.dir / directory.path
         if not root.is_dir():
@@ -278,31 +310,54 @@ class ModelStore:
     def save(self, model: Model, templates: Model | None = None) -> list[Path]:
         """Write `model`, and `templates` if given, canonically. Only changed files are
         touched. Returns the changed paths."""
+        return self.write(self.changes(model, templates))
+
+    def changes(self, model: Model, templates: Model | None = None) -> dict[Path, str | None]:
+        """What writing `model`, and `templates` if given, would change: each file whose
+        text differs from the disk, and None for each file it would remove. Requirement
+        files are included when their generated block would change (structure-format RL2)."""
         desired = self.render(model, templates=templates)
         directories = (MODEL,) if templates is None else (MODEL, TEMPLATES)
-        existing = self._existing_files(directories)
+        found: dict[Path, str | None] = {}
+        for relative, text in desired.items():
+            if self._current(relative) != text:
+                found[relative] = text
+        for relative in self._existing_files(directories) - desired.keys():
+            found[relative] = None
+        for relative, text in self.requirement_texts(model).items():
+            if self._current(relative) != text:
+                found[relative] = text
+        return dict(sorted(found.items()))
+
+    def write(self, changes: Changes, expected: Mapping[Path, str] | None = None) -> list[Path]:
+        """Apply `changes`, each file atomically. With `expected` (what a load read), refuse
+        with StaleFiles, writing nothing, if any file to change differs from it now."""
+        if expected is not None:
+            stale = [p for p in sorted(changes) if self._current(p) != expected.get(p)]
+            if stale:
+                raise StaleFiles(stale)
         changed: list[Path] = []
-        for relative, text in sorted(desired.items()):
+        for relative, text in sorted(changes.items()):
             path = self.dir / relative
-            data = text.encode("utf-8")
-            if path.is_file() and path.read_bytes() == data:
+            if text is None:
+                if path.is_file():
+                    path.unlink()
+                    changed.append(relative)
                 continue
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = path.with_name(f".{path.name}.tmp")
-            temporary.write_bytes(data)
-            os.replace(temporary, path)
-            changed.append(relative)
-        for relative in sorted(existing - desired.keys()):
-            (self.dir / relative).unlink()
-            changed.append(relative)
-        for directory in directories:
+            changed += self.write_texts({relative: text})
+        for directory in (MODEL, TEMPLATES):
             for spec in directory.specs:
                 shard_dir = self.dir / directory.path / spec.stem
                 if shard_dir.is_dir() and not any(shard_dir.iterdir()):
                     shard_dir.rmdir()
-        # The writer keeps requirements' generated blocks in step (structure-format RL2).
-        changed += self.write_texts(self.requirement_texts(model))
         return changed
+
+    def _current(self, relative: Path) -> str | None:
+        """A file's text as it is on disk now, or None if there is none (or it isn't text)."""
+        try:
+            return (self.dir / relative).read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
 
     def write_texts(self, texts: Mapping[Path, str]) -> list[Path]:
         """Write files by path relative to `pernocta/`, each atomically; only those whose

@@ -29,6 +29,7 @@ from pernocta.store import LoadError, LoadResult, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.packs import Pack, load_pack
 from pernocta.store.problems import Finding, Location, Severity, finding_order
+from pernocta.store.store import Changes
 
 
 @dataclass(frozen=True)
@@ -39,9 +40,12 @@ class ProjectResult:
     findings: tuple[Finding, ...]
 
 
-def load_project(pernocta_dir: Path, packs_dir: Path | None = None) -> ProjectResult:
-    """Load a project with its packs. Raises LoadError if its own files can't be loaded."""
-    project = ModelStore(pernocta_dir).load()
+def load_project(
+    pernocta_dir: Path, packs_dir: Path | None = None, overrides: Changes | None = None
+) -> ProjectResult:
+    """Load a project with its packs. Raises LoadError if its own files can't be loaded.
+    `overrides` load some files as they would be after a change (`ModelStore.load`)."""
+    project = ModelStore(pernocta_dir).load(overrides)
     index = scan(packs_dir or default_packs_dir())
     selection = select(project.config.packs, index, read_lock(pernocta_dir))
     findings = [*project.findings, *selection.findings]

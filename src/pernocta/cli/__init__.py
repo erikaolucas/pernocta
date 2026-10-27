@@ -322,3 +322,427 @@ def req_new(options: _Options, title: str, kind: str, parent: str | None, output
         return
     click.echo(os.path.relpath(session.dir / result.file, options.here))
     click.echo(f"created requirement {result.id}", err=True)
+
+
+# ---- authoring (cli.md §5.7)
+
+LIFECYCLE = click.Choice(list(api.LIFECYCLE))
+FIELDS_HELP = "Fields as a JSON object in the record's shape (api.md §4.3)."
+
+
+def _fields(raw: str | None, **options: object) -> dict[str, object]:
+    """`--fields` as a JSON object, with the options given on top of it."""
+    fields: dict[str, object] = {}
+    if raw is not None:
+        try:
+            loaded: object = json.loads(raw)
+        except json.JSONDecodeError as error:
+            raise click.BadParameter(f"not JSON: {error}", param_hint="--fields") from error
+        if not isinstance(loaded, dict):
+            raise click.BadParameter("a JSON object", param_hint="--fields")
+        fields.update(cast(dict[str, object], loaded))
+    for name, value in options.items():
+        if value is None or value == ():
+            continue
+        if name == "kinds":
+            value = {"exact": list(cast(tuple[str, ...], value))}
+        elif name == "type":
+            value = {"exact": value}
+        elif isinstance(value, tuple):
+            value = list(cast(tuple[object, ...], value))
+        fields[name] = value
+    return fields
+
+
+def _wrote(
+    options: _Options, output: str, operation: Callable[[api.Session], api.WriteResult]
+) -> None:
+    session = _run(output, options.session)
+    result = _run(output, lambda: operation(session))
+    if output == "json":
+        _json(result)
+        return
+    for verb, refs in (
+        ("created", result.created),
+        ("updated", result.updated),
+        ("removed", result.removed),
+    ):
+        for ref in refs:
+            _echo(f"{verb} {ref.summary()}")
+    for heading, findings in (
+        ("added", result.findings_added),
+        ("resolved", result.findings_resolved),
+    ):
+        if findings:
+            _echo()
+            _echo(f"findings {heading}:")
+            for finding in findings:
+                _echo(f"  {_finding_line(finding, session.dir, options.here)}")
+    for path in result.files:
+        click.echo(
+            f"wrote {path}" if (session.dir / path).exists() else f"removed {path}", err=True
+        )
+
+
+def _fields_option(command: Callable[..., Any]) -> Callable[..., Any]:
+    return click.option("--fields", "fields_json", metavar="JSON", help=FIELDS_HELP)(command)
+
+
+def _format_option(command: Callable[..., Any]) -> Callable[..., Any]:
+    return click.option("--format", "output", type=FORMATS, default="text", show_default=True)(
+        command
+    )
+
+
+def _context_option(command: Callable[..., Any]) -> Callable[..., Any]:
+    return click.option(
+        "--context",
+        type=click.Choice(["model", "custom"]),
+        default="model",
+        show_default=True,
+        help="Write into the model, or the project's templates.",
+    )(command)
+
+
+def _unset_option(command: Callable[..., Any]) -> Callable[..., Any]:
+    return click.option(
+        "--unset", multiple=True, metavar="FIELD", help="Remove a field (repeatable)."
+    )(command)
+
+
+@main.group()
+def element() -> None:
+    """Elements: add, edit, move, bind and remove."""
+
+
+@element.command("add")
+@click.argument("name")
+@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
+@click.option("--lifecycle-status", type=LIFECYCLE)
+@click.option("--bind", "binds", multiple=True, metavar="BINDING", help="A binding (repeatable).")
+@click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@_context_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def element_add(
+    options: _Options,
+    name: str,
+    parents: tuple[str, ...],
+    kinds: tuple[str, ...],
+    lifecycle_status: str | None,
+    binds: tuple[str, ...],
+    satisfies: tuple[str, ...],
+    context: str,
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Create an element called NAME."""
+    fields = _fields(
+        fields_json,
+        name=name,
+        parents=parents,
+        kinds=kinds,
+        lifecycle_status=lifecycle_status,
+        binds=binds,
+        satisfies=satisfies,
+    )
+    _wrote(options, output, lambda s: s.create("element", fields, context, _actor()))
+
+
+@element.command("edit")
+@click.argument("ref")
+@click.option("--name")
+@click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
+@click.option("--lifecycle-status", type=LIFECYCLE)
+@click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@_unset_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def element_edit(
+    options: _Options,
+    ref: str,
+    name: str | None,
+    kinds: tuple[str, ...],
+    lifecycle_status: str | None,
+    satisfies: tuple[str, ...],
+    unset: tuple[str, ...],
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Change the fields of the element REF."""
+    fields = _fields(
+        fields_json, name=name, kinds=kinds, lifecycle_status=lifecycle_status, satisfies=satisfies
+    )
+    _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
+
+
+@element.command("move")
+@click.argument("ref")
+@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option("--top-level", is_flag=True, help="Give it no parent.")
+@_format_option
+@click.pass_obj
+def element_move(
+    options: _Options, ref: str, parents: tuple[str, ...], top_level: bool, output: str
+) -> None:
+    """Replace the parents of the element REF."""
+    if bool(parents) == top_level:
+        raise click.UsageError("give --parent (one or more), or --top-level")
+    if top_level:
+        _wrote(options, output, lambda s: s.update(ref, unset=["parents"], actor=_actor()))
+    else:
+        _wrote(options, output, lambda s: s.update(ref, {"parents": list(parents)}, actor=_actor()))
+
+
+@element.command("bind")
+@click.argument("ref")
+@click.argument("bindings", nargs=-1, required=True)
+@click.option("--remove", is_flag=True, help="Remove these bindings instead.")
+@_format_option
+@click.pass_obj
+def element_bind(
+    options: _Options, ref: str, bindings: tuple[str, ...], remove: bool, output: str
+) -> None:
+    """Add BINDINGS to the element REF (`path:<glob>`, `<language>:<symbol>`)."""
+
+    def change(session: api.Session) -> api.WriteResult:
+        current = cast(list[str], session.get(ref, depth=0).record.get("binds", []))
+        wanted = set(current) - set(bindings) if remove else set(current) | set(bindings)
+        if not wanted:
+            return session.update(ref, unset=["binds"], actor=_actor())
+        return session.update(ref, {"binds": sorted(wanted)}, actor=_actor())
+
+    _wrote(options, output, change)
+
+
+@element.command("remove")
+@click.argument("ref")
+@_format_option
+@click.pass_obj
+def element_remove(options: _Options, ref: str, output: str) -> None:
+    """Remove the element REF, with its ports and their connections."""
+    _wrote(options, output, lambda s: s.remove(ref, _actor()))
+
+
+@main.group()
+def port() -> None:
+    """Ports: add, edit and remove."""
+
+
+@port.command("add")
+@click.argument("element_ref", metavar="ELEMENT")
+@click.argument("name")
+@click.option("--produces", "direction", flag_value="produces", help="An output.")
+@click.option("--consumes", "direction", flag_value="consumes", help="An input.")
+@click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
+@click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
+@_context_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def port_add(
+    options: _Options,
+    element_ref: str,
+    name: str,
+    direction: str | None,
+    kinds: tuple[str, ...],
+    type_: str | None,
+    context: str,
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Create a port called NAME on ELEMENT."""
+    if direction is None:
+        raise click.UsageError("give --produces or --consumes")
+    fields = _fields(
+        fields_json, element=element_ref, name=name, direction=direction, kinds=kinds, type=type_
+    )
+    _wrote(options, output, lambda s: s.create("port", fields, context, _actor()))
+
+
+@port.command("edit")
+@click.argument("ref")
+@click.option("--name")
+@click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
+@click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
+@_unset_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def port_edit(
+    options: _Options,
+    ref: str,
+    name: str | None,
+    kinds: tuple[str, ...],
+    type_: str | None,
+    unset: tuple[str, ...],
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Change the fields of the port REF."""
+    fields = _fields(fields_json, name=name, kinds=kinds, type=type_)
+    _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
+
+
+@port.command("remove")
+@click.argument("ref")
+@_format_option
+@click.pass_obj
+def port_remove(options: _Options, ref: str, output: str) -> None:
+    """Remove the port REF, with its connections."""
+    _wrote(options, output, lambda s: s.remove(ref, _actor()))
+
+
+@main.command()
+@click.argument("from_port", metavar="FROM")
+@click.argument("to_port", metavar="TO")
+@click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
+@click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
+@click.option("--phase", type=click.Choice(["build", "load", "run"]))
+@_context_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def link(
+    options: _Options,
+    from_port: str,
+    to_port: str,
+    kinds: tuple[str, ...],
+    type_: str | None,
+    phase: str | None,
+    context: str,
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Connect the port FROM to the port TO."""
+    fields = _fields(fields_json, kinds=kinds, type=type_, phase=phase)
+    fields["from"], fields["to"] = from_port, to_port
+    _wrote(options, output, lambda s: s.create("connection", fields, context, _actor()))
+
+
+@main.command()
+@click.argument("refs", nargs=-1, required=True, metavar="CONNECTION | FROM TO")
+@_format_option
+@click.pass_obj
+def unlink(options: _Options, refs: tuple[str, ...], output: str) -> None:
+    """Remove a connection, or every connection from the port FROM to the port TO."""
+    if len(refs) == 1:
+        _wrote(options, output, lambda s: s.remove(refs[0], _actor()))
+        return
+    if len(refs) != 2:
+        raise click.UsageError("give one connection, or two ports")
+    session = _run(output, options.session)
+    from_id = _run(output, lambda: session.resolve(refs[0])).id
+    to_id = _run(output, lambda: session.resolve(refs[1])).id
+    port_json = _run(output, lambda: session.get(from_id))
+    found: list[str] = []
+    for entry in cast(list[dict[str, Any]], port_json.neighbourhood.get("connections", [])):
+        record = _run(output, lambda e=entry: session.get(e["ref"]["id"], depth=0)).record
+        if record.get("from") == from_id and record.get("to") == to_id:
+            found.append(entry["ref"]["id"])
+    if not found:
+        _fail(api.UsageError(f"no connection from {refs[0]} to {refs[1]}"), output)
+    for connection in found:
+        _wrote(options, output, lambda s, c=connection: s.remove(c, _actor()))
+
+
+@main.group()
+def invariant() -> None:
+    """Invariants: add and remove."""
+
+
+@invariant.command("add")
+@click.argument("kind")
+@click.option("--shape", required=True, type=click.Choice(["no_path", "no_cycle"]))
+@click.option("--from", "from_refs", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--to", "to_refs", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--within", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--unless-through", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@_context_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def invariant_add(
+    options: _Options,
+    kind: str,
+    shape: str,
+    from_refs: tuple[str, ...],
+    to_refs: tuple[str, ...],
+    within: tuple[str, ...],
+    unless_through: tuple[str, ...],
+    satisfies: tuple[str, ...],
+    context: str,
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Create an invariant over paths of the connection kind KIND."""
+    fields = _fields(
+        fields_json,
+        kind=kind,
+        shape=shape,
+        within=within,
+        unless_through=unless_through,
+        satisfies=satisfies,
+    )
+    if from_refs:
+        fields["from"] = list(from_refs)
+    if to_refs:
+        fields["to"] = list(to_refs)
+    _wrote(options, output, lambda s: s.create("invariant", fields, context, _actor()))
+
+
+@invariant.command("remove")
+@click.argument("ref")
+@_format_option
+@click.pass_obj
+def invariant_remove(options: _Options, ref: str, output: str) -> None:
+    """Remove the invariant REF."""
+    _wrote(options, output, lambda s: s.remove(ref, _actor()))
+
+
+@main.group()
+def template() -> None:
+    """Templates: write instances of them."""
+
+
+@template.command("use")
+@click.argument("template_ref", metavar="TEMPLATE")
+@click.argument("name")
+@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option(
+    "--as",
+    "assign",
+    multiple=True,
+    metavar="PART=REF",
+    help="An existing record as the image of a part of the template (repeatable).",
+)
+@click.option("--copy", is_flag=True, help="Write a starting point that keeps no link.")
+@_context_option
+@_format_option
+@click.pass_obj
+def template_use(
+    options: _Options,
+    template_ref: str,
+    name: str,
+    parents: tuple[str, ...],
+    assign: tuple[str, ...],
+    copy: bool,
+    context: str,
+    output: str,
+) -> None:
+    """Write an instance of TEMPLATE (a template root), its root called NAME."""
+    pairs: dict[str, str] = {}
+    for item in assign:
+        part, separator, ref = item.partition("=")
+        if not separator or not part or not ref:
+            raise click.BadParameter(f"{item!r} isn't PART=REF", param_hint="--as")
+        pairs[part] = ref
+    _wrote(
+        options,
+        output,
+        lambda s: s.use_template(template_ref, name, parents, pairs, copy, context, _actor()),
+    )
