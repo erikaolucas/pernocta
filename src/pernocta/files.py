@@ -67,6 +67,31 @@ class Recording:
                 return False
         return all(getter() == value for getter, value in self.values.values())
 
+    def changed(self, before: Recording | None) -> set[Path]:
+        """The files read, or listed, differently from `before`: what a revision changed."""
+        if before is None:
+            return set()
+        found: set[Path] = set()
+        for path in self.reads.keys() | before.reads.keys():
+            new, old = self.reads.get(path), before.reads.get(path)
+            if (new and new.digest) != (old and old.digest):
+                found.add(path)
+        for path in self.listings.keys() & before.listings.keys():
+            new_names, old_names = set(self.listings[path] or ()), set(before.listings[path] or ())
+            found.update(path / name for name in new_names ^ old_names)
+        return found
+
+    def directories(self) -> set[Path]:
+        """The directories to watch for this load's inputs: each one listed, and the
+        nearest existing directory above each file read or checked."""
+        found: set[Path] = {p for p, names in self.listings.items() if names is not None}
+        for path in (*self.reads, *self.kinds):
+            directory = path.parent
+            while not directory.is_dir() and directory != directory.parent:
+                directory = directory.parent
+            found.add(directory)
+        return found
+
 
 def _same_read(path: Path, read: _Read | None) -> bool:
     try:

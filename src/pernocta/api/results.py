@@ -9,7 +9,7 @@ from typing import Any
 
 from pernocta.api.version import API_VERSION
 from pernocta.registry.lock import Locked
-from pernocta.store.problems import Finding, Location
+from pernocta.store.problems import Finding, Location, Problem
 
 type Json = dict[str, Any]
 
@@ -150,6 +150,77 @@ class ListResult(Result):
 
 
 @dataclass(frozen=True)
+class RevisionResult(Result):
+    """One revision of a session's view of the project (api.md §4.13): what changed since
+    the revision before, or, if the project stopped loading, why."""
+
+    number: int
+    loadable: bool = True
+    files: tuple[str, ...] = ()  # relative to `pernocta/` (`../src/…` for code), or absolute
+    added: tuple[Ref, ...] = ()
+    changed: tuple[Ref, ...] = ()
+    removed: tuple[Ref, ...] = ()
+    findings_added: tuple[Finding, ...] = ()
+    findings_resolved: tuple[Finding, ...] = ()
+    problems: tuple[Problem, ...] = ()
+
+    def body(self) -> Json:
+        return {
+            "revision": self.number,
+            "loadable": self.loadable,
+            "files": list(self.files),
+            "added": [r.object() for r in self.added],
+            "changed": [r.object() for r in self.changed],
+            "removed": [r.object() for r in self.removed],
+            "findings_added": [finding_json(f) for f in self.findings_added],
+            "findings_resolved": [finding_json(f) for f in self.findings_resolved],
+            "problems": [
+                {"location": location_json(p.location), "message": p.message} for p in self.problems
+            ],
+        }
+
+    def summary(self) -> str:
+        if not self.loadable:
+            count = len(self.problems)
+            return f"revision {self.number}: the project can't be loaded ({count} problems)"
+        parts = [
+            f"{len(refs)} {verb}"
+            for verb, refs in (
+                ("added", self.added),
+                ("changed", self.changed),
+                ("removed", self.removed),
+            )
+            if refs
+        ]
+        if self.findings_added or self.findings_resolved:
+            parts.append(f"findings +{len(self.findings_added)} -{len(self.findings_resolved)}")
+        return f"revision {self.number}: " + (
+            ", ".join(parts) or f"{len(self.files)} files changed"
+        )
+
+
+@dataclass(frozen=True)
+class ChangesResult(Result):
+    """The revisions after one a client has seen (api.md §4.13)."""
+
+    revisions: tuple[RevisionResult, ...]
+    current: int
+    reset: bool = False  # the revision asked about is too old: reload everything
+
+    def body(self) -> Json:
+        return {
+            "current": self.current,
+            "reset": self.reset,
+            "revisions": [r.body() for r in self.revisions],
+        }
+
+    def summary(self) -> str:
+        if self.reset:
+            return f"at revision {self.current}: too far behind, reload everything"
+        return f"at revision {self.current}: {len(self.revisions)} new"
+
+
+@dataclass(frozen=True)
 class WriteResult(Result):
     """What a write did (api.md §4.9)."""
 
@@ -159,9 +230,11 @@ class WriteResult(Result):
     files: tuple[str, ...] = ()  # relative to the pernocta/ directory
     findings_added: tuple[Finding, ...] = ()
     findings_resolved: tuple[Finding, ...] = ()
+    revision: int | None = None  # the session's revision once the write is seen (§4.13)
 
     def body(self) -> Json:
         return {
+            "revision": self.revision,
             "created": [r.object() for r in self.created],
             "updated": [r.object() for r in self.updated],
             "removed": [r.object() for r in self.removed],

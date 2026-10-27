@@ -86,7 +86,13 @@ includes. A GUI calls the API many times a second, so a session keeps what it ha
 - The CLI keeps opening a session per command; a cache on disk, shared by processes, is
   the working store's job, later.
 
-### 3c. Change notifications
+### 3c. Change notifications (done 2026-10-27)
+
+*Done:* revisions in `src/pernocta/api/revisions.py`, watching in `Session.watch`
+(api.md §4.13), `tests/test_revisions.py`. One simplification of the plan below: while the
+project doesn't load, operations raise `ProjectLoadError` rather than serving the last good
+model, and a client keeps showing what it had; the session still compares the next good
+load with the last good one.
 
 A GUI must show what changes on disk: a `git checkout`, an agent's edit through the CLI
 or MCP, a hand-edited requirement, code being written.

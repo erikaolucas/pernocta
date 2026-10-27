@@ -243,7 +243,8 @@ def _commit(
         files = store.write(changes, expected=project.project.files)
     except StaleFiles as error:
         raise StaleWrite([f.as_posix() for f in error.files]) from error
-    added, resolved = _difference(project.findings, after.findings)
+    added, resolved = findings_difference(project.findings, after.findings)
+    session.refresh()  # the write is a revision at once (api.md §4.13)
     return WriteResult(
         created=tuple(_ref(session, after, context, t, k) for t, k in created),
         updated=tuple(_ref(session, after, context, t, k) for t, k in updated),
@@ -251,10 +252,11 @@ def _commit(
         files=tuple(f.as_posix() for f in files),
         findings_added=added,
         findings_resolved=resolved,
+        revision=session._revisions.number,  # pyright: ignore[reportPrivateUsage]
     )
 
 
-def _difference(
+def findings_difference(
     before: Iterable[Finding], after: Iterable[Finding]
 ) -> tuple[tuple[Finding, ...], tuple[Finding, ...]]:
     """Findings added and resolved, compared without lines: they shift with every write."""

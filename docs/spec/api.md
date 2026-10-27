@@ -88,6 +88,9 @@ Records in results are referred to the same way, by a **reference object**:
 | `install_pack(source, packs_dir=None, force=False)` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
 | `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
+| `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | (with the MCP server: resource updates) |
+| `Session.changes(since)` | no | `ChangesResult` | (none) | (with the MCP server) |
+| `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (with the MCP server: resource updates) |
 | `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
 | `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
@@ -313,6 +316,7 @@ before writing anything (§7).
 ```json
 {
   "api": 0,
+  "revision": 7,
   "created": [{"id": "E-7KQ2M4XD", "record_type": "element", "context": "model", "path": "quakelog.parser"}],
   "updated": [],
   "removed": [],
@@ -323,7 +327,8 @@ before writing anything (§7).
 ```
 
 `files` are the files written or removed, relative to `pernocta/`; they include
-requirement files whose generated block changed (record-format §7.2). `findings_added` and
+requirement files whose generated block changed (record-format §7.2). `revision` is the
+session's revision that includes the write (§4.13): a write is a revision at once. `findings_added` and
 `findings_resolved` compare the project's findings before and after the change, ignoring
 line numbers, which shift with every write. A field that isn't valid raises `UsageError`;
 a reference that names nothing, `UnknownReference`; a change that is refused,
@@ -390,6 +395,39 @@ caches.
   `replaced` is `true`.
 - **Installing a pack with code is trusting it** (pack-api.md §2): the import policy is a
   check, not a sandbox.
+
+### 4.13 Revisions and watching
+
+A session numbers what it sees of the project. Each time it loads and finds something
+different from its last good load, whether an operation, a write or a watcher made it
+look, it starts a **revision**:
+
+```json
+{"api": 0, "revision": 4, "loadable": true, "files": ["../src/quakelog/extra.py", "model/elements.toml"],
+ "added": [], "changed": [{"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"}], "removed": [],
+ "findings_added": [], "findings_resolved": [], "problems": []}
+```
+
+- **`files`** are the files that changed, relative to `pernocta/` (code as `../src/…`),
+  or absolute outside the project (the packs directory). **`added`, `changed` and
+  `removed`** are records, of the model, the project's templates, and requirements; the
+  findings are compared without lines, as for writes (§4.9). The first revision, 1, is
+  the first load, with nothing listed.
+- **A project that stops loading** gives a revision with `loadable: false` and its
+  `problems`, once until they change; operations meanwhile raise `ProjectLoadError`, and
+  a client keeps showing what it had. The next good load is compared with the last good
+  one.
+- **`refresh()`** looks for changes now, and returns the new revision, if there is one.
+  **`revision()`** returns the current one. **`changes(since)`** returns the revisions
+  after `since`, with `current`; a client so far behind that the session no longer has
+  them (it keeps the last 1000) gets `"reset": true` and reloads what it shows.
+- **`watch(stop)`** yields revisions as files change, until the `threading.Event`
+  `stop` is set. It watches exactly what the last load read: the directories it listed,
+  and those holding the files it read or checked (so never `.git` or a virtual
+  environment), plus the grammar cache; when a load reads new directories, they are
+  watched too. Events are gathered until `step_ms` pass without one, and once a second it
+  also looks for changes nothing signalled. It uses `watchfiles`. A session is not
+  thread-safe (§2): while it watches, use it from the watching thread only.
 
 ## 6. Errors
 

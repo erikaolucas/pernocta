@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
+import threading
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+import watchfiles
+
 from pernocta import files
-from pernocta.api import writes
+from pernocta.api import revisions, writes
 from pernocta.api.errors import (
     AlreadyExists,
     FetchFailed,
@@ -23,6 +27,7 @@ from pernocta.api.errors import (
     UsageError,
 )
 from pernocta.api.results import (
+    ChangesResult,
     CheckResult,
     FetchResult,
     FormatResult,
@@ -36,6 +41,7 @@ from pernocta.api.results import (
     PackStatus,
     Ref,
     ResourceResult,
+    RevisionResult,
     WriteResult,
 )
 from pernocta.code import grammars
@@ -147,6 +153,7 @@ class Session:
         self.dir = pernocta_dir
         self.packs_dir = packs_dir or default_packs_dir()
         self._cache = files.Cache()
+        self._revisions = revisions.Revisions()
 
     # ---- loading
 
@@ -158,9 +165,65 @@ class Session:
             with cache.loading():
                 result = load_project(self.dir, self.packs_dir)
         except LoadError as error:
+            self._revisions.failed(error.problems)
             raise ProjectLoadError(error.problems) from error
         cache.keep(result)
+        self._revisions.loaded(self, result, cache.recording)
         return result
+
+    # ---- revisions (api.md §4.13)
+
+    def refresh(self) -> RevisionResult | None:
+        """Load again if anything changed; the new revision, if that made one."""
+        before = self._revisions.number
+        with contextlib.suppress(ProjectLoadError):
+            self._load()
+        current = self._revisions.current
+        return current if current is not None and current.number != before else None
+
+    def revision(self) -> RevisionResult:
+        """The current revision, after looking for changes."""
+        self.refresh()
+        current = self._revisions.current
+        assert current is not None
+        return current
+
+    def changes(self, since: int) -> ChangesResult:
+        """The revisions after `since`; `reset` if it is too old to say."""
+        self.refresh()
+        return self._revisions.since(since)
+
+    def watch(
+        self, stop: threading.Event | None = None, step_ms: int = 100
+    ) -> Iterator[RevisionResult]:
+        """Revisions as files change on disk, until `stop` is set. Events are gathered until
+        `step_ms` pass without one; once a second, the session also looks for changes
+        nothing signalled. Not thread-safe: use the session only from this thread."""
+        self.refresh()
+        while stop is None or not stop.is_set():
+            watched = self._watched()
+            for _ in watchfiles.watch(
+                *watched,
+                step=step_ms,
+                stop_event=stop,
+                recursive=False,
+                rust_timeout=1000,
+                yield_on_timeout=True,
+            ):
+                revision = self.refresh()
+                if revision is not None:
+                    yield revision
+                if self._watched() != watched:
+                    break  # the inputs moved: watch the new set
+
+    def _watched(self) -> list[Path]:
+        recording = self._cache.recording or self._revisions.good_recording
+        found = recording.directories() if recording is not None else set[Path]()
+        found.add(self.dir)
+        source = grammars.current()
+        if isinstance(source, grammars.LanguagePack) and source.cache_dir.is_dir():
+            found.add(source.cache_dir)
+        return sorted(p for p in found if p.is_dir())
 
     def _memos(self) -> AbstractContextManager[None]:
         """Loads of files as they would be (a write's check) share the session's memos,
@@ -727,6 +790,7 @@ class Session:
             raise FetchFailed(
                 f"grammars couldn't be fetched ({label}): {type(error).__name__}: {error}"
             ) from error
+        self.refresh()  # what was unknown for want of a grammar may be known now
         return FetchResult(tuple(fetched), tuple(present), label)
 
     # ---- resources (api.md §5)
