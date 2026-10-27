@@ -83,7 +83,7 @@ def test_testkit_code_loads() -> None:
     assert [(f.code, f.severity, str(f.location)) for f in code.findings] == [
         ("K11", "info", "testkit/0.1.0/domains.toml:3 [testkit]")
     ]
-    assert "binding implementations come in a later slice" in code.findings[0].message
+    assert "the pack provides no implementation" in code.findings[0].message
     assert not list(TESTKIT.rglob("__pycache__"))  # nothing written into the pack
 
 

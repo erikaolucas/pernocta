@@ -151,7 +151,7 @@ level deeper (an element's descendants, each with its own `children`).
     "images": [],
     "invariants": [],
     "requirements": [{"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}],
-    "code": [{"binding": "python:quakelog.sync", "locations": []}]
+    "code": [{"binding": "python:quakelog.sync", "resolves": "yes", "locations": []}]
   },
   "findings": []
 }
@@ -166,10 +166,11 @@ level deeper (an element's descendants, each with its own `children`).
   (ADR 0018).
 - **`requirements`** are the requirements the record `satisfies`, as references and
   resource URIs.
-- **`code`** is each binding with the locations it resolves to (ADR 0020 §6):
+- **`code`** is each binding, whether it `resolves` (`yes`, `no`, `unknown`, or `null`
+  when no pack can tell: K11, K15), and the locations it resolves to (ADR 0020 §6):
 
   ```json
-  {"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py",
+  {"file": "src/quakelog/sync.py", "uri": "file:///…/src/quakelog/sync.py", "kind": "module",
    "range": {"start": {"line": …, "column": …}, "end": {"line": …, "column": …}},
    "name_range": {"start": {"line": …, "column": …}, "end": {"line": …, "column": …}}}
   ```
@@ -177,9 +178,10 @@ level deeper (an element's descendants, each with its own `children`).
   `range` is the whole definition and `name_range` its name, as language servers tell
   them apart: an editor jumps to the name, a view highlights the whole. Lines and columns
   count from 1, columns in Unicode code points, and `end` is the position just after the
-  last character, as in SARIF. Both are `null` for a whole file. In version 0, `path:`
-  bindings resolve to the files their glob matches; language bindings have no locations
-  until their packs can resolve them (ADR 0004).
+  last character, as in SARIF. `kind` is the language pack's word for the definition
+  (`module`, `class`, `method`, …). `path:` bindings resolve to the files their glob
+  matches, with `range` and `name_range` `null` and no `kind`; symbol bindings to the
+  definitions their language pack finds (pack-api.md §9).
 
 For a requirement, `record` is its front matter with the file it is in, and the
 neighbourhood says what it is linked to:

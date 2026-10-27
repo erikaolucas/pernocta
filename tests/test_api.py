@@ -113,7 +113,8 @@ def test_get(example: api.Session) -> None:
     assert near["requirements"] == [
         {"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}
     ]
-    assert near["code"] == [{"binding": "python:quakelog.sync", "locations": []}]
+    # The stand-in python pack has no code, so nothing can tell (K11).
+    assert near["code"] == [{"binding": "python:quakelog.sync", "resolves": None, "locations": []}]
     assert example.get("quakelog.sync", depth=0).neighbourhood == {}
     # An output's composed relation, definite and possible (ADR 0018).
     results = example.get("P-W4C2CD3J").to_json()["neighbourhood"]["affected_by"]

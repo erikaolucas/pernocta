@@ -37,6 +37,8 @@ from pernocta.api.results import (
     WriteResult,
 )
 from pernocta.code import grammars
+from pernocta.code.index import matching_files
+from pernocta.code.syntax import Range
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
@@ -459,21 +461,37 @@ class Session:
         return images
 
     def _code(self, project: ProjectResult, binding: str) -> Json:
-        """Where a binding's code is (api.md §4.3): `path:` globs resolve to files."""
+        """Where a binding's code is (api.md §4.3): `path:` globs resolve to files, symbols
+        to the definitions their pack finds, each with its range and its name's range."""
         scheme, _, value = binding.partition(":")
+        root = project.project.config.root
         locations: list[Json] = []
+        answer: str | None = None
         if scheme == "path":
-            root = project.project.config.root
-            for file in sorted(p for p in root.glob(value) if p.is_file()):
+            files = matching_files(root, value)
+            answer = "yes" if files else "no"
+            for file in files:
                 locations.append(
                     {
-                        "file": file.relative_to(root).as_posix(),
-                        "uri": file.resolve().as_uri(),
+                        "file": file,
+                        "uri": (root / file).resolve().as_uri(),
                         "range": None,
                         "name_range": None,
                     }
                 )
-        return {"binding": binding, "locations": locations}
+        elif project.code is not None and (resolution := project.code.resolve(binding)):
+            answer = resolution.answer.value
+            for d in resolution.definitions:
+                locations.append(
+                    {
+                        "file": d.file,
+                        "uri": (root / d.file).resolve().as_uri(),
+                        "range": _range_json(d.range),
+                        "name_range": _range_json(d.name_range),
+                        "kind": d.kind,
+                    }
+                )
+        return {"binding": binding, "resolves": answer, "locations": locations}
 
     # ---- list (api.md §4.4)
 
@@ -721,6 +739,13 @@ class Session:
 
 
 # ---- records
+
+
+def _range_json(span: Range) -> Json:
+    return {
+        "start": {"line": span.start.line, "column": span.start.column},
+        "end": {"line": span.end.line, "column": span.end.column},
+    }
 
 
 def _table(model: Model, record_type: str) -> dict[str, Any]:

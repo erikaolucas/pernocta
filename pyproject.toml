@@ -40,7 +40,7 @@ packages = ["src/pernocta"]
 testpaths = ["tests"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "packs"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 

@@ -1,6 +1,6 @@
 # The pack API, version 1
 
-> **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22; reading code, §8, added 2026-10-27 with [ADR 0020](../decisions/0020-reading-code.md)).** How a pack's code plugs its domains into pernocta. The
+> **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22; reading code, §8, and bindings, §9, added 2026-10-27 with [ADR 0020](../decisions/0020-reading-code.md)).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
 > [record-format.md §9](record-format.md#9-packs). The test pack
 > [`tests/packs/testkit/0.1.0/`](../../tests/packs/testkit/0.1.0/) is a complete example.
@@ -65,6 +65,7 @@ deferred (ADR 0014).
 | `FinitePoset` | The core's generic domain of names ordered by `refines` |
 | `Grammar`, `SyntaxTree`, `SyntaxNode`, `Query`, `Match` | Reading code with Tree-sitter (§8) |
 | `Position`, `Range` | Places in a file: lines and columns from 1, columns in code points (§8) |
+| `BindingScheme`, `SourceFile`, `Definition`, `Partial`, `DefinitionIndex`, `Resolution` | The binding capability (§9) |
 | `API_VERSION` | `1` |
 
 ## 4. The registrar
@@ -83,15 +84,15 @@ def register(pack: Registrar) -> None:
 | `set_domain(name, domain)` | a `Domain` whose `id` is `name` | `set`; and `type_source` if the domain overrides `resolve` |
 | `version_scheme(name, scheme)` | a `KeyScheme` | `version_scheme`, and with it `set`: the core builds a `RangeDomain` over the scheme |
 | `grammar(name)` | nothing: returns a `Grammar` (§8) | reading files with a grammar one of the pack's domains declares |
+| `binding(name, scheme)` | a `BindingScheme` whose `id` is `name` (§9) | `binding` |
 
 - **Only what `domains.toml` declares.** Registering a name the pack doesn't declare, a
   capability its domain doesn't declare, the same name twice, the wrong kind of object, or
   a domain whose `id` differs from its name is refused (K12), one registration at a time;
   the rest are kept.
 - **A declared capability nothing implements** leaves its values *unknown* (K11, info).
-- **`binding`** can be declared but not yet implemented: language adapters get their
-  interface in a later slice, with the first language pack. A domain declared with it is
-  already what an element's `language` names (record-format §3.1).
+- **`binding`** is registered with `binding(name, scheme)` (§9). A domain declared with
+  it is also what an element's `language` names (record-format §3.1).
 
 ## 5. Domains
 
@@ -207,6 +208,41 @@ def register(pack: Registrar) -> None:
 | `Query.matches(node)` | `Match`es inside `node`, in document order: `pattern` (the pattern's index) and `captures` (name → nodes) |
 | `Position`, `Range` | `Position(line, column)`, both from 1, the column in Unicode code points; `Range(start, end)`, `end` just after the last character, with `contains(other)`. As the API gives code locations (api.md §4.3) |
 
-The binding capability's operations, which a language pack implements on top of this
-(`definitions(file)`, `resolve(symbol)` and `contains(a, b)`, ADR 0020 §2), come with the
-first language pack.
+## 9. Bindings
+
+A domain with the `binding` capability names code in elements' `binds`
+(`python:quakelog.store:EventStore`, record-format §2.5). Its pack registers a
+`BindingScheme` for it ([ADR 0020](../decisions/0020-reading-code.md) §2):
+
+```python
+from pernocta.packapi import BindingScheme, Registrar
+
+def register(pack: Registrar) -> None:
+    pack.binding("python", PythonBindings(pack.grammar("python")))
+```
+
+The core reads every file the project's `[pack.<id>] include` names (record-format §8),
+asks the scheme for each file's definitions, and builds an index of them. It then asks the
+scheme what each binding names and which definitions lie inside which, to find bindings
+that name nothing (D1), code no binding covers (D4), and code two elements tie for (D8).
+
+| Method | Contract |
+|---|---|
+| `definitions(file)` | Required. The `Definition`s in one `SourceFile` (`path`, relative to the project root; `source`, bytes; `settings`, the project's `[pack.<id>]` table). Return `Partial(definitions, reason)` for a file the scheme couldn't read completely, such as one with syntax errors: what is missing from it is *unknown*. Raise `LookupError` if it can't be read at all |
+| `resolve(symbol, index)` | The `Resolution` of a binding's symbol (the text after `<domain>:`): `YES` with the definitions it names, `NO`, or `UNKNOWN` with a reason. The default takes the definitions with exactly that symbol, and answers `UNKNOWN` rather than `NO` while any file is incomplete. Override it where the language narrows the answer: the Python pack looks only at the module the symbol names |
+| `contains(outer, inner)` | Whether one definition lies inside another, as an `Answer`. The default compares their ranges within one file |
+| `settings_problems(settings)` | What is wrong with the `[pack.<id>]` table, each finding K16. The core checks `include` itself |
+
+- **`Definition`**: `symbol` (the canonical text, as a binding writes it), `kind` (the
+  scheme's own word: `module`, `class`, `function`, …), `file` (the `SourceFile`'s
+  `path`), `range` and `name_range` (§8), and `parent`, the symbol of the definition it
+  lies in, or `None` at a file's top. Definitions whose parent is a file's top are what D4
+  lists.
+- **`DefinitionIndex`**: `definitions` (by file), `incomplete` (file → reason), and
+  `by_symbol(symbol)`.
+- **Deterministic and syntactic.** A file's definitions depend only on the file and the
+  settings. Names a module only imports, generated code and other semantics wait for SCIP
+  (ADR 0004): answer `UNKNOWN` where syntax can't tell.
+- **Failures never stop a check:** an exception from a scheme makes what depended on it
+  *unknown*, as for domains (§5).
+- Rename suggestions (ADR 0004) come later.

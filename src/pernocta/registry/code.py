@@ -21,12 +21,20 @@ import importlib.machinery
 import importlib.util
 import sys
 import types
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
 from pernocta.code import grammars
+from pernocta.code.bindings import (
+    BindingScheme,
+    Definition,
+    DefinitionIndex,
+    Partial,
+    Resolution,
+    SourceFile,
+)
 from pernocta.code.syntax import Grammar
 from pernocta.model.records import Capability, DomainDef
 from pernocta.registry.lock import tree_hash
@@ -118,6 +126,7 @@ class Registrar:
         self._pack_id = pack_id
         self._declared = declared
         self.domains: dict[str, Domain[Any]] = {}
+        self.bindings: dict[str, BindingScheme] = {}
         self.provided: dict[str, set[Capability]] = {}
         self.problems: list[str] = []
         self._grammars: dict[str, Grammar] = {}
@@ -155,6 +164,20 @@ class Registrar:
         if self._accept(name, "version_scheme", scheme, KeyScheme):
             self._keep(name, RangeDomain(name, scheme), {"version_scheme", "set"})
 
+    def binding(self, name: str, scheme: BindingScheme) -> None:
+        """How the domain's bindings name code: listing definitions, resolving symbols and
+        containment (ADR 0020 §2)."""
+        if not self._accept(name, "binding", scheme, BindingScheme):
+            return
+        if getattr(scheme, "id", None) != name:
+            self.problems.append(
+                f"registers binding {name!r} with an object whose id is "
+                f"{getattr(scheme, 'id', None)!r}"
+            )
+            return
+        self.bindings[name] = scheme
+        self.provided.setdefault(name, set()).add("binding")
+
     def _accept(self, name: str, capability: Capability, value: object, cls: type) -> bool:
         declared = self._declared.get(name)
         if declared is None:
@@ -163,7 +186,7 @@ class Registrar:
             self.problems.append(
                 f"registers {name!r} as a {capability}, which domains.toml doesn't declare"
             )
-        elif name in self.domains:
+        elif name in (self.bindings if capability == "binding" else self.domains):
             self.problems.append(f"registers {name!r} twice")
         elif not isinstance(value, cls):
             self.problems.append(
@@ -175,7 +198,9 @@ class Registrar:
 
     def _keep(self, name: str, domain: Domain[Any], provided: set[Capability]) -> None:
         self.domains[name] = domain
-        self.provided[name] = provided & set(self._declared[name].capabilities)
+        self.provided.setdefault(name, set()).update(
+            provided & set(self._declared[name].capabilities)
+        )
 
 
 # ---- guarding calls into pack code
@@ -243,6 +268,58 @@ class Guarded(Domain[Any]):
         return self._call("resolve", root, path, fragment, passes=expected)
 
 
+class GuardedBinding(BindingScheme):
+    """A pack's binding scheme, with every failure turned into DomainFailure."""
+
+    def __init__(self, inner: BindingScheme, owner: str) -> None:
+        self.inner = inner
+        self.id = inner.id
+        self.owner = owner
+
+    def _call(self, method: str, *args: Any, passes: tuple[type[Exception], ...] = ()) -> Any:
+        try:
+            return getattr(self.inner, method)(*args)
+        except passes:
+            raise
+        except Exception as error:
+            raise DomainFailure(
+                f"pack {self.owner} raised {type(error).__name__} in {self.id}.{method}: {error}"
+            ) from error
+
+    def settings_problems(self, settings: Mapping[str, Any]) -> list[str]:
+        problems: object = self._call("settings_problems", settings)
+        if not isinstance(problems, list) or not all(
+            isinstance(p, str) for p in cast(list[object], problems)
+        ):
+            raise DomainFailure(
+                f"pack {self.owner}: {self.id}.settings_problems didn't return strings"
+            )
+        return cast(list[str], problems)
+
+    def definitions(self, file: SourceFile) -> Sequence[Definition] | Partial:
+        found = self._call("definitions", file, passes=(LookupError,))
+        items = found.definitions if isinstance(found, Partial) else found
+        if not isinstance(items, Sequence) or not all(
+            isinstance(d, Definition) and d.file == file.path for d in cast(Sequence[object], items)
+        ):
+            raise DomainFailure(
+                f"pack {self.owner}: {self.id}.definitions didn't return definitions of {file.path}"
+            )
+        return cast(Sequence[Definition] | Partial, found)
+
+    def resolve(self, symbol: str, index: DefinitionIndex) -> Resolution:
+        found: object = self._call("resolve", symbol, index)
+        if not isinstance(found, Resolution) or not isinstance(cast(object, found.answer), Answer):
+            raise DomainFailure(f"pack {self.owner}: {self.id}.resolve didn't return a Resolution")
+        return found
+
+    def contains(self, outer: Definition, inner: Definition) -> Answer:
+        found = self._call("contains", outer, inner)
+        if not isinstance(found, Answer):
+            raise DomainFailure(f"pack {self.owner}: {self.id}.contains didn't return an Answer")
+        return found
+
+
 # ---- loading
 
 
@@ -250,6 +327,7 @@ class Guarded(Domain[Any]):
 class CodeResult:
     implementations: Mapping[str, Domain[Any]]  # domain name → guarded implementation
     findings: tuple[Finding, ...] = ()
+    bindings: Mapping[str, GuardedBinding] = field(default_factory=dict[str, GuardedBinding])
 
 
 _loaded: dict[str, Registrar] = {}  # package name → what its entry function registered
@@ -275,11 +353,7 @@ def load_code(pack: Pack) -> CodeResult:
     for name, declared in sorted(pack.domains.items()):
         provided = registrar.provided.get(name, set())
         for capability in sorted(declared.capabilities - provided):
-            why = (
-                "binding implementations come in a later slice"
-                if capability == "binding"
-                else "the pack provides no implementation"
-            )
+            why = "the pack provides no implementation"
             findings.append(
                 Finding(
                     "K11",
@@ -291,7 +365,11 @@ def load_code(pack: Pack) -> CodeResult:
     implementations = {
         name: Guarded(domain, manifest.id) for name, domain in sorted(registrar.domains.items())
     }
-    return CodeResult(implementations, tuple(findings))
+    bindings = {
+        name: GuardedBinding(scheme, manifest.id)
+        for name, scheme in sorted(registrar.bindings.items())
+    }
+    return CodeResult(implementations, tuple(findings), bindings)
 
 
 def _grammar_findings(pack: Pack) -> list[Finding]:

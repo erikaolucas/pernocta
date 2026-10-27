@@ -36,6 +36,8 @@
   exist, or a heading a Markdown file doesn't have, is D7 (§7.4).
 - Domains gain `grammar`, the Tree-sitter grammar their pack's code reads files with
   (§3.10); one that can't be loaded is K15 (§6).
+- Bindings are checked against the code: D1 (names nothing), D4 (unmapped code) and D8
+  (ambiguous), with `[pack.<id>] include` naming the files a language pack reads (§6, §8).
 
 **Revision 9 changes** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md); the file format doesn't change):
 - A written `affected_by` list is exact in the model: an output is affected by exactly the
@@ -728,6 +730,9 @@ Two outcomes are distinguished:
 | Requirements whose `parent`s form a cycle | finding **RQ3** (error severity) |
 | A requirement's generated block that doesn't match the model (§7.2, structure-format RL2) | finding **RL2** (warning); `pernocta format` rewrites it |
 | A requirement that no element or invariant satisfies | finding **D6** coverage gap (info) |
+| A binding that names nothing: a symbol its language pack resolves to no definition, or a `path` glob that matches no file ([ADR 0020](../decisions/0020-reading-code.md) §5) | finding **D1**, graded by the element's `lifecycle_status` ([ADR 0019](../decisions/0019-lifecycle-status.md) §2): info from `proposed` to `design` and when `decommissioned`, error from `implementation` to `deprecated`, warning when not stated. When the pack can't tell (a file it couldn't read completely), at most a warning. A binding scheme with no implementation, or whose grammar isn't fetched, gives no D1: K11 or K15 says so once |
+| A file a language pack's `include` takes, whose top-level definitions some element's bindings don't cover, unless `[unmapped] exclude` names it | finding **D4** unmapped code (info), once per file |
+| Code two elements' bindings tie for, by [ADR 0004](../decisions/0004-bindings.md)'s resolution: a symbol binding beats a path binding, the innermost bound definition wins, then the most specific glob | finding **D8** ambiguous binding (warning), once per group of tied elements |
 | A requirement's `references` entry, or a relative link in its body, to a file that doesn't exist or lies outside the project, or to a heading a Markdown file doesn't have (§7.4) | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
 | A pack that `[packs]` lists, or that a pack `requires`, but that isn't available | finding **K2** (error severity), once per listing. Everything the pack would provide is *unknown*, so checks that depend on it grade as unknown (P14) |
@@ -743,6 +748,7 @@ Two outcomes are distinguished:
 | Pack code that can't be used: a forbidden import, an unsupported `api`, a failed import or entry function, or a registration its `domains.toml` doesn't declare ([pack-api.md](pack-api.md)) | finding **K12** (error severity). Its capabilities stay *unknown*; a wrong registration is refused on its own |
 | A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
+| A `[pack.<id>]` table its pack refuses (§8), including an `include` that isn't a list of relative globs | finding **K16** (error severity) |
 | A domain's `grammar` that pernocta doesn't have, or that isn't fetched ([ADR 0020](../decisions/0020-reading-code.md) §1) | finding **K15**: error severity for a grammar pernocta doesn't have, warning for one not fetched (`pernocta pack fetch`). What the pack reads with it is *unknown* |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
@@ -858,10 +864,10 @@ where they apply, without the model-file header.
 | `[project] name` | name | |
 | `[project] root` | path | Project root, relative to `pernocta/`. Default `".."` |
 | `[packs]` | table: pack ID → version range | The packs this project uses directly (§9.1). Their dependencies are resolved automatically |
-| `[pack.<id>]` | table | Configuration of a listed pack, validated by that pack |
+| `[pack.<id>]` | table | Configuration of a listed pack, validated by that pack (K16). One key is the core's: `include`, a list of globs (§2.5), names the files a language pack's binding scheme reads ([ADR 0020](../decisions/0020-reading-code.md)) |
 | `[integration.<id>]` | table | Integration configuration (§9) |
 | `[conventions.kinds]` | table: connection kind → set of kinds | Whatever has the key kind must also have these: `trigger = ["data"]` makes every trigger also data ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §7) |
-| `[unmapped] exclude` | set of globs | Paths never reported as unmapped |
+| `[unmapped] exclude` | set of globs | Paths never reported as unmapped (D4) |
 | `[exports] dir` | path | Export directory, relative to `pernocta/`. Default `"exports"` |
 | `[model.shards]` | table: record type → int | Shard key length *k* (§1). Absent or `0` means a single file |
 

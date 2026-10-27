@@ -1,0 +1,11 @@
+# pernocta's Python pack: bindings to Python code (ADR 0004, ADR 0020).
+format = 1
+id = "python"
+version = "0.1.0"
+title = "Python"
+description = "Bindings to Python modules, classes, functions, methods and variables, read with Tree-sitter."
+license = "MIT"
+
+[code]
+entry = "python_code:register"
+api = 1

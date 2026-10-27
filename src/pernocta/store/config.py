@@ -29,6 +29,7 @@ class Config:
     # `[conventions.kinds]`: whatever has the key kind must also have these (ADR 0015 §7).
     kind_conventions: Mapping[str, frozenset[str]]
     raw: Mapping[str, Any]
+    unmapped_exclude: tuple[str, ...] = ()  # `[unmapped] exclude`: never reported as D4
 
 
 def _table(
@@ -103,6 +104,14 @@ def load_config(pernocta_dir: Path) -> Config:
 
     packs, pack_config = _packs(data, problems, location)
     conventions = _kind_conventions(data, problems, location)
+    unmapped = _table(data.get("unmapped"), "unmapped", problems, location)
+    exclude: object = unmapped.get("exclude", [])
+    if not isinstance(exclude, list) or not all(
+        isinstance(g, str) for g in cast(list[object], exclude)
+    ):
+        problems.append(Problem(location, "`unmapped.exclude` must be a list of globs"))
+        exclude = []
+    excluded = tuple(cast(list[str], exclude))
 
     if problems:
         raise LoadError(problems)
@@ -115,6 +124,7 @@ def load_config(pernocta_dir: Path) -> Config:
         pack_config=pack_config,
         kind_conventions=conventions,
         raw=data,
+        unmapped_exclude=excluded,
     )
 
 

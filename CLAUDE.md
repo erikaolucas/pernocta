@@ -14,8 +14,9 @@ CLI: `init`, `check`, `show`, `format`, `pack lock`, `pack list`; see
 [docs/design/core-architecture.md §6](docs/design/core-architecture.md#6-slice-1-in-five-steps).
 Slice 2 is in progress: quakelog modelled forward with pernocta. Done: `lifecycle_status`
 (ADR 0019), requirements (record-format §7, `pernocta req new`) and authoring (api.md
-§4.9–§4.10: `element`, `port`, `link`, `unlink`, `invariant`, `template use`). Next:
-Tree-sitter and SCIP in the core (ADR 0020), a Python pack for bindings; its plan and
+§4.9–§4.10: `element`, `port`, `link`, `unlink`, `invariant`, `template use`), reading
+code with Tree-sitter (ADR 0020, `pernocta pack fetch`), and the Python pack
+(`packs/python/`) with drift findings D1, D4, D8. Next: quakelog itself; the plan and
 decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 

@@ -1,0 +1,176 @@
+"""The code index: what the project's binding schemes find in its files (ADR 0020 §3).
+
+Built from the files on each load, and never stored: model files hold only binding strings.
+The working store (ADR 0001) will cache it, keyed by each file's content.
+
+| Code | Finding |
+|---|---|
+| K16 | A `[pack.<id>]` table its pack refuses, including an `include` that isn't a list |
+|     | of globs (error) |
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, cast
+
+from pernocta.code import grammars
+from pernocta.code.bindings import Definition, DefinitionIndex, Partial, Resolution, SourceFile
+from pernocta.model.names import owner_of
+from pernocta.registry.code import GuardedBinding
+from pernocta.sets.domain import DomainFailure
+from pernocta.sets.logic import Answer
+from pernocta.store.packs import Pack
+from pernocta.store.problems import Finding, Location, Severity
+
+# ---- globs (record-format §2.5)
+
+
+def glob_problem(glob: str) -> str | None:
+    segments = glob.split("/")
+    if not glob or glob.startswith("/") or any(s in ("", ".", "..") for s in segments):
+        return f"globs are relative, with no empty, '.' or '..' segments: {glob!r}"
+    return None
+
+
+def glob_regex(glob: str) -> re.Pattern[str]:
+    """`*` within a segment, `**` any number of whole segments, `?` one character."""
+    segments = glob.split("/")
+    parts: list[str] = []
+    for i, segment in enumerate(segments):
+        last = i == len(segments) - 1
+        if segment == "**":
+            parts.append(".+" if last else "(?:[^/]+/)*")
+            continue
+        converted = "".join(
+            "[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c) for c in segment
+        )
+        parts.append(converted if last else converted + "/")
+    return re.compile("".join(parts))
+
+
+def specificity(glob: str) -> tuple[int, int]:
+    """ADR 0004 rule 3: a longer literal prefix first, then fewer wildcards. Larger is more
+    specific."""
+    prefix = len(re.split(r"[*?]", glob, maxsplit=1)[0])
+    wildcards = len(re.findall(r"\*\*|\*|\?", glob))
+    return prefix, -wildcards
+
+
+def matching_files(root: Path, glob: str) -> list[str]:
+    """The files under `root` that `glob` matches, relative and with `/`, sorted."""
+    pattern = glob_regex(glob)
+    literal: list[str] = []
+    for segment in glob.split("/")[:-1]:
+        if any(c in segment for c in "*?"):
+            break
+        literal.append(segment)
+    start = root.joinpath(*literal)
+    found: list[str] = []
+    if not start.is_dir():
+        return found
+    for directory, _, names in os.walk(start):
+        for name in names:
+            relative = Path(directory, name).relative_to(root).as_posix()
+            if pattern.fullmatch(relative):
+                found.append(relative)
+    return sorted(found)
+
+
+# ---- the index
+
+
+@dataclass(frozen=True)
+class CodeIndex:
+    root: Path  # the project root
+    schemes: Mapping[str, GuardedBinding] = field(default_factory=dict[str, GuardedBinding])
+    indexes: Mapping[str, DefinitionIndex] = field(default_factory=dict[str, DefinitionIndex])
+    files: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
+
+    def resolve(self, binding: str) -> Resolution | None:
+        """What a symbol binding names; None when no scheme can tell (no implementation,
+        or its grammar isn't fetched: K11 and K15 say so already)."""
+        domain, _, symbol = binding.partition(":")
+        scheme, index = self.schemes.get(domain), self.indexes.get(domain)
+        if scheme is None or index is None:
+            return None
+        try:
+            return scheme.resolve(symbol, index)
+        except DomainFailure as failure:
+            return Resolution(Answer.UNKNOWN, reason=str(failure))
+
+    def contains(self, domain: str, outer: Definition, inner: Definition) -> Answer:
+        if outer == inner:
+            return Answer.YES
+        try:
+            return self.schemes[domain].contains(outer, inner)
+        except DomainFailure:
+            return Answer.UNKNOWN
+
+
+def build_index(
+    root: Path,
+    pack_config: Mapping[str, Mapping[str, Any]],
+    packs: Iterable[Pack],
+    schemes: Mapping[str, GuardedBinding],
+) -> tuple[CodeIndex, list[Finding]]:
+    """Read every file each scheme's pack includes."""
+    findings: list[Finding] = []
+    declared = {name: d for p in packs for name, d in p.domains.items()}
+    available: frozenset[str] | None = None
+    usable: dict[str, GuardedBinding] = {}
+    indexes: dict[str, DefinitionIndex] = {}
+    included: dict[str, tuple[str, ...]] = {}
+    for name, scheme in sorted(schemes.items()):
+        grammar = declared[name].grammar if name in declared else None
+        if grammar is not None:
+            available = grammars.current().available() if available is None else available
+            if grammar not in available:
+                continue  # K15 says so; nothing this scheme says can be known
+        owner = owner_of(name)
+        settings = pack_config.get(owner, {})
+        where = Location(file=Path("pernocta.toml"), field=f"pack.{owner}")
+        globs, problems = _include(settings)
+        try:
+            problems += scheme.settings_problems(settings)
+        except DomainFailure as failure:
+            problems.append(str(failure))
+        for problem in problems:
+            findings.append(Finding("K16", Severity.ERROR, f"`[pack.{owner}]`: {problem}", where))
+        files = sorted({f for g in globs for f in matching_files(root, g)})
+        usable[name] = scheme
+        included[name] = tuple(files)
+        indexes[name] = _read(root, files, settings, scheme)
+    return CodeIndex(root, usable, indexes, included), findings
+
+
+def _include(settings: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    raw: object = settings.get("include", [])
+    if not isinstance(raw, list) or not all(isinstance(g, str) for g in cast(list[object], raw)):
+        return [], ["`include` is a list of globs"]
+    globs = cast(list[str], raw)
+    problems = [p for g in globs if (p := glob_problem(g)) is not None]
+    return [g for g in globs if glob_problem(g) is None], problems
+
+
+def _read(
+    root: Path, files: list[str], settings: Mapping[str, Any], scheme: GuardedBinding
+) -> DefinitionIndex:
+    definitions: dict[str, tuple[Definition, ...]] = {}
+    incomplete: dict[str, str] = {}
+    for path in files:
+        try:
+            source = (root / path).read_bytes()
+            found = scheme.definitions(SourceFile(path, source, settings))
+        except (OSError, LookupError, DomainFailure) as error:
+            incomplete[path] = str(error)
+            continue
+        if isinstance(found, Partial):
+            incomplete[path] = found.reason
+            found = found.definitions
+        definitions[path] = tuple(sorted(found, key=lambda d: (d.range.start, d.symbol)))
+    return DefinitionIndex(definitions, incomplete)
