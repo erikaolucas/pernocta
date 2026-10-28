@@ -14,6 +14,7 @@ from pernocta.model.records import (
     SHAPES,
     TOP,
     AttrDecl,
+    Box,
     Connection,
     DomainDef,
     Element,
@@ -21,7 +22,6 @@ from pernocta.model.records import (
     Kind,
     Phase,
     Port,
-    Position,
     TemplateEntry,
     TypeDef,
     View,
@@ -29,6 +29,7 @@ from pernocta.model.records import (
 from pernocta.store.codecs import (
     PHASE,
     AttrValueCodec,
+    Boolean,
     Choice,
     DottedSpec,
     FieldSpec,
@@ -118,14 +119,16 @@ def _templates(prefix: str) -> FieldSpec:
     return FieldSpec("templates", SetOf(entry), default=frozenset[TemplateEntry]())
 
 
-POSITION = InlineRecord(
-    Position,
+BOX = InlineRecord(
+    Box,
     (
         FieldSpec("element", _id("E"), required=True),
-        FieldSpec("x", Integer(), required=True),
-        FieldSpec("y", Integer(), required=True),
+        FieldSpec("x", Integer(minimum=0), required=True),
+        FieldSpec("y", Integer(minimum=0), required=True),
+        FieldSpec("width", Integer(minimum=1), required=True),
+        FieldSpec("height", Integer(minimum=1), required=True),
     ),
-    what="a view position",
+    what="a view box",
 )
 
 
@@ -142,6 +145,15 @@ class RecordSpec:
     # Definitions in a registry namespace: the key must belong to the file's owner, the
     # project (`custom`) or a pack (ADR 0014 §3).
     owned: bool = False
+
+
+def _one_box_each(record: View) -> str | None:
+    seen: set[str] = set()
+    for box in sorted(record.boxes, key=lambda b: (b.element, b.x, b.y)):
+        if box.element in seen:
+            return f"a view has one box per element; {box.element} has several"
+        seen.add(box.element)
+    return None
 
 
 def _entries_have_roots(record: Port | Connection | Invariant) -> str | None:
@@ -247,9 +259,16 @@ VIEW = RecordSpec(
     fields=(
         FieldSpec("id", _id("V"), required=True),
         FieldSpec("name", SNAKE, required=True),
+        FieldSpec("of", _id("E")),
+        FieldSpec("primary", Boolean(), default=False),
+        FieldSpec("depth", Integer(minimum=0), default=0),
         FieldSpec("elements", SetOf(_id("E")), default=frozenset[str]()),
-        FieldSpec("positions", SetOf(POSITION), default=frozenset[Position]()),
+        FieldSpec("expanded", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("hidden", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("instances", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("boxes", SetOf(BOX), default=frozenset[Box]()),
     ),
+    validate=_one_box_each,
 )
 
 KIND = RecordSpec(

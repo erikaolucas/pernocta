@@ -1,7 +1,6 @@
 # ADR 0022: Layout
 
-**Status:** proposed (2026-10-27; revised the same day: views store rectangles, flow
-runs left to right only where a view is directed, new and dragged elements push others).
+**Status:** accepted (2026-10-27, project owner). Not yet implemented (phase 3, 3f).
 **Amends:** [ADR 0021](0021-views-and-scenes.md) §1 and §5: a view stores each drawn
 element's rectangle, not only its position (project owner). **Builds on:** ADR 0021 (C1
 and C2, places, clusters, containers), [ADR 0007](0007-browser-first-frontend.md)

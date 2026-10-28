@@ -26,6 +26,14 @@
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
 
+**Revision 11 changes** ([ADR 0021](../decisions/0021-views-and-scenes.md),
+[ADR 0022](../decisions/0022-layout.md); in progress with phase 3):
+- Views gain `of`, `primary`, `depth`, `expanded`, `hidden` and `instances` (§3.4).
+- `positions` are replaced by `boxes`, each a rectangle in grid units relative to its
+  container. Old positions were absolute and partial; the example's `context` view
+  dropped them, and its elements are placed provisionally until it is laid out.
+- S4 covers every view field that names elements; S10 is new (§6).
+
 **Revision 10 changes** ([ADR 0019](../decisions/0019-lifecycle-status.md),
 [ADR 0020](../decisions/0020-reading-code.md); in progress with slice 2):
 - Elements gain `lifecycle_status` (§3.1).
@@ -356,8 +364,20 @@ Which response answers which request is not recorded in v1.
 |---|---|---|---|
 | `id` | `V-` ID | yes | |
 | `name` | name | yes | Unique among views |
-| `elements` | set of `E-` ids | | Elements shown. Their ports, and connections between shown elements, are included |
-| `positions` | set of `{ element, x, y }` | | Manual positions (integers) for some shown elements. The others are laid out automatically |
+| `of` | `E-` id | | The element the view is of ([ADR 0021](../decisions/0021-views-and-scenes.md) §1). Absent: the view is of no element. Whether it is drawn centered or focused is a frontend's choice, not the record's |
+| `primary` | bool | | The view entering `of` opens (ADR 0021 §3). Default `false`; at most one per element (S10) |
+| `depth` | int ≥ 0 | | How many levels below `of` are drawn; without `of`, below the top of the model (the view named `root` has `depth = 1`). Default 0: only what `elements` lists |
+| `elements` | set of `E-` ids | | Elements drawn, besides those `depth` draws: the curated base |
+| `expanded` | set of `E-` ids | | Drawn elements whose children are drawn too, below the depth |
+| `hidden` | set of `E-` ids | | Elements not drawn, with everything below them, unless `elements` lists them |
+| `instances` | set of `E-` ids | | Instance roots drawn as outlines around their members; other instance roots aren't drawn unless `elements` lists them |
+| `boxes` | set of `{ element, x, y, width, height }` | | Each drawn element's rectangle, in grid units (8 pixels at 100%): `x` and `y` (≥ 0) relative to its container, `width` and `height` (≥ 1) chosen by the layout ([ADR 0022](../decisions/0022-layout.md) §1). One per element. An element without one is placed provisionally |
+
+What a view draws, in order: what `elements` lists; the descendants of `of` (or of the top
+of the model) down to `depth` levels; the children of `expanded` elements, also of those
+expansion draws; then without `hidden` elements and what is below them, and without
+instance roots, except what `elements` lists. `of` itself isn't among them. ADR 0021 says
+how they are drawn.
 
 ### 3.5 Templates
 
@@ -718,7 +738,8 @@ Two outcomes are distinguished:
 | A requirement file without front matter, with front matter that isn't YAML, without `id`, `title` or a valid `kind`, with a malformed `parent` or `references`, or with an ID another requirement file has (§7) | error |
 | A cycle through `parents` | finding **S2** (error severity), once per group of elements that contain each other |
 | Duplicate names among one parent's children (or among top-level elements), within one element's ports, or among views | finding **S3** (warning) |
-| A `positions` entry for an element not in the view | finding **S4** (warning) |
+| A view's `boxes` or `expanded` entry for an element it doesn't draw, a `hidden` entry for one it wouldn't draw anyway, or an `instances` entry that isn't an instance root | finding **S4** (warning) |
+| Two primary views of one element, or a primary view of no element | finding **S10** (warning); entering opens the one with the lowest ID |
 | A connection whose `from` doesn't produce or whose `to` doesn't consume | finding **S5** (error severity) |
 | An element with both children and bindings | finding **S6** (error severity) |
 | A port owned by an element that has children: not yet delegated to a child | finding **S7** (info) |

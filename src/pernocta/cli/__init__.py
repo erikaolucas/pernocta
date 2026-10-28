@@ -459,6 +459,8 @@ def element() -> None:
 @click.option("--lifecycle-status", type=LIFECYCLE)
 @click.option("--bind", "binds", multiple=True, metavar="BINDING", help="A binding (repeatable).")
 @click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@click.option("--view", "view_ref", metavar="VIEW", help="The view to place it in.")
+@click.option("--at", nargs=2, type=int, metavar="X Y", help="Where, in that view's scene.")
 @_context_option
 @_fields_option
 @_format_option
@@ -471,11 +473,13 @@ def element_add(
     lifecycle_status: str | None,
     binds: tuple[str, ...],
     satisfies: tuple[str, ...],
+    view_ref: str | None,
+    at: tuple[int, int] | None,
     context: str,
     fields_json: str | None,
     output: str,
 ) -> None:
-    """Create an element called NAME."""
+    """Create an element called NAME, placed in VIEW or in its parent's primary view."""
     fields = _fields(
         fields_json,
         name=name,
@@ -485,7 +489,11 @@ def element_add(
         binds=binds,
         satisfies=satisfies,
     )
-    _wrote(options, output, lambda s: s.create("element", fields, context, _actor()))
+    _wrote(
+        options,
+        output,
+        lambda s: s.create("element", fields, context, _actor(), view=view_ref, at=at or None),
+    )
 
 
 @element.command("edit")
@@ -783,3 +791,151 @@ def template_use(
         output,
         lambda s: s.use_template(template_ref, name, parents, pairs, copy, context, _actor()),
     )
+
+
+# ---- views (cli.md §5.8)
+
+MODES = click.Choice(["centered", "focused"])
+
+
+@main.group()
+def view() -> None:
+    """Views: add, edit, remove, show, enter, place and lay out."""
+
+
+@view.command("add")
+@click.argument("name")
+@click.option("--of", "of_ref", metavar="REF", help="The element the view is of.")
+@click.option("--depth", type=click.IntRange(min=0), help="Levels below it drawn.")
+@click.option("--primary", is_flag=True, help="The view entering the element opens.")
+@click.option("--element", "elements", multiple=True, metavar="REF", help="Repeatable.")
+@_fields_option
+@_format_option
+@click.pass_obj
+def view_add(
+    options: _Options,
+    name: str,
+    of_ref: str | None,
+    depth: int | None,
+    primary: bool,
+    elements: tuple[str, ...],
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Create a view called NAME."""
+    fields = _fields(
+        fields_json, name=name, of=of_ref, depth=depth, primary=primary or None, elements=elements
+    )
+    _wrote(options, output, lambda s: s.create("view", fields, actor=_actor()))
+
+
+@view.command("edit")
+@click.argument("ref")
+@click.option("--name")
+@click.option("--depth", type=click.IntRange(min=0))
+@click.option("--element", "elements", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--expanded", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--hidden", multiple=True, metavar="REF", help="Repeatable.")
+@click.option("--instance", "instances", multiple=True, metavar="REF", help="Repeatable.")
+@_unset_option
+@_fields_option
+@_format_option
+@click.pass_obj
+def view_edit(
+    options: _Options,
+    ref: str,
+    name: str | None,
+    depth: int | None,
+    elements: tuple[str, ...],
+    expanded: tuple[str, ...],
+    hidden: tuple[str, ...],
+    instances: tuple[str, ...],
+    unset: tuple[str, ...],
+    fields_json: str | None,
+    output: str,
+) -> None:
+    """Change the fields of the view REF; a repeated option replaces that field's list."""
+    fields = _fields(
+        fields_json,
+        name=name,
+        depth=depth,
+        elements=elements,
+        expanded=expanded,
+        hidden=hidden,
+        instances=instances,
+    )
+    _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
+
+
+@view.command("remove")
+@click.argument("ref")
+@_format_option
+@click.pass_obj
+def view_remove(options: _Options, ref: str, output: str) -> None:
+    """Remove the view REF."""
+    _wrote(options, output, lambda s: s.remove(ref, _actor()))
+
+
+@view.command("show")
+@click.argument("ref")
+@click.option(
+    "--mode", type=MODES, help="Centered or focused (default: centered if it is of an element)."
+)
+@click.option("--reveal", multiple=True, metavar="REF", help="Expand to show it (repeatable).")
+@click.pass_obj
+def view_show(options: _Options, ref: str, mode: str | None, reveal: tuple[str, ...]) -> None:
+    """Print the scene of the view REF, as JSON (api.md §4.15)."""
+    session = _run("json", options.session)
+    result = _run("json", lambda: session.scene(ref, cast(Any, mode), reveal))
+    _json(result)
+
+
+@view.command("enter")
+@click.argument("ref", required=False)
+@_format_option
+@click.pass_obj
+def view_enter(options: _Options, ref: str | None, output: str) -> None:
+    """The primary view of the element REF (the root view without one), created if needed."""
+    session = _run(output, options.session)
+    result = _run(output, lambda: session.enter(ref, _actor()))
+    if output == "json":
+        _json(result)
+        return
+    _echo(result.summary())
+
+
+@view.command("place")
+@click.argument("view_ref", metavar="VIEW")
+@click.argument("element_ref", metavar="ELEMENT")
+@click.argument("x", type=int)
+@click.argument("y", type=int)
+@click.option("--mode", type=MODES)
+@_format_option
+@click.pass_obj
+def view_place(
+    options: _Options,
+    view_ref: str,
+    element_ref: str,
+    x: int,
+    y: int,
+    mode: str | None,
+    output: str,
+) -> None:
+    """Move ELEMENT's box in VIEW to X Y, in the scene's grid units."""
+    _wrote(
+        options,
+        output,
+        lambda s: s.place(view_ref, {element_ref: (x, y)}, cast(Any, mode), _actor()),
+    )
+
+
+@view.command("layout")
+@click.argument("ref")
+@click.option(
+    "--element", "elements", multiple=True, metavar="REF", help="Only these (repeatable)."
+)
+@_format_option
+@click.pass_obj
+def view_layout(options: _Options, ref: str, elements: tuple[str, ...], output: str) -> None:
+    """Lay the view REF out again, or only the elements given."""
+    _wrote(options, output, lambda s: s.layout(ref, list(elements) or None, _actor()))

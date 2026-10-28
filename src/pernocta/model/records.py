@@ -174,18 +174,31 @@ class Connection:
 
 
 @dataclass(frozen=True, slots=True)
-class Position:
+class Box:
+    """A drawn element's rectangle in a view, in grid units (ADR 0022 §1): `x` and `y`
+    relative to its container (ADR 0021 §5)."""
+
     element: str
     x: int
     y: int
+    width: int
+    height: int
 
 
 @dataclass(frozen=True, slots=True)
 class View:
+    """What a view draws, and how it is arranged (ADR 0021, ADR 0022)."""
+
     id: str
     name: str
-    elements: frozenset[str] = frozenset()
-    positions: frozenset[Position] = frozenset()
+    of: str | None = None  # the element the view is of
+    primary: bool = False  # the view entering `of` opens
+    depth: int = 0  # levels below `of` (or the top of the model) drawn
+    elements: frozenset[str] = frozenset()  # drawn besides what `depth` draws
+    expanded: frozenset[str] = frozenset()  # drawn elements whose children are drawn too
+    hidden: frozenset[str] = frozenset()  # not drawn, with what is below them
+    instances: frozenset[str] = frozenset()  # instance roots drawn as outlines
+    boxes: frozenset[Box] = frozenset()  # rectangles, relative to their containers
 
 
 @dataclass(frozen=True, slots=True)

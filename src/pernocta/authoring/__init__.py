@@ -127,5 +127,9 @@ def referrers(model: Model, targets: set[str], owner: str | None = None) -> list
         entries("invariant", i.id, i.templates)
     for v in model.views.values():
         check("view", v.id, "elements", v.elements)
-        check("view", v.id, "positions", (p.element for p in v.positions))
+        check("view", v.id, "of", [v.of] if v.of else [])
+        check("view", v.id, "expanded", v.expanded)
+        check("view", v.id, "hidden", v.hidden)
+        check("view", v.id, "instances", v.instances)
+        check("view", v.id, "boxes", (b.element for b in v.boxes))
     return sorted(found, key=lambda r: (r.key, r.field, r.target))

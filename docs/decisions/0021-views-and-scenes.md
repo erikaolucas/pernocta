@@ -2,7 +2,7 @@
 
 **Status:** accepted (2026-10-27, project owner). Not yet implemented: record-format
 revision 11 follows with the implementation (phase 3, 3e). Amended by
-[ADR 0022](0022-layout.md) (proposed): views store each box's rectangle, not only its
+[ADR 0022](0022-layout.md): views store each box's rectangle, not only its
 position (§1, §5).
 **Amends:** record-format §3.4 (`view`), as revision 11. **Builds on:**
 [ADR 0007](0007-browser-first-frontend.md) (the core computes what is drawn),
@@ -270,6 +270,14 @@ The CLI gets `view add|edit|remove|show`, where `show` prints the scene as JSON.
 - **Not decided here:** what an end node does when someone acts on it, how the GUI reaches
   a focused drawing, and how requirements appear in views. Those are decided with the
   web app.
+
+## Added on implementation (2026-10-28)
+
+- **The `elsewhere` badge leaves out instance roots.** They are hidden on purpose (§1),
+  and every image would carry them; the `templates` badge shows what an element follows.
+- **A cluster counts as arranged** only when its stored boxes overlap where C2 requires;
+  boxes stored before they could be arranged (by phase 3's stand-in layout) fall back,
+  with the reason, until they are.
 
 ## Decided (2026-10-27, project owner)
 

@@ -58,7 +58,8 @@ print(result.to_json())
 
 Every operation that takes a record takes a **reference**: an ID (any case, with the
 Crockford aliases; an `R-` ID names a requirement), a registry name with its sort
-(`kind:c4.component`, `type:custom.event`, `domain:python`), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
+(`kind:c4.component`, `type:custom.event`, `domain:python`), a view by its name
+(`view:root`), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
 or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-references) lists.
 
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
@@ -70,7 +71,8 @@ or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-referenc
 `context` is `model`, the owner of a template context (`custom`, a pack ID), or
 `registry` for kinds, types and domains, which belong to no one context: they come from
 the project, its packs or the core. `kind:`, `type:` and `domain:` are read first, so the
-ports of a top-level element named `kind`, `type` or `domain` are referred to by ID. `path` is
+ports of a top-level element named `kind`, `type`, `domain` or `view` are referred to by
+ID. `path` is
 the shortest path (record-format §2.1), or `null` for records without one. A reference
 that names nothing raises `UnknownReference`.
 
@@ -99,6 +101,11 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
 | `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
 | `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
+| `Session.scene(view, mode=None, reveal=())` | no | `SceneResult` | `view show` | (with the GUI) |
+| `Session.enter(ref=None, actor)` | when it creates a view | `EnterResult` | `view enter` | (with the GUI) |
+| `Session.place(view, moves, mode=None, actor)` | yes | `WriteResult` | `view place` | (with the GUI) |
+| `Session.follow(view, refs)` | no | `FollowResult` | (none) | (with the GUI) |
+| `Session.layout(view, scope=None, actor)` | yes | `WriteResult` | `view layout` | (with the GUI) |
 | `Session.use_template(template, name, parents=(), assign={}, copy=False, context="model", actor)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
@@ -455,6 +462,46 @@ look, it starts a **revision**:
 an ID, and only in the model. A name never changes, since records refer to it by name.
 Removing one that is used is refused with `InvalidChange`, naming each use. A pack's
 names, the core's, and domains are never written.
+
+### 4.15 Views and scenes
+
+What a view draws and how is [ADR 0021](../decisions/0021-views-and-scenes.md); how it is
+laid out, [ADR 0022](../decisions/0022-layout.md). Until phase 3's layout (3f) is built, a
+stand-in places what has no stored box in rows, draws edges straight, and gives up on
+overlaps it would have to arrange, reporting why in the scene's `problems`.
+
+- **`scene(view, mode, reveal)`** gives the view computed into positioned shapes, as
+  `{"api": 0, "scene": {…}}`: `view`, `mode` (`centered` or `focused`; the default is
+  `centered` for a view of an element), `revision`, and `boxes`, `regions`, `outlines`,
+  `ports`, `edges`, `fallbacks`, `problems` and `metrics`, as ADR 0021 §7 lists them.
+  Coordinates are grid units (ADR 0022 §1). Each box has its `rect` in the scene, its
+  `stored` rectangle relative to its container, its `label`, `kinds`, `icon`
+  (`pernocta://icon/{kind}`), `frame`, `collapsed`, `provisional`, `grown`, `revealed`,
+  and `badges`: `findings` (counts by severity), `lifecycle_status`, `templates`,
+  `requirements`, `elsewhere` (parents the view doesn't draw, instance roots aside) and
+  `also_in` (a fallback's other parents). Each edge has its `connections` and `count` (a
+  bundle has several), `from_port` and `to_port` (`null` at a collapsed place), `route`,
+  `dotted` (the range of route points drawn dotted, or `null`) and `end` (`{point,
+  element}` for an end leading outside the view). `reveal` expands the ancestors of these
+  elements in this scene only.
+- **`enter(ref)`** returns `{view, created, write}`: the element's primary view, or the
+  root view (`view:root`) without a `ref`. It creates the view if there is none, with
+  `depth = 1` and, for an element, `primary = true`, laid out and stored at once.
+- **`place(view, moves, mode)`** moves boxes: `moves` maps elements to their new
+  top-left corners in the scene drawn in `mode`. Positions are made relative to their
+  containers and kept inside them; moving a box in a cluster moves the cluster. It
+  returns a `WriteResult`.
+- **`follow(view, refs)`** says where to go from `view` to see `refs`: `{view, enter,
+  reveal, highlight, same}`. `same` is true when `view` draws them already; else `view`
+  is the primary view of the nearest element containing the current view's element and
+  them (or the root view), or, if that element has no primary view yet, `enter` names it.
+  It reads only.
+- **`layout(view, scope)`** lays the view out again (or only the elements in `scope`), and
+  writes the boxes.
+- **`create(…, view, at)`** places a new element in `view` (adding it to `elements` unless
+  the view's depth draws it), at `at` in that view's scene; without `view`, in its
+  parent's primary view, or the root view for a top-level element (ADR 0021 §5). The
+  view is written in the same write, and listed in `updated`.
 
 ## 6. Errors
 

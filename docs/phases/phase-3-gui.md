@@ -133,7 +133,12 @@ project's own kinds and types.
 ### 3e. Views and scenes (ADR, record-format revision 11)
 
 *Decided* in [ADR 0021](../decisions/0021-views-and-scenes.md) (accepted 2026-10-27);
-where the two differ, the ADR is current.
+where the two differ, the ADR is current. *Done (2026-10-28):* 3e.1, the view
+record (record-format revision 11, D7, S4, S10, `src/pernocta/views/`); 3e.2, the
+structure of a scene before geometry (`views/structure.py`); and 3e.3, scenes
+(`views/scene.py`) and the operations on views (`api/viewing.py`, api.md §4.15, cli.md
+§5.8), with a stand-in for the layout (`views/geometry.py`) that 3f replaces behind the
+same interface.
 
 What a view shows, and how. A **scene** is a view computed into positioned shapes: the
 core decides everything, and a frontend only draws it (ADR 0007).
@@ -219,7 +224,7 @@ points, label), fallbacks and the problems that caused them, and the layout's me
 
 ### 3f. Layout (ADR)
 
-*Drafted* as [ADR 0022](../decisions/0022-layout.md) (proposed, 2026-10-27); where the two
+*Decided* in [ADR 0022](../decisions/0022-layout.md) (accepted 2026-10-27); where the two
 differ, the ADR is current.
 
 Two requirements, from the project owner:

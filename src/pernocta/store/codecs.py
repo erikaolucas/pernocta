@@ -121,16 +121,23 @@ class Boolean(Codec[bool]):
 
 
 class Integer(Codec[int]):
+    def __init__(self, minimum: int | None = None) -> None:
+        self.minimum = minimum
+
     def parse(self, raw: object) -> int:
         if isinstance(raw, bool) or not isinstance(raw, int):
             raise ValueError(f"expected an integer, got {describe(raw)}")
+        if self.minimum is not None and raw < self.minimum:
+            raise ValueError(f"expected an integer of at least {self.minimum}, got {raw}")
         return raw
 
     def emit(self, value: int) -> Emitted:
         return toml_text.integer(value)
 
     def json_schema(self) -> JsonSchema:
-        return {"type": "integer"}
+        if self.minimum is None:
+            return {"type": "integer"}
+        return {"type": "integer", "minimum": self.minimum}
 
 
 BASIS = Choice("open", "external")

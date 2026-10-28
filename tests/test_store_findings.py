@@ -99,11 +99,11 @@ def test_duplicate_names_and_positions(empty_project: Path) -> None:
         empty_project,
         "views.toml",
         '[[view]]\nid = "V-AAAAAAAA"\nname = "context"\nelements = [\n  "E-AAAAAAAA",\n]\n'
-        'positions = [\n  { element = "E-BBBBBBBB", x = 0, y = 0 },\n]\n',
+        'boxes = [\n  { element = "E-BBBBBBBB", x = 0, y = 0, width = 10, height = 4 },\n]\n',
     )
     codes = {(code, location) for code, _, location in _findings(empty_project)}
     assert ("S3", "model/elements.toml:4 [E-AAAAAAAA].name") in codes
-    assert ("S4", "model/views.toml:4 [V-AAAAAAAA].positions") in codes
+    assert ("S4", "model/views.toml:4 [V-AAAAAAAA].boxes") in codes
 
 
 def test_non_canonical_files_are_info_findings(empty_project: Path) -> None:

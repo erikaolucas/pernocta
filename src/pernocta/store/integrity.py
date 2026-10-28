@@ -8,7 +8,9 @@ still loads, and the problems can be shown and fixed.
 | D7 | Broken reference |
 | S2 | `parents` cycle |
 | S3 | Duplicate name (children of one parent, ports of one element, views) |
-| S4 | View position for an element not in the view |
+| S4 | A view's entry for an element it doesn't draw, or an `instances` entry that isn't |
+|    | an instance root (pernocta.views) |
+| S10 | Two primary views of one element, or a primary view of no element (pernocta.views) |
 | S5 | Connection whose `from` doesn't produce or whose `to` doesn't consume |
 | S6 | Element with both children and bindings (only leaves bind, ADR 0013) |
 | S7 | Port owned by an element with children: not yet delegated to a child |
@@ -83,16 +85,22 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
         for root in sorted({e.root for e in entries if e.root is not None} - model.elements.keys()):
             yield _broken(locate, key, "templates", "instance root", root)
     for view in model.views.values():
-        for element_id in sorted(view.elements - model.elements.keys()):
-            yield _broken(locate, view.id, "elements", "element", element_id)
-        for position in sorted(view.positions, key=lambda p: p.element):
-            if position.element not in view.elements:
-                yield Finding(
-                    "S4",
-                    Severity.WARNING,
-                    f"position given for {position.element}, which is not in the view",
-                    replace(locate(view.id), field="positions"),
-                )
+        if view.of is not None and view.of not in model.elements:
+            yield _broken(locate, view.id, "of", "element", view.of)
+        for field, keys in (
+            ("elements", view.elements),
+            ("expanded", view.expanded),
+            ("hidden", view.hidden),
+            ("instances", view.instances),
+            ("boxes", frozenset(b.element for b in view.boxes)),
+        ):
+            for element_id in sorted(keys - model.elements.keys()):
+                yield _broken(locate, view.id, field, "element", element_id)
+    # What each view draws, and its primary views (ADR 0021): S4, S10. Imported here, since
+    # views use the store's problems, and the store's package imports this module.
+    from pernocta.views import view_findings
+
+    yield from view_findings(model, locate)
 
 
 def _cycles(model: Model, locate: Locate) -> Iterable[Finding]:

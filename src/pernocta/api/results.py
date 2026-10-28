@@ -150,6 +150,69 @@ class ListResult(Result):
 
 
 @dataclass(frozen=True)
+class SceneResult(Result):
+    """A view computed into positioned shapes (api.md §4.15, ADR 0021 §7)."""
+
+    scene: Json
+
+    def body(self) -> Json:
+        return {"scene": self.scene}
+
+    def summary(self) -> str:
+        scene = self.scene
+        problems = len(scene["problems"])
+        return (
+            f"view {scene['view']}, {scene['mode']}: {len(scene['boxes'])} boxes, "
+            f"{len(scene['edges'])} edges" + (f", {problems} problems" if problems else "")
+        )
+
+
+@dataclass(frozen=True)
+class EnterResult(Result):
+    """The view entering an element opens (ADR 0021 §3)."""
+
+    view: Ref
+    created: bool
+    write: WriteResult | None = None
+
+    def body(self) -> Json:
+        return {
+            "view": self.view.object(),
+            "created": self.created,
+            "write": None if self.write is None else self.write.body(),
+        }
+
+    def summary(self) -> str:
+        return f"{'created' if self.created else 'opened'} view {self.view.id}"
+
+
+@dataclass(frozen=True)
+class FollowResult(Result):
+    """Where to go to see elements added elsewhere (ADR 0021 §6)."""
+
+    view: Ref | None  # the view to switch to, if it exists
+    enter: Ref | None  # else the element to enter, creating its primary view
+    reveal: tuple[Ref, ...]
+    highlight: tuple[Ref, ...]
+    same: bool = False  # the current view draws them already
+
+    def body(self) -> Json:
+        return {
+            "view": None if self.view is None else self.view.object(),
+            "enter": None if self.enter is None else self.enter.object(),
+            "reveal": [r.object() for r in self.reveal],
+            "highlight": [r.object() for r in self.highlight],
+            "same": self.same,
+        }
+
+    def summary(self) -> str:
+        if self.same:
+            return "the current view shows them"
+        where = self.view.id if self.view else f"enter {self.enter.id}" if self.enter else "root"
+        return f"follow to {where}, revealing {len(self.reveal)}"
+
+
+@dataclass(frozen=True)
 class RevisionResult(Result):
     """One revision of a session's view of the project (api.md §4.13): what changed since
     the revision before, or, if the project stopped loading, why."""

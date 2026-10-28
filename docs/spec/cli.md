@@ -37,6 +37,7 @@ Wherever a command takes a record, any of these name it:
 | Template reference | `custom:E-6Q2CA7KW`, `testkit:P-TKC00001` | A record of a template context |
 | Requirement ID | `R-EY9YGQ5V` | A requirement (record-format §7) |
 | Registry name | `kind:c4.component`, `type:custom.event`, `domain:python` | A kind, type or domain, from the project, a pack or the core (api.md §4.14) |
+| View name | `view:root`, `view:quakelog` | A view, by its name (api.md §4.15) |
 
 A path is resolved to an ID before anything else happens, so two paths to one element
 are the same reference. A reference that names nothing is a usage error (exit 2) that
@@ -208,6 +209,22 @@ it; `--context custom` on an `add` writes into the project's templates
 - **Output:** what was created, updated or removed, by path and ID, then the findings the
   change added and resolved. `--format json` prints the result of the operation. A change
   that is refused exits 2 and says why; one that adds findings is written, and exits 0.
+
+### 5.8 Views
+
+| Command | Does |
+|---|---|
+| `pernocta view add <name> [--of <ref>] [--depth <n>] [--primary] [--element <ref>]…` | Create a view |
+| `pernocta view edit <ref> [--name <name>] [--depth <n>] [--element <ref>]… [--expanded <ref>]… [--hidden <ref>]… [--instance <ref>]… [--unset <field>]…` | Change a view's fields; a repeated option replaces that field's list |
+| `pernocta view remove <ref>` | Remove a view |
+| `pernocta view show <ref> [--mode centered\|focused] [--reveal <ref>]…` | Print the view's scene, as JSON (api.md §4.15) |
+| `pernocta view enter [<ref>]` | The element's primary view, or the root view, created and laid out if there is none |
+| `pernocta view place <view> <element> <x> <y> [--mode centered\|focused]` | Move a box to a point of the scene, in grid units |
+| `pernocta view layout <ref> [--element <ref>]…` | Lay the view out again, or only these elements |
+
+`pernocta element add` takes `--view <ref>` and `--at <x> <y>` to place the new element in
+a view; without them, it is placed in its parent's primary view, if there is one
+([ADR 0021](../decisions/0021-views-and-scenes.md) §5).
 
 ## 6. Later commands
 

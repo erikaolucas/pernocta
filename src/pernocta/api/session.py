@@ -16,7 +16,7 @@ from typing import Any, Literal
 import watchfiles
 
 from pernocta import files
-from pernocta.api import names, revisions, writes
+from pernocta.api import names, revisions, viewing, writes
 from pernocta.api.errors import (
     AlreadyExists,
     FetchFailed,
@@ -29,7 +29,9 @@ from pernocta.api.errors import (
 from pernocta.api.results import (
     ChangesResult,
     CheckResult,
+    EnterResult,
     FetchResult,
+    FollowResult,
     FormatResult,
     GetResult,
     InitResult,
@@ -42,6 +44,7 @@ from pernocta.api.results import (
     Ref,
     ResourceResult,
     RevisionResult,
+    SceneResult,
     WriteResult,
 )
 from pernocta.code import grammars
@@ -63,6 +66,7 @@ from pernocta.store.config import load_config
 from pernocta.store.files import emit_record
 from pernocta.store.problems import Finding
 from pernocta.store.specs import CONNECTION, ELEMENT, INVARIANT, PORT, VIEW, RecordSpec
+from pernocta.views.structure import Mode
 from pernocta.vocabulary import PROJECT
 
 PERNOCTA_DIR = "pernocta"
@@ -250,6 +254,8 @@ class Session:
         # `kind`, `type` or `domain` is referred to by its ID (api.md §3).
         if (named := names.resolve(project, text)) is not None:
             return named
+        if (view := viewing.resolve_view(project, text)) is not None:
+            return view
         if match := _TEMPLATE_REF.fullmatch(text):
             owner, key = match.group(1), normalize_id(match.group(2))
             context = project.registry.templates.get(owner)
@@ -640,10 +646,46 @@ class Session:
         fields: Mapping[str, object],
         context: str = "model",
         actor: Actor | None = None,
+        view: str | None = None,
+        at: tuple[int, int] | None = None,
     ) -> WriteResult:
-        """Add a record; pernocta assigns its ID."""
+        """Add a record; pernocta assigns its ID. An element is placed in `view`, at `at`
+        in that view's scene, or else in its parent's primary view (ADR 0021 §5)."""
         del actor  # for the change journal (api.md §7)
-        return writes.create(self, record_type, fields, context)
+        return writes.create(self, record_type, fields, context, view, at)
+
+    # ---- views and scenes (api.md §4.15)
+
+    def scene(self, view: str, mode: Mode | None = None, reveal: Iterable[str] = ()) -> SceneResult:
+        """A view computed into positioned shapes (ADR 0021 §7)."""
+        return viewing.scene(self, view, mode, reveal)
+
+    def enter(self, ref: str | None = None, actor: Actor | None = None) -> EnterResult:
+        """An element's primary view, or the root view; created and laid out if missing."""
+        del actor  # for the change journal (api.md §7)
+        return viewing.enter(self, ref)
+
+    def place(
+        self,
+        view: str,
+        moves: Mapping[str, tuple[int, int]],
+        mode: Mode | None = None,
+        actor: Actor | None = None,
+    ) -> WriteResult:
+        """Move boxes to new top-left corners in the scene; clusters move whole."""
+        del actor  # for the change journal (api.md §7)
+        return viewing.place(self, view, moves, mode)
+
+    def follow(self, view: str, refs: Iterable[str]) -> FollowResult:
+        """Where to go from `view` to see `refs` (ADR 0021 §6). Reads only."""
+        return viewing.follow(self, view, refs)
+
+    def layout(
+        self, view: str, scope: Iterable[str] | None = None, actor: Actor | None = None
+    ) -> WriteResult:
+        """Lay a view, or a selection of it, out again, and write it."""
+        del actor  # for the change journal (api.md §7)
+        return viewing.layout(self, view, None if scope is None else list(scope))
 
     def update(
         self,

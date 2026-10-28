@@ -38,14 +38,25 @@ _REFERENCES: dict[str, dict[str, str | None]] = {
     "port": {"element": "element"},
     "connection": {"from": "port", "to": "port"},
     "invariant": {"from": None, "to": None, "within": None, "unless_through": None},
-    "view": {"elements": "element"},
+    "view": {
+        "of": "element",
+        "elements": "element",
+        "expanded": "element",
+        "hidden": "element",
+        "instances": "element",
+    },
 }
 _PREFIX = {"element": "E", "port": "P", "connection": "C", "invariant": "I", "view": "V"}
 _CONTEXTS = ("model", PROJECT)
 
 
 def create(
-    session: Session, record_type: str, fields: Mapping[str, object], context: str
+    session: Session,
+    record_type: str,
+    fields: Mapping[str, object],
+    context: str,
+    view: str | None = None,
+    at: tuple[int, int] | None = None,
 ) -> WriteResult:
     spec = _spec(session, record_type, context)
     if "id" in fields:
@@ -72,7 +83,16 @@ def create(
     key = new_id(_PREFIX[record_type], taken)  # pyright: ignore[reportArgumentType]
     record = _build(spec, {"id": key, **table})
     space = authoring.put(resolver.space, record_type, record)
-    return _commit(session, project, context, space, created=[(record_type, key)])
+    if record_type != "element" or context != "model":
+        if view is not None or at is not None:
+            raise UsageError("only elements of the model are placed in views")
+        return _commit(session, project, context, space, created=[(record_type, key)])
+    # Placed in a view in the same write, whoever creates it (ADR 0021 §5).
+    from pernocta.api import viewing
+
+    space, placed_in = viewing.placed(session, project, space, key, view, at)
+    updated = [("view", placed_in)] if placed_in is not None else []
+    return _commit(session, project, context, space, created=[(record_type, key)], updated=updated)
 
 
 def update(
@@ -273,6 +293,19 @@ def _remove_name(session: Session, project: ProjectResult, target: Ref) -> Write
 # ---- committing
 
 
+def commit(
+    session: Session,
+    project: ProjectResult,
+    context: str,
+    space: Model,
+    created: Iterable[tuple[str, str]] = (),
+    updated: Iterable[tuple[str, str]] = (),
+    removed: Iterable[Ref] = (),
+) -> WriteResult:
+    """Check a changed model in memory and write it (api.md §7): for other API modules."""
+    return _commit(session, project, context, space, created, updated, removed)
+
+
 def _commit(
     session: Session,
     project: ProjectResult,
@@ -425,10 +458,10 @@ class _Resolver:
                     self.one(v, wanted, name) if isinstance(v, str) else v
                     for v in cast(list[object], value)
                 ]
-        positions = table.get("positions")
-        if record_type == "view" and isinstance(positions, list):
-            table["positions"] = [
-                self._entry(p, "element", "element") for p in cast(list[object], positions)
+        boxes = table.get("boxes")
+        if record_type == "view" and isinstance(boxes, list):
+            table["boxes"] = [
+                self._entry(b, "element", "element") for b in cast(list[object], boxes)
             ]
         entries = table.get("templates")
         if isinstance(entries, list):
