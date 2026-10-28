@@ -1,7 +1,9 @@
 # ADR 0021: Views and scenes
 
-**Status:** proposed (2026-10-27; open questions answered by the project owner the same
-day: primary views, following changes, the root view, bundled connections)
+**Status:** accepted (2026-10-27, project owner). Not yet implemented: record-format
+revision 11 follows with the implementation (phase 3, 3e). Amended by
+[ADR 0022](0022-layout.md) (proposed): views store each box's rectangle, not only its
+position (§1, §5).
 **Amends:** record-format §3.4 (`view`), as revision 11. **Builds on:**
 [ADR 0007](0007-browser-first-frontend.md) (the core computes what is drawn),
 [ADR 0013](0013-ports-parents-isolation.md) (parents expose their children's ports),

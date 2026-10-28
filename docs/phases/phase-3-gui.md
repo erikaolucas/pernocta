@@ -132,7 +132,7 @@ project's own kinds and types.
 
 ### 3e. Views and scenes (ADR, record-format revision 11)
 
-*Drafted* as [ADR 0021](../decisions/0021-views-and-scenes.md) (proposed, 2026-10-27);
+*Decided* in [ADR 0021](../decisions/0021-views-and-scenes.md) (accepted 2026-10-27);
 where the two differ, the ADR is current.
 
 What a view shows, and how. A **scene** is a view computed into positioned shapes: the
@@ -203,11 +203,12 @@ Proposed:
   connections from inside it end there.
 - **Badges** from the rest of the model: findings by severity (drift, D9, conformance),
   `lifecycle_status`, requirements satisfied, and the fallback's other parents.
-- **Box sizes are the layout's** (project owner), determined by content: a leaf from its
-  label, icon and ports; a parent from its contents, including the overlap regions it
-  keeps for children it shares. They are derived from the stored positions, so they are
-  stable too, and are never stored. Text is measured with the metrics of the font the web
-  app ships, so the core knows sizes exactly and every renderer agrees.
+- **Box sizes are the layout's** (project owner), chosen from content: a leaf from its
+  label, icon and ports; a parent from its contents, including the overlaps it keeps for
+  children it shares. The view stores each box's rectangle, so sizes are stable too; a box
+  grows when its content needs more room, and shrinks only when the view is laid out again
+  (ADR 0022). Text is measured with the metrics of the font the web app ships, so the core
+  knows sizes exactly and every renderer agrees.
 
 **API:** `Session.scene(view)` gives the scene: boxes (reference, rectangle, label, kinds,
 icon, badges), ports (side, position, direction), edges (connection, kinds, route as
@@ -217,6 +218,9 @@ points, label), fallbacks and the problems that caused them, and the layout's me
 `view add|edit|remove|show`, where `show` prints the scene as JSON.
 
 ### 3f. Layout (ADR)
+
+*Drafted* as [ADR 0022](../decisions/0022-layout.md) (proposed, 2026-10-27); where the two
+differ, the ADR is current.
 
 Two requirements, from the project owner:
 - **A view stays as the user arranged it.** Moving elements around must survive later
@@ -262,11 +266,13 @@ constraints. One level is laid out in two stages:
 2. **Refinement by local search** on one objective, with no overlap and containment as
    hard constraints:
 
-   cost = w₁·crossings + w₂·Σₑ (ln(lengthₑ / L))² + w₃·bends + w₄·edges against the flow
-   + w₅·area
+   cost = w₁·crossings + w₂·Σₑ f(lengthₑ / L) + w₃·bends + w₄·edges against the flow
+   + w₅·area, with f(r) = (r − 1)² / r
 
-   The squared log ratio penalises an edge that is much longer *or* much shorter than the
-   target length L, symmetrically: half and double the target cost the same. Moves are
+   f penalises an edge that is much longer *or* much shorter than the target length L,
+   symmetrically: f(1/r) = f(r), so half and double the target cost the same. Unlike a
+   logarithm, it computes exactly with integers, so layouts are the same on every
+   platform. Moves are
    single-node moves on the grid, swaps within a layer, and port-side flips, tried in ID
    order until none improves the cost or a budget is spent.
 
@@ -403,7 +409,8 @@ The exit criteria below.
 4. **A child with a parent outside the view** carries a badge naming it.
 5. **Curated views are the base feature;** views of elements build on them, and graphics
    will be exported from them.
-6. **Box sizes are the layout's,** from content, never stored.
+6. **Box sizes are the layout's,** from content; revised the same day: views store each
+   box's rectangle, which the layout chooses ([ADR 0022](../decisions/0022-layout.md)).
 7. **Moving a parent that shares children moves its whole cluster.**
 8. **ELK** serves as a development-only yardstick for layouts.
 9. **The server** runs on the same machine as the browser, on `localhost:8080`; serving
