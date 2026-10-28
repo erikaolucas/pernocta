@@ -132,6 +132,9 @@ project's own kinds and types.
 
 ### 3e. Views and scenes (ADR, record-format revision 11)
 
+*Drafted* as [ADR 0021](../decisions/0021-views-and-scenes.md) (proposed, 2026-10-27);
+where the two differ, the ADR is current.
+
 What a view shows, and how. A **scene** is a view computed into positioned shapes: the
 core decides everything, and a frontend only draws it (ADR 0007).
 
