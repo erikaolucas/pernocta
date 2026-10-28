@@ -1,6 +1,7 @@
 # ADR 0022: Layout
 
-**Status:** accepted (2026-10-27, project owner). Not yet implemented (phase 3, 3f).
+**Status:** accepted (2026-10-27, project owner). Implemented 2026-10-28
+(`src/pernocta/layout/`, `src/pernocta/views/geometry.py`); see "Added on implementation".
 **Amends:** [ADR 0021](0021-views-and-scenes.md) §1 and §5: a view stores each drawn
 element's rectangle, not only its position (project owner). **Builds on:** ADR 0021 (C1
 and C2, places, clusters, containers), [ADR 0007](0007-browser-first-frontend.md)
@@ -257,6 +258,42 @@ them:
   the web app the font. Until then, tests measure with a fixed table.
 - **Not decided here:** resizing by hand, what an end node does, animation between scenes,
   and level of detail when zoomed out; they come with the web app, or later.
+
+## Added on implementation (2026-10-28)
+
+Where the first implementation differs from the decision above, or leaves part of it for
+later, and what it measured.
+
+- **Coordinates** use the priority method (each box aligned to its neighbours' median, in
+  a few passes, keeping order and gaps), not yet Brandes and Köpf's method; layers are not
+  yet balanced after longest-path layering. Crossing reduction adds the transpose
+  heuristic (swapping neighbours within a layer while that removes crossings) to the
+  barycentre sweeps.
+- **The local search** estimates edges as straight lines from side to side, and moves one
+  box at a time; swaps within a layer and port flips are not yet among its moves.
+  Measured: without the search, the random graphs below have 159 crossings; with it, 94.
+  A larger budget doesn't help: the search settles in a local minimum.
+- **Clusters** are searched exhaustively up to 3 boxes, and within a budget (20 000 pairs
+  of axis orders) up to 4, where an exhaustive search can take over a second; larger
+  clusters aren't searched. An arrangement also gives each box a top-left cell of its
+  own, so a label is never covered. The fallback demotes all of a cluster's shared
+  elements, not yet the fewest.
+- **Routing** tries simple shapes first (straight, a Z, a U or S around boxes) and, of the
+  free ones, takes the one crossing the fewest edges already routed, then the shortest;
+  only if every shape is blocked does it search the grid of lines through obstacles'
+  edges. Routes can't follow the layering's dummy nodes, since routes are recomputed from
+  stored boxes on every scene.
+- **Removing an element** lets go of it in views (§6, rule 3): its boxes and list entries
+  go, and the views of it go with it, as its ports do. Views no longer hold an element.
+- **Measured** (`tools/bench_layout.py`, `tools/elk_yardstick.py`):
+  - **Speed:** laying out a view of 50 boxes takes 422 ms, and computing its scene 31 ms,
+    within the budgets of §8. Placing one box among 50 takes 25 ms when they are spread
+    out, and up to 270 ms when every spot pushes. One level of 50 boxes with 60 random
+    edges is laid out in 443 ms.
+  - **Against ELK's layered layout,** on ten random graphs of 20 boxes: 94 crossings
+    against ELK's 29, and 112 length outliers against ELK's 202. These are the first
+    thresholds, held by `tests/test_layout.py`. Closing the gap on crossings is the main
+    follow-up: Brandes and Köpf, swap moves, and routes through the gaps between layers.
 
 ## Decided (2026-10-27, project owner)
 

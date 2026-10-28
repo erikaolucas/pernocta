@@ -146,8 +146,11 @@ def remove(session: Session, ref: str) -> WriteResult:
     # In the project's templates, records also follow a template through `of`: in the
     # model, and in other templates (meta-templates, ADR 0017).
     owner = PROJECT if target.context == PROJECT else None
+    # Views only show elements: they let go of a removed one rather than hold it.
     holding = [
-        (target.context, r) for r in authoring.referrers(space, ids, owner) if r.key not in ids
+        (target.context, r)
+        for r in authoring.referrers(space, ids, owner)
+        if r.key not in ids and r.record_type != "view"
     ]
     if owner is not None:
         holding += [("model", r) for r in authoring.referrers(project.project.model, ids, owner)]
@@ -168,7 +171,9 @@ def remove(session: Session, ref: str) -> WriteResult:
         )
     removed = [_ref(session, project, target.context, t, k) for t, k in going]
     changed = authoring.drop(space, going)
-    return _commit(session, project, target.context, changed, removed=removed)
+    changed, views = authoring.out_of_views(changed, ids)
+    updated = [("view", v) for v in views]
+    return _commit(session, project, target.context, changed, updated=updated, removed=removed)
 
 
 def use_template(

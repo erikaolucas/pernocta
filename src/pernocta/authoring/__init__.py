@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from pernocta.model.model import Model
-from pernocta.model.records import TemplateEntry
+from pernocta.model.records import TemplateEntry, View
 from pernocta.store.codecs import parse_fields
 from pernocta.store.specs import RecordSpec
 
@@ -70,9 +70,13 @@ def drop(model: Model, records: Iterable[tuple[str, str]]) -> Model:
 
 
 def owned(model: Model, record_type: str, key: str) -> list[tuple[str, str]]:
-    """A record with what can't exist without it: an element's ports, and a port's
-    connections. The record comes first."""
+    """A record with what can't exist without it: an element's ports and the views of it
+    (ADR 0021 §1), and a port's connections. The record comes first."""
     found = [(record_type, key)]
+    if record_type == "element":
+        found += [
+            ("view", v.id) for v in sorted(model.views.values(), key=lambda v: v.id) if v.of == key
+        ]
     ports = list(model.ports_of(key)) if record_type == "element" else []
     if record_type == "port":
         ports = [key]
@@ -84,6 +88,28 @@ def owned(model: Model, record_type: str, key: str) -> list[tuple[str, str]]:
         if c.from_port in port_set or c.to_port in port_set
     ]
     return found
+
+
+def out_of_views(model: Model, removed: set[str]) -> tuple[Model, list[str]]:
+    """The model with removed elements taken out of every view that names them: their
+    boxes and list entries. Their space stays empty (ADR 0022 §6, rule 3)."""
+    changed: dict[str, View] = {}
+    for view in sorted(model.views.values(), key=lambda v: v.id):
+        if view.of in removed:
+            continue
+        kept = replace(
+            view,
+            elements=view.elements - removed,
+            expanded=view.expanded - removed,
+            hidden=view.hidden - removed,
+            instances=view.instances - removed,
+            boxes=frozenset(b for b in view.boxes if b.element not in removed),
+        )
+        if kept != view:
+            changed[view.id] = kept
+    if not changed:
+        return model, []
+    return replace(model, views={**model.views, **changed}), sorted(changed)
 
 
 @dataclass(frozen=True)

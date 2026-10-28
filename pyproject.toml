@@ -53,4 +53,4 @@ extend-exclude = ["portfolio", "docs"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 # Mathematical symbols used on purpose in docstrings and messages (⊤, ⊥, ⊑, →, –).
-allowed-confusables = ["⊤", "⊥", "⊑", "→", "–"]
+allowed-confusables = ["⊤", "⊥", "⊑", "→", "–", "−"]

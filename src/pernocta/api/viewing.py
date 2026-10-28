@@ -20,7 +20,7 @@ from pernocta.model.model import Model
 from pernocta.model.records import Box, View
 from pernocta.project import ProjectResult
 from pernocta.views import drawn, primary_view
-from pernocta.views.geometry import Geometry
+from pernocta.views.geometry import Geometry, Point
 from pernocta.views.scene import Scene, build_scene
 from pernocta.views.structure import Mode, Structure
 
@@ -50,6 +50,8 @@ def scene_of(
     model: Model | None = None,
     mode: Mode | None = None,
     reveal: Iterable[str] = (),
+    fresh: frozenset[str] = frozenset(),
+    forced: Mapping[str, Point] | None = None,
 ) -> Scene:
     registry = project.registry
 
@@ -66,6 +68,8 @@ def scene_of(
         findings=project.findings,
         icon=icon,
         revision=session._revisions.number,  # pyright: ignore[reportPrivateUsage]
+        fresh=fresh,
+        forced=forced,
     )
 
 
@@ -127,14 +131,22 @@ def _pinned(
     model: Model,
     only: Iterable[str] | None = None,
 ) -> View:
-    """The view with a stored box for each drawn element (or each of `only`) placed so far."""
-    laid = scene_of(session, project, view, model)
-    wanted = set(laid.structure.drawn if only is None else only) & laid.structure.drawn
+    """The view with each drawn element (or each of `only`) laid out as new and stored,
+    with what that pushed (ADR 0022 §6, rules 4 and 7)."""
+    shown = drawn(model, view)
+    fresh = frozenset(shown if only is None else set(only) & shown)
+    laid = scene_of(session, project, view, model, fresh=fresh)
+    return _stored(view, laid, fresh | laid.geometry.pushed)
+
+
+def _stored(view: View, laid: Scene, elements: Iterable[str]) -> View:
+    """The view with these elements' boxes stored as the scene has them."""
+    wanted = set(elements)
     kept = {b for b in view.boxes if b.element not in wanted}
     boxes = {
         Box(e, rect.x, rect.y, rect.width, rect.height)
         for e in sorted(wanted)
-        if (rect := laid.relative(e)) is not None
+        if (rect := laid.relative(e)) is not None and e != laid.structure.frame
     }
     return replace(view, boxes=frozenset(kept | boxes))
 
@@ -153,7 +165,7 @@ def place(
     view = _view(session, project, ref)
     current = scene_of(session, project, view, mode=mode)
     shape, geometry = current.structure, current.geometry
-    moved: dict[str, tuple[int, int]] = {}
+    moved: dict[str, Point] = {}
     for target, (x, y) in moves.items():
         element = _element(session, project, target)
         if element not in shape.drawn:
@@ -168,12 +180,11 @@ def place(
         # Snapped (grid units are integers) and kept inside the container (ADR 0022 §3).
         dx, dy = max(0, x - origin.x) - rel.x, max(0, y - origin.y) - rel.y
         for member in _moving_with(shape, geometry, element):
-            moved.setdefault(member, (dx, dy))
-    boxes = {b.element: b for b in view.boxes}
-    for element, (dx, dy) in sorted(moved.items()):
-        rel = geometry.relative[element]
-        boxes[element] = Box(element, max(0, rel.x + dx), max(0, rel.y + dy), rel.width, rel.height)
-    changed = replace(view, boxes=frozenset(boxes.values()))
+            was = geometry.relative[member]
+            moved.setdefault(member, Point(max(0, was.x + dx), max(0, was.y + dy)))
+    # The moved boxes push what they land on, and everything that moved is written.
+    after = scene_of(session, project, view, mode=mode, forced=moved)
+    changed = _stored(view, after, set(moved) | after.geometry.pushed)
     from pernocta.api.writes import commit
 
     return commit(
@@ -296,17 +307,18 @@ def placed(
     view = model.views[view.id]
     if element not in drawn(model, view):
         view = replace(view, elements=view.elements | {element})
-    laid = scene_of(session, project, view, model)
-    rect = laid.relative(element)
-    if rect is None:
+    fresh = frozenset({element})
+    laid = scene_of(session, project, view, model, fresh=fresh)
+    if laid.relative(element) is None:
         return model, None
     if at is not None:
         container = laid.structure.containers.get(element, frozenset())
         origin = laid.geometry.origins.get(container)
         if origin is not None:
-            rect = rect.moved(max(0, at[0] - origin.x) - rect.x, max(0, at[1] - origin.y) - rect.y)
-    box = Box(element, rect.x, rect.y, rect.width, rect.height)
-    view = replace(view, boxes=frozenset({b for b in view.boxes if b.element != element} | {box}))
+            spot = Point(max(0, at[0] - origin.x), max(0, at[1] - origin.y))
+            laid = scene_of(session, project, view, model, forced={element: spot})
+    # New elements push others out of the way, and what they pushed is written too.
+    view = _stored(view, laid, {element} | laid.geometry.pushed)
     return authoring.put(model, "view", view), view.id
 
 

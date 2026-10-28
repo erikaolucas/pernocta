@@ -153,11 +153,16 @@ def test_remove_takes_ports_and_connections(example: api.Session) -> None:
     fetcher = session.get("usgs_exchange.fetcher")
     ports = {p["ref"]["id"] for p in fetcher.neighbourhood["ports"]}
     with pytest.raises(api.InvalidChange) as refused:
-        session.remove("usgs_exchange.fetcher")
-    # What follows the template it is an image in, or refers to it otherwise, holds it.
+        session.remove("quakelog")
+    # What refers to it (its children's `parents`, here) holds it.
     assert refused.value.problems
     assert all("refers to" in p.message for p in refused.value.problems)
     assert refused.value.to_json()["error"]["type"] == "InvalidChange"
+    # Views let go: they only show what exists (ADR 0022 §6, rule 3).
+    gone = session.remove("usgs_exchange.fetcher")
+    assert "V-ZGK2HC7T" in {r.id for r in gone.updated}
+    assert "E-Z8H0AMQJ" not in session.get("V-ZGK2HC7T", depth=0).record.get("elements", [])
+    ports -= {r.id for r in gone.removed}
 
     leaf = session.create("element", {"name": "leaf", "parents": ["quakelog"]}).created[0]
     out = session.create("port", {"element": leaf.id, "name": "out", "direction": "produces"})

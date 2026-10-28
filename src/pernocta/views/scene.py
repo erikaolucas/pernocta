@@ -42,6 +42,8 @@ def build_scene(
     findings: Sequence[Finding] = (),
     icon: Callable[[str], str | None] = lambda kind: None,
     revision: int | None = None,
+    fresh: frozenset[str] = frozenset(),
+    forced: Mapping[str, Point] | None = None,
 ) -> Scene:
     revealed = frozenset(e for e in reveal if e in model.elements)
     if revealed:
@@ -49,7 +51,7 @@ def build_scene(
         around = {a for e in revealed for a in model.ancestors(e)}
         view = replace(view, elements=view.elements | revealed, expanded=view.expanded | around)
     shape = structure(model, view, mode)
-    geometry = arrange(model, shape)
+    geometry = arrange(model, shape, fresh=fresh, forced=forced)
     on_record = Counter[tuple[str, str]](
         (f.location.record or "", str(f.severity)) for f in findings if f.location.record
     )
@@ -213,7 +215,8 @@ def _metrics(shape: Structure, geometry: Geometry) -> Json:
         "violations": _violations(shape, geometry),
         "provisional": len(geometry.provisional),
         "grown": len(geometry.grown),
-        "pushed": 0,
+        "pushed": len(geometry.pushed),
+        "directed": sorted(k for k, d in geometry.directed.items() if d),
         "fallbacks": len(geometry.fallbacks),
     }
 

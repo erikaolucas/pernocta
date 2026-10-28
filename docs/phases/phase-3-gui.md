@@ -225,7 +225,11 @@ points, label), fallbacks and the problems that caused them, and the layout's me
 ### 3f. Layout (ADR)
 
 *Decided* in [ADR 0022](../decisions/0022-layout.md) (accepted 2026-10-27); where the two
-differ, the ADR is current.
+differ, the ADR is current. *Done (2026-10-28):* `src/pernocta/layout/` (ordering, levels,
+placement and pushing, clusters, routing) behind `views/geometry.py`; budgets and the ELK
+yardstick in `tools/`, thresholds in `tests/test_layout.py`. ADR 0022's "Added on
+implementation" lists what differs and what is left: chiefly, about three times ELK's
+crossings on random graphs.
 
 Two requirements, from the project owner:
 - **A view stays as the user arranged it.** Moving elements around must survive later

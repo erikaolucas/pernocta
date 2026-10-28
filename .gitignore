@@ -5,3 +5,5 @@
 .hypothesis
 uv.lock
 .coverage
+# The ELK yardstick's elkjs (tools/elk_yardstick.py), development only
+tools/elk/

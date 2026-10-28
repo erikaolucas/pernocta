@@ -317,15 +317,18 @@ before writing anything (§7).
 - **`update(ref, set, unset)`** changes one record. Each field in `set` replaces that
   field's value whole: a list given is the new list, not an addition to it. Each name in
   `unset` removes a field, so it takes its default. The `id` can't change; a `name` can.
-- **`remove(ref)`** removes one record. An element takes its ports with it, and a port its
-  connections, since neither can exist without its owner. Anything else that refers to the
-  record (children's `parents`, invariants, views, `templates` entries, connections of
-  other ports) makes the removal refused, naming each reference, so nothing is left
-  dangling silently.
+- **`remove(ref)`** removes one record. An element takes its ports with it, and the views
+  of it, and a port its connections, since none of them can exist without their owner.
+  Other views let go of a removed element: its boxes and list entries go, and its space
+  stays empty (ADR 0022 §6); those views are listed in `updated`. Anything else that
+  refers to the record (children's `parents`, invariants, `templates` entries,
+  connections of other ports) makes the removal refused, naming each reference, so
+  nothing is left dangling silently.
 - **References in fields** may be given in any form §3 accepts, and are written as IDs:
   an element's `parents`, a port's `element`, a connection's `from` and `to`, an
-  invariant's `from`, `to`, `within` and `unless_through`, a view's `elements` and its
-  positions' `element`, and a `templates` entry's `root`. A `templates` entry's `of` is a
+  invariant's `from`, `to`, `within` and `unless_through`, a view's `of`, `elements`,
+  `expanded`, `hidden` and `instances` and its boxes' `element`, and a `templates`
+  entry's `root`. A `templates` entry's `of` is a
   template reference (`custom:E-…`, `<pack>:E-…`).
 
 ```json
@@ -466,9 +469,10 @@ names, the core's, and domains are never written.
 ### 4.15 Views and scenes
 
 What a view draws and how is [ADR 0021](../decisions/0021-views-and-scenes.md); how it is
-laid out, [ADR 0022](../decisions/0022-layout.md). Until phase 3's layout (3f) is built, a
-stand-in places what has no stored box in rows, draws edges straight, and gives up on
-overlaps it would have to arrange, reporting why in the scene's `problems`.
+laid out, [ADR 0022](../decisions/0022-layout.md). Elements without a stored box are
+placed in a read scene without writing (and marked `provisional`), pushing what they land
+on; overlaps that stored boxes don't make yet fall back, and the scene's `problems` say
+why, until the view is laid out again.
 
 - **`scene(view, mode, reveal)`** gives the view computed into positioned shapes, as
   `{"api": 0, "scene": {…}}`: `view`, `mode` (`centered` or `focused`; the default is
