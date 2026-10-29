@@ -52,7 +52,7 @@ print(result.to_json())
   fresh load (a property test checks it). A long-running frontend (the MCP server) keeps one
   session; the CLI opens one per command.
 - A session is not thread-safe; a frontend that serves calls concurrently uses one per
-  worker.
+  worker, or, as the UI server does (§9), runs all of a session's work on one thread.
 
 ## 3. References
 
@@ -564,3 +564,48 @@ The MCP server (phase 2) is a thin layer over a session:
   server's working directory, overridable by an argument.
 - **Results stay small:** `depth` and pagination bound them, and the summary gives an
   agent the gist without the whole JSON.
+
+## 9. Over HTTP
+
+`pernocta serve` ([ADR 0023](../decisions/0023-ui-server.md), cli.md §5.9) serves the web
+app and this API on `127.0.0.1` (port 8080 by default), from one session whose work runs on
+one worker thread, a piece at a time.
+
+- **Operations:** `POST /api/v0/<operation>` with `Content-Type: application/json` and the
+  operation's parameters as a JSON object, by their names in §4; the answer is the result's
+  JSON. The operations offered are `check`, `get`, `list`, `resolve`, `scene`, `enter`,
+  `place`, `follow`, `layout`, `create`, `update`, `remove`, `use_template`,
+  `new_requirement`, `read_resource`, `revision` and `changes`. Writes take no `actor`: the
+  server's is the person running it (§7). In JSON, a point (`at`, and each value of
+  `place`'s `moves`) is `[x, y]`.
+- **Status codes:** 200 with a result; with an error's JSON (§6), `UsageError` 400 (also an
+  unknown parameter, a missing one, one of the wrong type, or a body that isn't a JSON
+  object), `UnknownReference` 404 (also an operation the server doesn't offer),
+  `AlreadyExists`, `StaleWrite` and `InvalidChange` 409, `ProjectLoadError` 503, anything
+  else 500 (`InternalError`, logged by the server). Refusals (below) have the type
+  `Refused`.
+- **Refusals:** a `Host` other than `localhost:<port>` or `127.0.0.1:<port>`, or an `Origin`
+  other than the server's own, is refused with 403; an operation without
+  `Content-Type: application/json`, with 415. No CORS headers are sent.
+- **Events:** `GET /api/v0/events?views=<ref>,…&mode=<mode>&since=<revision>` is a
+  Server-Sent Events stream. Each event's `id` is a revision number, and its data JSON:
+  - `revision`: a revision (§4.13), every one after `since` (or after the `Last-Event-ID`
+    the browser sends when it reconnects), else first the current one; a client further
+    behind than the session remembers gets `{"api": 0, "reset": true, "current": n}`.
+  - `scene`: for each view in `views`, after the revisions that change its scene, the
+    difference from the scene this stream last sent for it, drawn in `mode` (the view's
+    default if none). The first is the whole scene. A view that is removed sends
+    `{"view": "V-…", "removed": true}`, and nothing more.
+  - `: keepalive`, a comment line, every 15 seconds.
+
+  `views` are references (§3) to views; one that isn't is a 400 or 404 before the stream
+  starts. To follow other views, a client opens another stream.
+- **Scene differences:** a difference has the scene's `view`, `revision` and `mode`, `full`,
+  and for each of `boxes`, `ports`, `edges`, `regions` and `outlines`, `{"set": […],
+  "remove": […]}`, with `"order": […]` when the order of its items changed: boxes are keyed
+  by `element`, ports by `port`, outlines by `instance`, edges by their `connections` and
+  regions by their `boxes` (lists of IDs). `set` adds items or replaces those with the same
+  key, `remove` lists the keys taken away, and `order` lists every key in drawing order.
+  `fallbacks`, `problems` and `metrics` are sent whole. `pernocta.views.diff.apply` applies
+  one, as a client does.
+- **Static files:** `/` is the web app's page, and `/app/` its files.

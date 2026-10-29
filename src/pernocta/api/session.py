@@ -205,7 +205,7 @@ class Session:
         nothing signalled. Not thread-safe: use the session only from this thread."""
         self.refresh()
         while stop is None or not stop.is_set():
-            watched = self._watched()
+            watched = self.watched()
             for _ in watchfiles.watch(
                 *watched,
                 step=step_ms,
@@ -217,10 +217,11 @@ class Session:
                 revision = self.refresh()
                 if revision is not None:
                     yield revision
-                if self._watched() != watched:
+                if self.watched() != watched:
                     break  # the inputs moved: watch the new set
 
-    def _watched(self) -> list[Path]:
+    def watched(self) -> list[Path]:
+        """The directories `watch` watches: those of every file the last load read."""
         recording = self._cache.recording or self._revisions.good_recording
         found = recording.directories() if recording is not None else set[Path]()
         found.add(self.dir)

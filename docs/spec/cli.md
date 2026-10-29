@@ -226,6 +226,14 @@ it; `--context custom` on an `add` writes into the project's templates
 a view; without them, it is placed in its parent's primary view, if there is one
 ([ADR 0021](../decisions/0021-views-and-scenes.md) §5).
 
+### 5.9 `pernocta serve [--port <n>] [--open]`
+
+Serves the web app and the API to it ([ADR 0023](../decisions/0023-ui-server.md), api.md
+§9) on `127.0.0.1`, port 8080 unless `--port` says otherwise, until interrupted (Ctrl-C) or
+terminated. `--open` opens the page in the default browser. It prints the URL to stderr.
+A port that is taken exits 2, saying so; writes made through it are the person's who runs
+it (§4).
+
 ## 6. Later commands
 
 | Command | Purpose | When |

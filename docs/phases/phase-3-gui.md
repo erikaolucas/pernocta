@@ -307,6 +307,12 @@ that can't be drawn); later, mtbf re-modelled in the current format.
 
 ### 3g. The UI server ([ADR 0007](../decisions/0007-browser-first-frontend.md)'s "one UI protocol")
 
+*Decided* in [ADR 0023](../decisions/0023-ui-server.md) (accepted 2026-10-28): one
+process runs the core and the layout and serves the web app over HTTP (project owner);
+where the two differ, the ADR is current: JSON over HTTP with Server-Sent Events, not
+JSON-RPC over a WebSocket, and aiohttp. *Done (2026-10-28):* `src/pernocta/server/`,
+`pernocta serve`, scene differences in `views/diff.py`; api.md §9.
+
 `pernocta serve [--port <n>] [--open]` serves the web app and the API to it, on
 `localhost:8080` by default (project owner).
 
@@ -404,7 +410,7 @@ The exit criteria below.
 |---|---|---|
 | Views and scenes | View records (revision 11), centering and focusing, Euler containment and its fallback, instance roots, rendering, badges | 3e |
 | Layout | Clusters and the exact search, the objective, the algorithm, the stability rules, building rather than adopting (P4), thresholds | 3f |
-| UI server and protocol | JSON-RPC over WebSocket, revisions, security, the server library, how the bundle ships | 3c, 3g |
+| UI server and protocol | HTTP with Server-Sent Events, scene differences, security, the server library, how the bundle ships | 3c, 3g |
 | Web app stack | Framework, renderer, testing | 4a |
 
 ## Decided (2026-10-27, project owner)
@@ -437,4 +443,4 @@ The exit criteria below.
 | Cached sessions drift from fresh loads | The property test of 3b, run in CI |
 | The web app grows logic of its own | ADR 0007's thin-client rule: everything but drawing and view state is in the core, and tested there |
 | Slow machines | Small focused views, diffs, one transform for pan and zoom, budgets in CI |
-| A local server is reachable by other software on the machine | Localhost only, a token, `Origin` and `Host` checks (3g) |
+| A local server is reachable by other software on the machine | Localhost only, `Origin`, `Host` and `Content-Type` checks (3g); a token with serving to other machines |

@@ -939,3 +939,31 @@ def view_place(
 def view_layout(options: _Options, ref: str, elements: tuple[str, ...], output: str) -> None:
     """Lay the view REF out again, or only the elements given."""
     _wrote(options, output, lambda s: s.layout(ref, list(elements) or None, _actor()))
+
+
+# ---- serving (ADR 0023)
+
+
+@main.command()
+@click.option("--port", default=8080, show_default=True, type=click.IntRange(1, 65535))
+@click.option("--open", "open_browser", is_flag=True, help="Open the web app in a browser.")
+@click.pass_obj
+def serve(options: _Options, port: int, open_browser: bool) -> None:
+    """Serve the web app and the API on localhost:PORT, for this machine only, until
+    interrupted."""
+    from pernocta import server
+
+    session = _run("text", options.session)
+
+    def started(url: str) -> None:
+        click.echo(f"serving {session.dir} at {url} (Ctrl-C stops)", err=True)
+
+    try:
+        server.serve(session, _actor(), port, open_browser, started)
+    except OSError as error:
+        reason = os.strerror(error.errno) if error.errno else str(error)
+        click.echo(
+            f"pernocta: can't listen on 127.0.0.1:{port}: {reason}; choose another with --port",
+            err=True,
+        )
+        sys.exit(2)
