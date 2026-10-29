@@ -298,3 +298,25 @@ def test_req_new(tmp_path: Path) -> None:
     assert created["api"] == 0
     assert f"parent: {key}" in (tmp_path / "pernocta" / created["file"]).read_text("utf-8")
     assert "children:" in run("show", key)
+
+
+def test_requirements_as_html(example: api.Session) -> None:
+    made = example.new_requirement("Rendered safely", "functional", actor=PERSON)
+    path = example.dir / made.file
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "\n## Why it matters\n\n<script>alert(1)</script>\n\n[bad](javascript:alert(1)) "
+        "[good](https://example.com)\n\n## Why it matters\n",
+        encoding="utf-8",
+    )
+    uri = f"pernocta://requirement/{made.id}"
+    html = example.read_resource(uri, "text/html")
+    assert html.mime_type == "text/html"
+    assert '<h2 id="why-it-matters">' in html.text and '<h2 id="why-it-matters-1">' in html.text
+    assert "<script>" not in html.text and "&lt;script&gt;" in html.text
+    assert 'href="javascript' not in html.text  # left as text, not a link
+    assert '<a href="https://example.com">good</a>' in html.text
+    assert "title:" not in html.text  # no front matter
+    assert example.read_resource(uri, "text/markdown").text == path.read_text(encoding="utf-8")
+    with pytest.raises(api.UsageError):
+        example.read_resource("pernocta://findings", "text/html")

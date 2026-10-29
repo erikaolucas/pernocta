@@ -136,6 +136,8 @@ def _append(path: Path, text: str) -> None:
 
 # ---- the rule: a cached answer equals a fresh load
 
+QUAKELOG = "E-8JRH24SB"  # the example's top-level element
+
 
 def _edit(root: Path, session: api.Session, operation: str, n: int) -> None:
     pernocta = root / "pernocta"
@@ -147,7 +149,8 @@ def _edit(root: Path, session: api.Session, operation: str, n: int) -> None:
             with contextlib.suppress(api.PernoctaError):  # a name another sibling has
                 session.update(target, set={"name": f"renamed_{n}"})
         case "create":
-            session.create("element", {"name": f"new_{n}", "parents": ["quakelog"]}, actor=PERSON)
+            # By ID: a "write" may have renamed quakelog.
+            session.create("element", {"name": f"new_{n}", "parents": [QUAKELOG]}, actor=PERSON)
         case "hand":
             _append(pernocta / "model" / "ports.toml", "\n" * (n % 2 + 1))
         case "requirement":

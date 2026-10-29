@@ -26,7 +26,11 @@ Slice 2's plan and decisions are in
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict), `uv run ruff check`
 and `uv run ruff format`; `uv run pernocta` runs the CLI. After changing record
 specifications, regenerate the schemas with
-`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`.
+`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`. After changing API results,
+regenerate theirs with `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
+The web app (`web/`, ADR 0024): `npm ci`, then `npm run check`, `npm test` and `npm run e2e`
+(Playwright, against `pernocta serve`); `npm run dev` proxies the API to `pernocta serve`
+on port 8080.
 
 ## Read first
 

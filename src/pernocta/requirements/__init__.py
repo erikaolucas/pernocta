@@ -287,6 +287,26 @@ def body_links(body: str, first_line: int = 1) -> tuple[Link, ...]:
     return tuple(found)
 
 
+_HTML = MarkdownIt("commonmark", {"html": False})  # raw HTML is shown as text, never kept
+
+
+def render_html(requirement: Requirement) -> str:
+    """A requirement's body as HTML (ADR 0024 §7): without its front matter and the
+    generated block's markers, raw HTML escaped, links checked by markdown-it (no
+    `javascript:` and the like), and each heading's `id` its slug (record-format §7.3)."""
+    lines = requirement.text.split("\n")
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), 0)
+    body = "\n".join(
+        line for line in lines[end + 1 :] if line.strip() not in (BLOCK_BEGIN, BLOCK_END)
+    )
+    tokens = _HTML.parse(body)
+    slugs = iter(h.slug for h in headings(body))
+    for token in tokens:
+        if token.type == "heading_open":
+            token.attrSet("id", next(slugs))
+    return _HTML.renderer.render(tokens, _HTML.options, {})
+
+
 def _plain(inline: Token) -> str:
     """A heading's plain text: its inline markup removed."""
     parts: list[str] = []

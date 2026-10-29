@@ -17,7 +17,7 @@ KEYS: Mapping[str, Callable[[Json], str]] = {
     "regions": lambda item: ",".join(item["boxes"]),
     "outlines": lambda item: item["instance"],
 }
-WHOLE = ("fallbacks", "problems", "metrics")  # sent whole each time
+WHOLE = ("fallbacks", "problems", "metrics", "style")  # sent whole each time
 
 
 def full(scene: Json) -> Json:

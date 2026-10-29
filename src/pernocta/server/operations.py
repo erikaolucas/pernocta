@@ -137,7 +137,7 @@ OPERATIONS: Mapping[str, Operation] = {
         {"parent": _maybe_text},
         writes=True,
     ),
-    "read_resource": Operation("read_resource", {"uri": _text}, {}),
+    "read_resource": Operation("read_resource", {"uri": _text}, {"media_type": _maybe_text}),
     "revision": Operation("revision", {}, {}),
     "changes": Operation("changes", {"since": _number}, {}),
 }

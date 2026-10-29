@@ -1,0 +1,37 @@
+{
+  "name": "pernocta-web",
+  "private": true,
+  "version": "0.0.1",
+  "description": "pernocta's web app (ADR 0024): draws scenes from the core and forwards input.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run types && vite build && node scripts/budget.mjs",
+    "types": "node scripts/types.mjs",
+    "check": "npm run types && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.core.json && tsc -p tsconfig.node.json && eslint .",
+    "test": "npm run types && vitest run",
+    "e2e": "npm run build && playwright test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ibm/plex-mono": "2.5.0",
+    "@ibm/plex-sans": "1.1.0",
+    "svelte": "5.57.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@types/node": "24.19.2",
+    "eslint": "10.13.0",
+    "eslint-plugin-svelte": "3.23.1",
+    "json-schema-to-typescript": "16.0.0",
+    "svelte-check": "4.7.7",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

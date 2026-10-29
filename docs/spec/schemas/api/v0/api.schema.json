@@ -1,0 +1,1385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:api:v0",
+  "title": "Api",
+  "description": "pernocta's API results, version 0 (docs/spec/api.md).",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/RefObject"
+    },
+    {
+      "$ref": "#/$defs/Location"
+    },
+    {
+      "$ref": "#/$defs/Finding"
+    },
+    {
+      "$ref": "#/$defs/Problem"
+    },
+    {
+      "$ref": "#/$defs/ApiError"
+    },
+    {
+      "$ref": "#/$defs/ResolveResult"
+    },
+    {
+      "$ref": "#/$defs/RevisionResult"
+    },
+    {
+      "$ref": "#/$defs/ChangesResult"
+    },
+    {
+      "$ref": "#/$defs/WriteResult"
+    },
+    {
+      "$ref": "#/$defs/EnterResult"
+    },
+    {
+      "$ref": "#/$defs/FollowResult"
+    },
+    {
+      "$ref": "#/$defs/SceneResult"
+    },
+    {
+      "$ref": "#/$defs/Point"
+    },
+    {
+      "$ref": "#/$defs/Rect"
+    },
+    {
+      "$ref": "#/$defs/Badges"
+    },
+    {
+      "$ref": "#/$defs/Box"
+    },
+    {
+      "$ref": "#/$defs/Region"
+    },
+    {
+      "$ref": "#/$defs/Outline"
+    },
+    {
+      "$ref": "#/$defs/ScenePort"
+    },
+    {
+      "$ref": "#/$defs/Edge"
+    },
+    {
+      "$ref": "#/$defs/Fallback"
+    },
+    {
+      "$ref": "#/$defs/Metrics"
+    },
+    {
+      "$ref": "#/$defs/Style"
+    },
+    {
+      "$ref": "#/$defs/Scene"
+    },
+    {
+      "$ref": "#/$defs/SceneDifference"
+    },
+    {
+      "$ref": "#/$defs/SceneRemoved"
+    },
+    {
+      "$ref": "#/$defs/RevisionReset"
+    }
+  ],
+  "$defs": {
+    "ApiVersion": {
+      "title": "ApiVersion",
+      "const": 0
+    },
+    "RefObject": {
+      "type": "object",
+      "title": "RefObject",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "record_type": {
+          "type": "string"
+        },
+        "context": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "record_type",
+        "context",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "Location": {
+      "type": "object",
+      "title": "Location",
+      "properties": {
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "file",
+        "line",
+        "record",
+        "field"
+      ],
+      "additionalProperties": false
+    },
+    "Finding": {
+      "type": "object",
+      "title": "Finding",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning",
+            "info"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message",
+        "location"
+      ],
+      "additionalProperties": false
+    },
+    "Problem": {
+      "type": "object",
+      "title": "Problem",
+      "properties": {
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "ApiError": {
+      "type": "object",
+      "title": "ApiError",
+      "properties": {
+        "error": {
+          "title": "ErrorBody",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "message"
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "ResolveResult": {
+      "type": "object",
+      "title": "ResolveResult",
+      "properties": {
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "record_type": {
+          "type": "string"
+        },
+        "context": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "ref",
+        "id",
+        "record_type",
+        "context",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "RevisionResult": {
+      "type": "object",
+      "title": "RevisionResult",
+      "properties": {
+        "revision": {
+          "type": "integer"
+        },
+        "loadable": {
+          "type": "boolean"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "changed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "findings_added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "findings_resolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "revision",
+        "loadable",
+        "files",
+        "added",
+        "changed",
+        "removed",
+        "findings_added",
+        "findings_resolved",
+        "problems"
+      ],
+      "additionalProperties": false
+    },
+    "ChangesResult": {
+      "type": "object",
+      "title": "ChangesResult",
+      "properties": {
+        "current": {
+          "type": "integer"
+        },
+        "reset": {
+          "type": "boolean"
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RevisionResult"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "current",
+        "reset",
+        "revisions"
+      ],
+      "additionalProperties": false
+    },
+    "WriteResult": {
+      "type": "object",
+      "title": "WriteResult",
+      "properties": {
+        "revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "updated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings_added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "findings_resolved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "revision",
+        "created",
+        "updated",
+        "removed",
+        "files",
+        "findings_added",
+        "findings_resolved"
+      ],
+      "additionalProperties": false
+    },
+    "EnterResult": {
+      "type": "object",
+      "title": "EnterResult",
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "write": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WriteResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "view",
+        "created",
+        "write"
+      ],
+      "additionalProperties": false
+    },
+    "FollowResult": {
+      "type": "object",
+      "title": "FollowResult",
+      "properties": {
+        "view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enter": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reveal": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "highlight": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "same": {
+          "type": "boolean"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "view",
+        "enter",
+        "reveal",
+        "highlight",
+        "same"
+      ],
+      "additionalProperties": false
+    },
+    "SceneResult": {
+      "type": "object",
+      "title": "SceneResult",
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/Scene"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "Point": {
+      "type": "object",
+      "title": "Point",
+      "properties": {
+        "x": {
+          "type": "integer"
+        },
+        "y": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "Rect": {
+      "type": "object",
+      "title": "Rect",
+      "properties": {
+        "x": {
+          "type": "integer"
+        },
+        "y": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "Badges": {
+      "type": "object",
+      "title": "Badges",
+      "properties": {
+        "findings": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "integer"
+            },
+            "warning": {
+              "type": "integer"
+            },
+            "info": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "lifecycle_status": {
+          "type": "string"
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "type": "integer"
+        },
+        "elsewhere": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "also_in": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Box": {
+      "type": "object",
+      "title": "Box",
+      "properties": {
+        "element": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "stored": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "frame": {
+          "type": "boolean"
+        },
+        "collapsed": {
+          "type": "boolean"
+        },
+        "provisional": {
+          "type": "boolean"
+        },
+        "grown": {
+          "type": "boolean"
+        },
+        "revealed": {
+          "type": "boolean"
+        },
+        "badges": {
+          "$ref": "#/$defs/Badges"
+        }
+      },
+      "required": [
+        "element",
+        "label",
+        "rect",
+        "stored",
+        "kinds",
+        "icon",
+        "frame",
+        "collapsed",
+        "provisional",
+        "grown",
+        "revealed",
+        "badges"
+      ],
+      "additionalProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "title": "Region",
+      "properties": {
+        "boxes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "boxes",
+        "rect",
+        "elements"
+      ],
+      "additionalProperties": false
+    },
+    "Outline": {
+      "type": "object",
+      "title": "Outline",
+      "properties": {
+        "instance": {
+          "type": "string"
+        },
+        "rects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rect"
+          }
+        }
+      },
+      "required": [
+        "instance",
+        "rects"
+      ],
+      "additionalProperties": false
+    },
+    "ScenePort": {
+      "type": "object",
+      "title": "ScenePort",
+      "properties": {
+        "port": {
+          "type": "string"
+        },
+        "element": {
+          "type": "string"
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "point": {
+          "$ref": "#/$defs/Point"
+        },
+        "direction": {
+          "enum": [
+            "produces",
+            "consumes"
+          ]
+        }
+      },
+      "required": [
+        "port",
+        "element",
+        "side",
+        "point",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    "Edge": {
+      "type": "object",
+      "title": "Edge",
+      "properties": {
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "count": {
+          "type": "integer"
+        },
+        "from_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "route": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Point"
+          }
+        },
+        "dotted": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "object",
+              "title": "EdgeEnd",
+              "properties": {
+                "point": {
+                  "$ref": "#/$defs/Point"
+                },
+                "element": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "point",
+                "element"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "connections",
+        "count",
+        "from_port",
+        "to_port",
+        "kinds",
+        "route",
+        "dotted",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "Fallback": {
+      "type": "object",
+      "title": "Fallback",
+      "properties": {
+        "element": {
+          "type": "string"
+        },
+        "drawn_in": {
+          "type": "string"
+        },
+        "linked_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "element",
+        "drawn_in",
+        "linked_from"
+      ],
+      "additionalProperties": false
+    },
+    "Metrics": {
+      "type": "object",
+      "title": "Metrics",
+      "properties": {
+        "directed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "crossings": {
+          "type": "integer"
+        },
+        "bends": {
+          "type": "integer"
+        },
+        "target_length": {
+          "type": "integer"
+        },
+        "longest": {
+          "type": "integer"
+        },
+        "shortest": {
+          "type": "integer"
+        },
+        "length_outliers": {
+          "type": "integer"
+        },
+        "area": {
+          "type": "integer"
+        },
+        "violations": {
+          "type": "integer"
+        },
+        "provisional": {
+          "type": "integer"
+        },
+        "grown": {
+          "type": "integer"
+        },
+        "pushed": {
+          "type": "integer"
+        },
+        "fallbacks": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "directed",
+        "crossings",
+        "bends",
+        "target_length",
+        "longest",
+        "shortest",
+        "length_outliers",
+        "area",
+        "violations",
+        "provisional",
+        "grown",
+        "pushed",
+        "fallbacks"
+      ],
+      "additionalProperties": false
+    },
+    "Style": {
+      "type": "object",
+      "title": "Style",
+      "properties": {
+        "grid": {
+          "type": "integer"
+        },
+        "font": {
+          "type": "string"
+        },
+        "label_size": {
+          "type": "integer"
+        },
+        "header": {
+          "type": "integer"
+        },
+        "padding": {
+          "type": "integer"
+        },
+        "icon": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "grid",
+        "font",
+        "label_size",
+        "header",
+        "padding",
+        "icon"
+      ],
+      "additionalProperties": false
+    },
+    "Scene": {
+      "type": "object",
+      "title": "Scene",
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "centered",
+            "focused"
+          ]
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "boxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Box"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Region"
+          }
+        },
+        "outlines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Outline"
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScenePort"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Edge"
+          }
+        },
+        "fallbacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fallback"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "metrics": {
+          "$ref": "#/$defs/Metrics"
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        }
+      },
+      "required": [
+        "view",
+        "mode",
+        "revision",
+        "boxes",
+        "regions",
+        "outlines",
+        "ports",
+        "edges",
+        "fallbacks",
+        "problems",
+        "metrics",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "SceneDifference": {
+      "type": "object",
+      "title": "SceneDifference",
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mode": {
+          "enum": [
+            "centered",
+            "focused"
+          ]
+        },
+        "full": {
+          "type": "boolean"
+        },
+        "boxes": {
+          "type": "object",
+          "title": "BoxChanges",
+          "properties": {
+            "set": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Box"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "set",
+            "remove"
+          ],
+          "additionalProperties": false
+        },
+        "regions": {
+          "type": "object",
+          "title": "RegionChanges",
+          "properties": {
+            "set": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Region"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "required": [
+            "set",
+            "remove"
+          ],
+          "additionalProperties": false
+        },
+        "outlines": {
+          "type": "object",
+          "title": "OutlineChanges",
+          "properties": {
+            "set": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Outline"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "set",
+            "remove"
+          ],
+          "additionalProperties": false
+        },
+        "ports": {
+          "type": "object",
+          "title": "ScenePortChanges",
+          "properties": {
+            "set": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ScenePort"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "set",
+            "remove"
+          ],
+          "additionalProperties": false
+        },
+        "edges": {
+          "type": "object",
+          "title": "EdgeChanges",
+          "properties": {
+            "set": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Edge"
+              }
+            },
+            "remove": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": [
+            "set",
+            "remove"
+          ],
+          "additionalProperties": false
+        },
+        "fallbacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Fallback"
+          }
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "metrics": {
+          "$ref": "#/$defs/Metrics"
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "view",
+        "revision",
+        "mode",
+        "full",
+        "boxes",
+        "regions",
+        "outlines",
+        "ports",
+        "edges",
+        "fallbacks",
+        "problems",
+        "metrics",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "SceneRemoved": {
+      "type": "object",
+      "title": "SceneRemoved",
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "removed": {
+          "const": true
+        }
+      },
+      "required": [
+        "view",
+        "removed"
+      ],
+      "additionalProperties": false
+    },
+    "RevisionReset": {
+      "type": "object",
+      "title": "RevisionReset",
+      "properties": {
+        "reset": {
+          "const": true
+        },
+        "current": {
+          "type": "integer"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "reset",
+        "current"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "//": "Tests and configuration, run by Node.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["tests/**/*.ts", "*.config.ts"]
+}

@@ -272,6 +272,13 @@ only by another, and `locked` is `null` for one not in the lock.
 {"api": 0, "uri": "pernocta://element/E-4V92381F", "mime_type": "application/json", "text": "{…}"}
 ```
 
+`read_resource(uri, media_type=None)`: `media_type` asks for another form of a resource.
+`text/html` renders a requirement's body (without its front matter or the generated
+block's markers) with raw HTML escaped, links checked, and each heading's `id` its slug
+(record-format §7.3), for frontends that show it without a Markdown library
+([ADR 0024](../decisions/0024-web-app.md) §7). Asking for a resource's own type returns it
+as without; anything else is a `UsageError`.
+
 ## 5. Resources
 
 What MCP exposes as resources, and any frontend can read through `read_resource`:
@@ -477,7 +484,11 @@ why, until the view is laid out again.
 - **`scene(view, mode, reveal)`** gives the view computed into positioned shapes, as
   `{"api": 0, "scene": {…}}`: `view`, `mode` (`centered` or `focused`; the default is
   `centered` for a view of an element), `revision`, and `boxes`, `regions`, `outlines`,
-  `ports`, `edges`, `fallbacks`, `problems` and `metrics`, as ADR 0021 §7 lists them.
+  `ports`, `edges`, `fallbacks`, `problems` and `metrics`, as ADR 0021 §7 lists them, and
+  `style`: pixels per grid unit (`grid`), the labels' `font` and `label_size` in pixels,
+  and in grid units the label's band (`header`), the `padding` and the `icon`'s size.
+  Boxes come in drawing order: each after the boxes it is inside. Labels are measured with
+  the font's advance widths, without kerning or ligatures (ADR 0024 §6).
   Coordinates are grid units (ADR 0022 §1). Each box has its `rect` in the scene, its
   `stored` rectangle relative to its container, its `label`, `kinds`, `icon`
   (`pernocta://icon/{kind}`), `frame`, `collapsed`, `provisional`, `grown`, `revealed`,
@@ -606,6 +617,10 @@ one worker thread, a piece at a time.
   by `element`, ports by `port`, outlines by `instance`, edges by their `connections` and
   regions by their `boxes` (lists of IDs). `set` adds items or replaces those with the same
   key, `remove` lists the keys taken away, and `order` lists every key in drawing order.
-  `fallbacks`, `problems` and `metrics` are sent whole. `pernocta.views.diff.apply` applies
-  one, as a client does.
+  `fallbacks`, `problems`, `metrics` and `style` are sent whole. `pernocta.views.diff.apply`
+  applies one, as a client does.
+- **Schemas:** [`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes
+  the results and events above, one `$defs` entry each (ADR 0024 §4), from
+  `pernocta.api.schemas`; regenerate it with
+  `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
 - **Static files:** `/` is the web app's page, and `/app/` its files.

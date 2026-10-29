@@ -60,7 +60,7 @@ from pernocta.registry.lock import read_lock, write_lock
 from pernocta.registry.selection import select
 from pernocta.requirements import DIRECTORY as REQUIREMENTS_DIR
 from pernocta.requirements import KINDS as REQUIREMENT_KINDS
-from pernocta.requirements import file_slug, links, new_file_text
+from pernocta.requirements import file_slug, links, new_file_text, render_html
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.files import emit_record
@@ -851,7 +851,20 @@ class Session:
 
     # ---- resources (api.md §5)
 
-    def read_resource(self, uri: str) -> ResourceResult:
+    def read_resource(self, uri: str, media_type: str | None = None) -> ResourceResult:
+        """A resource (§5). `media_type` asks for another form: `text/html` renders a
+        requirement (ADR 0024 §7)."""
+        if media_type is not None:
+            wanted = re.fullmatch(r"pernocta://requirement/(\S+)", uri)
+            if media_type == "text/html" and wanted:
+                project = self._load()
+                key = self._resolve(project, wanted.group(1)).id
+                html = render_html(project.project.requirements[key])
+                return ResourceResult(uri, "text/html", html)
+            found = self.read_resource(uri)
+            if media_type != found.mime_type:
+                raise UsageError(f"{uri} is read as {found.mime_type}, not {media_type}")
+            return found
         if uri == "pernocta://findings":
             text = json.dumps(self.check().to_json(), ensure_ascii=False)
             return ResourceResult(uri, "application/json", text)

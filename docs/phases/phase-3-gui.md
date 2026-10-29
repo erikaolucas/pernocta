@@ -358,36 +358,54 @@ of what it draws and how it updates it, more than in the framework, so:
   box pushed aside by rule 5) follows, so moving doesn't wait on the network.
 - **The SVG stays light:** no filters or shadows.
 
-Choices:
-- **Svelte 5, in TypeScript's strict mode** (project owner): it compiles components to
-  direct DOM updates, with no virtual DOM and a runtime of a few kilobytes, and is lighter
-  in memory and faster to start than React (js-framework-benchmark); SolidJS would do as
-  well. The view model stays plain TypeScript, apart from the framework (ADR 0007).
-- **Rendering is plain SVG,** drawn from the scene; pan and zoom are pernocta's own code.
-- **Vite** builds it; **Vitest** tests the view model; **Playwright** tests the app end to
-  end against `pernocta serve` on the fixtures.
-- **The font** is bundled, and its metrics are the ones the core measures with (3e).
-- **Budgets,** checked in CI on a throttled browser: the bundle, the time to the first
-  drawn scene, and frames per second while panning a view of 300 elements.
+*Decided* in [ADR 0024](../decisions/0024-web-app.md) (accepted 2026-10-29); where the two
+differ, the ADR is current. *Done (2026-10-29):* `web/` (Svelte 5, Vite, Vitest,
+Playwright), labels measured with IBM Plex Sans's widths, result schemas and generated
+types, shared fixtures, requirements as HTML, the build hook; the app draws the root view
+and follows changes. ADR 0024's "Added on implementation" lists what differs. In short:
+- **Svelte 5, TypeScript strict, plain SVG; Vite, Vitest, Playwright** (Firefox and
+  Chromium). The code is in `web/`; `web/src/core/` is plain TypeScript, tested without a
+  browser, and holds the little logic the client has.
+- **As little JavaScript and TypeScript as possible** (project owner): the core computes,
+  the client draws, keeps view state and forwards input.
+- **Baseline Widely Available** web features only, so other browsers and Electron work
+  later without compatibility work.
+- **The client may be on another machine** than the server: fonts are bundled, code opens
+  through link templates (`vscode://` by default), and nothing waits on the network per
+  frame.
+- **IBM Plex Sans,** with its advance widths in the core, so labels are measured exactly.
+- **Contracts are generated:** JSON Schemas for API results, TypeScript types from them,
+  and shared fixtures for scene differences.
+- **Requirements are rendered to HTML on the server;** icons are drawn as images.
+- **The bundle isn't committed;** a Hatch build hook builds it into wheels.
+- **Budgets** in CI on a throttled Chromium: 150 KB compressed, the first scene within a
+  second, 30 frames a second panning 300 elements.
 
-### 4b. What the first version does
+### 4b. What the first version does, in four steps
 
-- **Open a project and its views,** draw a scene, pan and zoom, enter (center) an element
-  by click or hotkey and go back, reach the focused view, expand and collapse, and hide
-  elements.
-- **Select a record** to see what `get` gives: kinds, ports and connections, `templates`,
-  requirements (rendered Markdown, with their sections), code locations (opened in the
-  editor through a `file://` or editor URL), and the findings on it.
-- **A findings panel,** filtered as `check` filters, linked to the diagram. Drift is drawn
-  on the diagram: D1, D4, D8 and D9, and conformance.
-- **Edit:** move elements (`place`); add elements, in a view that centers or focuses on
-  their parent, and edit them; add and edit ports, connections, invariants and requirements (the writes
-  of api.md §4.8–§4.10); use a template. Each form shows what the change added and
-  resolved.
-- **Live:** revisions redraw the scene without moving pinned elements. A write refused
-  as stale (`StaleWrite`) reloads and asks again.
+Each step ends with something the project owner can use; three of them end with a session
+of testing by the owner (ADR 0024 §10).
+
+- **4b.1 Viewer.** Open a project and its views, draw a scene, pan and zoom, enter (center)
+  an element by click or hotkey and go back, reach the focused view; revisions redraw the
+  scene through differences, without moving pinned elements. *Owner tests:* legibility,
+  the look of regions, routes and badges, and speed on low-end hardware.
+- **4b.2 Inspect.** Select a record to see what `get` gives: kinds, ports and connections,
+  `templates`, requirements (rendered on the server, with their sections), code locations
+  (opened through a link template), and the findings on it. A findings panel, filtered as
+  `check` filters, linked to the diagram; drift drawn on the diagram: D1, D4, D8 and D9,
+  and conformance.
+- **4b.3 Arrange.** Move elements (`place`), with pushing and whole clusters; lay a view or
+  a selection out again; expand, collapse and hide. *Owner tests:* how moving feels.
+- **4b.4 Edit.** Add elements, in a view that centers or focuses on their parent, and edit
+  them; add and edit ports, connections, invariants and requirements (the writes of api.md
+  §4.8–§4.10); use a template. Each form shows what the change added and resolved. A write
+  refused as stale (`StaleWrite`) reloads and asks again. Following changes made elsewhere
+  is a client setting. *Owner tests:* modelling quakelog M0 and M1 with the GUI and the
+  CLI, with a friction log.
 - **Not in the first version:** batch writes, undo inside the app (git undoes), several
-  users at once, embedding in VS Code (after this phase, under P5), and LSP features.
+  users at once, serving to other machines, embedding in VS Code or Electron (after this
+  phase, under P5), and LSP features.
 
 ### Slice 4's exit
 
@@ -411,7 +429,7 @@ The exit criteria below.
 | Views and scenes | View records (revision 11), centering and focusing, Euler containment and its fallback, instance roots, rendering, badges | 3e |
 | Layout | Clusters and the exact search, the objective, the algorithm, the stability rules, building rather than adopting (P4), thresholds | 3f |
 | UI server and protocol | HTTP with Server-Sent Events, scene differences, security, the server library, how the bundle ships | 3c, 3g |
-| Web app stack | Framework, renderer, testing | 4a |
+| Web app ([ADR 0024](../decisions/0024-web-app.md)) | Code layout, stack and compatibility, client and server apart, generated contracts, the font, shipping, budgets, testing by people | 4a |
 
 ## Decided (2026-10-27, project owner)
 
@@ -432,6 +450,18 @@ The exit criteria below.
    pernocta as a standard web app comes later.
 10. **The web app uses Svelte 5.**
 11. **The MCP server** comes after this phase.
+
+## Decided (2026-10-29, project owner)
+
+1. **The bundle is built, not committed;** a build hook puts it in wheels.
+2. **IBM Plex Sans** is the font.
+3. **Recent Firefox and Chromium** are tested; the app uses modern, mainstream features
+   only, so that other browsers and Electron, later, need no compatibility work.
+4. **The project owner** is the only tester for now.
+5. **Code opens through `vscode://` links.** The browser may be on another machine than
+   the server; the core and the UI server share one.
+6. **Requirements' Markdown is rendered on the server;** the client has as little
+   JavaScript and TypeScript as possible.
 
 ## Risks
 

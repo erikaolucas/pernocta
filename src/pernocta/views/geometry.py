@@ -27,6 +27,7 @@ from pernocta.layout.shapes import Point, Rect, around
 from pernocta.model.model import Model
 from pernocta.model.records import Box
 from pernocta.views.structure import End, Structure
+from pernocta.views.text import label_width
 
 # Grid units (8 pixels at 100%, ADR 0022 §1).
 HEADER = 3  # the label's band, the icon in its upper right corner
@@ -37,14 +38,8 @@ MIN_HEIGHT = 5
 ICON = 2
 GAP = 2
 STUB = 6  # how far a dotted end reaches beyond what is drawn
-LABEL_UNITS_PER_8_CHARS = 7  # a fixed table until the font is chosen (ADR 0022)
 
 __all__ = ["Geometry", "Point", "Rect", "arrange", "label_width"]
-
-
-def label_width(label: str) -> int:
-    """A label's width in grid units, by the fixed table (ADR 0022 §3)."""
-    return -(-len(label) * LABEL_UNITS_PER_8_CHARS // 8)
 
 
 @dataclass

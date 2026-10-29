@@ -50,6 +50,14 @@ STATUS: dict[type[PernoctaError], int] = {
     ProjectLoadError: 503,
 }
 STATIC = Path(str(resources.files("pernocta.server") / "static"))
+# The web app's bundle (ADR 0024 §8): built into the package, or built in a checkout.
+BUNDLES = (STATIC / "app", Path(__file__).resolve().parents[3] / "web" / "dist")
+
+
+def bundle() -> Path | None:
+    """Where the built web app is, if it has been built."""
+    return next((path for path in BUNDLES if (path / "index.html").is_file()), None)
+
 
 log = logging.getLogger(__name__)
 
@@ -185,7 +193,7 @@ def app(
             web.get("/", _index),
             web.post("/api/v0/{operation}", _operation),
             web.get("/api/v0/events", _events),
-            web.static("/app/", STATIC),
+            web.static("/app/", bundle() or STATIC),
         ]
     )
 
@@ -281,7 +289,10 @@ async def _guard(
 
 
 async def _index(_: web.Request) -> web.FileResponse:
-    return web.FileResponse(STATIC / "index.html")
+    """The web app's page, or, until it has been built, a page that says so."""
+    built = bundle()
+    page = built / "index.html" if built is not None else STATIC / "index.html"
+    return web.FileResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 async def _operation(request: web.Request) -> web.Response:

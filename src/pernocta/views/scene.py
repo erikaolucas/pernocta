@@ -13,12 +13,24 @@ from typing import Any
 from pernocta.model.model import Model
 from pernocta.model.records import View
 from pernocta.store.problems import Finding
+from pernocta.views import geometry as sizes
+from pernocta.views import text
 from pernocta.views.geometry import Geometry, Point, Rect, arrange
 from pernocta.views.structure import Mode, Structure, structure
 
 type Json = dict[str, Any]
 
 TARGET_LENGTH = 12  # L, in grid units (ADR 0022 §5), until 3f tunes it
+# How boxes are drawn, for frontends: pixels per grid unit, the label's font and size in
+# pixels, and in grid units the label's band, the padding and the icon's size.
+STYLE: Json = {
+    "grid": text.GRID,
+    "font": text.FONT,
+    "label_size": text.LABEL_SIZE,
+    "header": sizes.HEADER,
+    "padding": sizes.PADDING,
+    "icon": sizes.ICON,
+}
 
 
 @dataclass(frozen=True)
@@ -56,7 +68,7 @@ def build_scene(
         (f.location.record or "", str(f.severity)) for f in findings if f.location.record
     )
     boxes: list[Json] = []
-    for key in sorted(geometry.rects):
+    for key in sorted(geometry.rects, key=lambda k: (_depth(shape, geometry, k), k)):
         element = model.elements[key]
         kinds = sorted(element.kinds.exact or element.kinds.must or ())
         icon_uri = next((uri for k in kinds if (uri := icon(k)) is not None), None)
@@ -163,8 +175,22 @@ def build_scene(
         "fallbacks": fallbacks,
         "problems": list(geometry.problems),
         "metrics": _metrics(shape, geometry),
+        "style": STYLE,
     }
     return Scene(view.id, shape.mode, shape, geometry, json)
+
+
+def _depth(shape: Structure, geometry: Geometry, box: str) -> int:
+    """How many drawn boxes a box is inside: boxes are listed outer first, the order they
+    are drawn in."""
+    seen: set[str] = set()
+    depth, level = 0, {box}
+    while True:
+        level = {p for b in level for p in shape.parents.get(b, ()) if p in geometry.rects} - seen
+        if not level:
+            return depth
+        seen |= level
+        depth += 1
 
 
 def _rect(rect: Rect) -> Json:
