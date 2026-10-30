@@ -91,7 +91,7 @@ def load_pack(root: Path) -> PackLoadResult:
         types=collections["types"],
         domains=collections["domains"],
         locations=indexed.locations,
-        templates=Model(**template_indexed.collections),
+        templates=Model(**template_indexed.collections),  # pyright: ignore[reportArgumentType] (record stems only)
         template_locations=template_indexed.locations,
     )
     findings = icon_findings(

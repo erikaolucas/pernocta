@@ -36,12 +36,17 @@ export function eventsPath(views: readonly string[], mode?: Mode): string {
 export class Scenes {
   readonly scenes = new Map<string, Scene>();
   revision = 0;
+  /** Why the project doesn't load, while it doesn't; the scenes are the last good ones. */
+  problems: string[] = [];
 
   /** Applies an event; returns the view whose scene changed, if one did. */
   receive(event: ServerEvent): string | null {
     switch (event.kind) {
       case "revision":
         this.revision = event.revision.revision;
+        this.problems = event.revision.loadable
+          ? []
+          : event.revision.problems.map((problem) => problem.message);
         return null;
       case "reset":
         this.revision = event.current;

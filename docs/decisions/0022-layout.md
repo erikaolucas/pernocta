@@ -211,7 +211,8 @@ ADR 0021 §5's rules, made precise:
   decided, record IDs decide it. The same model, view and mode give the same scene, byte
   for byte, and a test compares scenes computed from inputs given in shuffled orders.
 - **Budgets,** in tests, on the fixtures: measuring, growing and routing a scene of 50
-  boxes within 50 ms; incremental placement of one element within 20 ms; laying out a
+  boxes within 75 ms (50 until 2026-10-29, when the project owner raised it for the
+  refining search, "Revised in slice 4"); incremental placement of one element within 20 ms; laying out a
   view of 50 boxes within 500 ms; all in pure Python, on CI's machines. Layout works one
   container at a time, so a change re-lays only the containers it touches.
 
@@ -294,6 +295,117 @@ later, and what it measured.
     against ELK's 29, and 112 length outliers against ELK's 202. These are the first
     thresholds, held by `tests/test_layout.py`. Closing the gap on crossings is the main
     follow-up: Brandes and Köpf, swap moves, and routes through the gaps between layers.
+
+### Revised in slice 4, step 4b.1 (2026-10-29)
+
+Drawing real views in the web app showed problems the metrics didn't:
+- **Routes went through their own boxes.** Each route's two end boxes weren't obstacles,
+  so a backward edge could cut across its own box, and the yardstick's harness did the
+  same: 81 route segments on its graphs ran through a box, which the crossing count never
+  saw. Now every box is an obstacle but the ends' ancestors (the containers a route runs
+  inside); routes leave and enter across the side their port is on.
+- **Routes ran along borders,** hiding them: nudging moved a segment one unit onto a box's
+  edge, and straight shapes ran along edges as if they were free. Nudging now never moves a
+  segment into a box or onto any border, and a shape running along a border (of a box, a
+  container or the frame) is priced as a crossing. A dearer price removed few more of them
+  and cost many crossings.
+- **A request and its response keep a direction** (§5): an edge the heuristic reverses
+  doesn't count against a level's direction when its opposite is an edge too. The spec
+  example's root view, with a request-response pair, was laid out as undirected.
+- **Ports are ordered by where their connections lead** (§7, "derived"): on each side,
+  by the mean height of the boxes they connect to, so that two connections leaving one box
+  don't cross on the way out (the spec example's `sync`); ties and ports leading nowhere
+  drawn go by ID.
+- **Containers have room inside, left and right** (3 grid units, from 1), so that a child
+  whose connections cross its container's border isn't pressed against it.
+- **Ports face their connections, on any of four sides** (project owner's review: "the
+  left-to-right-ness is valued far too highly"). This replaces §3's "inputs go on the
+  left and outputs on the right". An end faces where its connection leads: below or above
+  when the two boxes share some width, else left or right; it faces left when it comes
+  from outside the view and right when it goes there; and it follows its direction when
+  one box is inside the other. A port takes the side most of its connections face. On top
+  and bottom, ends sit in the middle of the width the two boxes share, so the connection
+  runs straight; on left and right, they are ordered by where they lead. Two connections
+  between the same boxes are ordered by edge on both, so they run parallel. Routes run
+  between any two sides: two vertical sides are the horizontal case transposed, and mixed
+  sides take an L or a Z.
+- **Routes stay inside the box they belong to:** the innermost box containing both ends is
+  walled in, and the label bands of the boxes a route runs inside are obstacles.
+  Containers have room above and below their children (2 grid units) as well as at the
+  sides, for routes to pass around them inside.
+- **Routes to the outside never bend outside** (project owner's review): a route runs
+  inside the frame (or, in a focused view, around everything drawn) to a point on its
+  side, the left for what comes in and the right for what goes out, and then straight to
+  its end node, placed level with that point. Of up to eight heights to leave at, the one
+  whose route costs least is chosen; the port's own height first.
+- **Routes don't touch** (project owner's review: "drawn connection lines should never
+  touch at a corner or overlap"): running along another route, or having a corner or an
+  end on one, is priced at three crossings, when choosing a shape and in the grid search;
+  and nudging moves a segment off any route it touches, not only off one on its own line.
+  Routes from or to the same port are exempt: they share a trunk and branch, as a tree.
+- **Ports are spread along their side** (project owner's review), evenly over the rows
+  (or, on top and bottom, near the columns they aim at) that no other box covers, so that
+  in a cluster no line has to cross a box to reach a port.
+- **Clusters leave the room containers keep:** the arrangement sizes each box's own cell
+  with the same room inside (3 at the sides, 2 above and below) as children are placed
+  with; with the old padding, children spilled out of their own cell into overlaps.
+- **A search refines the routes** (project owner's review: "the more of these improvements
+  you make findable by the search the better"). After routing, it tries changes one at a
+  time and keeps a change only if the total cost falls: each route's length, bends and
+  borders run along, and each pair's crossings and touches. The rules it tries, for the
+  ends of routes that cross, touch, run along a border or bend twice or more: swapping two
+  neighbouring ends on a side; moving an end to the nearest free places along its side;
+  moving it to another side its connections could face (toward a peer along either axis
+  it is apart on, so a route can turn the corner once, as an L). A change is tried with
+  simple shapes only, never the grid search. It is deterministic: a fixed order, and a
+  budget of 24 changes per scene.
+- **Ends aim to line up:** an end whose box shares port rows (or columns) with its peer's
+  sits in the middle of what they share, so the connection can run straight; the others
+  are spread evenly along the side.
+- **Only a container's label is an obstacle,** not its whole label band, so a route can
+  leave a container through its top.
+- **Laying out straightens:** after a level is laid out, a box beside one it connects to
+  moves up or down by up to 4 grid units, if that is free, so that their port rows overlap
+  and the connection can run straight; the box with fewer connections moves, once at most.
+- **Speed:** a scene of 50 boxes takes about 70 ms; the search costs about 20 ms of it, and
+  cutting its budget cuts what it finds. The project owner raised §8's budget from 50 ms
+  to 75 ms for it (2026-10-29).
+- **Known:** a connection between boxes in different containers of a cluster (an instance's
+  own part and an overlap) can't be straightened by laying out, which works within one
+  level; and connections between the regions of overlapping collapsed boxes (in the root
+  view of the spec example, `fetcher` in both `quakelog` and `usgs_exchange`, talking to
+  `usgs_event_service` in `usgs_exchange` alone) aren't drawn yet.
+- **A hub goes ahead of what only it talks to** (§5): when the cycle-breaking heuristic
+  must choose between nodes with as many edges in as out, it takes the one with more edges
+  in all, so a service answering a hub's requests goes after it, level with it.
+- **Routes around boxes try the heights just past each box in their way,** nearest
+  first, before the grid search, rather than only past everything; with walls and label
+  bands among the obstacles, the old heights were always blocked.
+- **Speed:** the grid search runs on plain integers, with the unavoidable bends in its
+  estimate; crossings and touches are counted in one pass over the segments drawn so far,
+  with a quick rejection by bounds. A scene of 50 boxes takes 47 ms (budget 50).
+- **Re-measured** on the same graphs: 95 crossings, 89 length outliers, no segment
+  through a box, 20 along a border and 48 touches (from 94, 112, 81, 85 and, before
+  touches were priced, 116). The thresholds in `tests/test_layout.py` are now 100
+  crossings, 95 outliers, none through a box, 22 along borders and 50 touches;
+  `tests/test_scenes.py` requires no touches and no port on another box in every view of
+  the spec example. The gap to ELK (29 crossings) is wider than first measured, and remains
+  the main follow-up; the border runs that remain come from the grid search, which doesn't
+  price them yet.
+- **Speed,** on views of 300 boxes, which took minutes:
+  - The transpose step counts only the crossings between the two nodes it would swap,
+    which gives the same decisions (checked: identical layouts) far faster.
+  - The grid search finds obstacles near each step through a coarse index, uses A* with
+    the Manhattan distance as its estimate, gives up at once when an end lies inside a box,
+    and after 20 000 states, falling back to a simple route.
+  - Placing a box near neighbours far above or left of its container no longer fails: the
+    target is clamped into the container.
+  - Measured: entering the root view of a 300-element project 50 s → 4.5 s; its scene with
+    every element drawn (depth 3) 79 s → 6 s, laid out 83 s → 9 s; 50 boxes laid out in
+    229 ms, their scene in 37 ms (`tools/bench_layout.py`).
+- **Known:** a scene that draws many new boxes at once (raising a view's depth without
+  laying it out) places them one at a time, and on the 300-element project leaves 486
+  containment violations; expanding should lay out what it expands (4b.3).
 
 ## Decided (2026-10-27, project owner)
 

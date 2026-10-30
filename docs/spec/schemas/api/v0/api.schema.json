@@ -74,6 +74,9 @@
       "$ref": "#/$defs/Style"
     },
     {
+      "$ref": "#/$defs/ViewOf"
+    },
+    {
       "$ref": "#/$defs/Scene"
     },
     {
@@ -783,7 +786,9 @@
         "side": {
           "enum": [
             "left",
-            "right"
+            "right",
+            "top",
+            "bottom"
           ]
         },
         "point": {
@@ -1030,12 +1035,42 @@
       ],
       "additionalProperties": false
     },
+    "ViewOf": {
+      "type": "object",
+      "title": "ViewOf",
+      "properties": {
+        "element": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "element",
+        "path"
+      ],
+      "additionalProperties": false
+    },
     "Scene": {
       "type": "object",
       "title": "Scene",
       "properties": {
         "view": {
           "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewOf"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "mode": {
           "enum": [
@@ -1098,12 +1133,20 @@
         "metrics": {
           "$ref": "#/$defs/Metrics"
         },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "style": {
           "$ref": "#/$defs/Style"
         }
       },
       "required": [
         "view",
+        "name",
+        "of",
         "mode",
         "revision",
         "boxes",
@@ -1114,6 +1157,7 @@
         "fallbacks",
         "problems",
         "metrics",
+        "names",
         "style"
       ],
       "additionalProperties": false
@@ -1305,6 +1349,19 @@
           ],
           "additionalProperties": false
         },
+        "name": {
+          "type": "string"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ViewOf"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "fallbacks": {
           "type": "array",
           "items": {
@@ -1319,6 +1376,12 @@
         },
         "metrics": {
           "$ref": "#/$defs/Metrics"
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "style": {
           "$ref": "#/$defs/Style"
@@ -1337,9 +1400,12 @@
         "outlines",
         "ports",
         "edges",
+        "name",
+        "of",
         "fallbacks",
         "problems",
         "metrics",
+        "names",
         "style"
       ],
       "additionalProperties": false

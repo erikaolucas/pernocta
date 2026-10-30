@@ -48,13 +48,23 @@ def test_curated_views_draw_what_they_list() -> None:
     assert drawn(MODEL, _view(elements=frozenset({"E-MISSING0"}))) == frozenset()
 
 
+def test_members_of_outlined_instance_roots_take_their_place() -> None:
+    """An instance root drawn as an outline isn't a box: its members that belong nowhere
+    else take its place; a1, also a0's, is drawn through a0."""
+    lone = Element(id="E-10NE0000", name="lone", parents=frozenset({"E-1NSTANCE"}))
+    model = Model(elements={**ELEMENTS, lone.id: lone})
+    outlined = _view(name="root", depth=1, instances=frozenset({"E-1NSTANCE"}))
+    assert drawn(model, outlined) == {"E-SYSTEM00", "E-0THER000", lone.id}
+
+
 def test_depth_below_an_element_or_the_top() -> None:
     one = drawn(MODEL, _view(of="E-SYSTEM00", depth=1))
     assert one == {"E-A0000000", "E-B0000000"}
     two = drawn(MODEL, _view(of="E-SYSTEM00", depth=2))
     assert two == {"E-A0000000", "E-B0000000", "E-A1000000", "E-SHARED00"}
-    # The root view: the top of the model, without instance roots.
-    assert drawn(MODEL, _view(name="root", depth=1)) == {"E-SYSTEM00", "E-0THER000"}
+    # The root view: the top of the model, instance roots too.
+    top = {"E-SYSTEM00", "E-0THER000", "E-1NSTANCE"}
+    assert drawn(MODEL, _view(name="root", depth=1)) == top
     assert drawn(MODEL, _view(of="E-SYSTEM00")) == frozenset()  # depth 0: nothing below
 
 

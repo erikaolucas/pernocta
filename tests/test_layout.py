@@ -238,11 +238,43 @@ def test_laying_out_arranges_clusters(example: api.Session) -> None:
 
 
 def test_layout_quality_holds() -> None:
-    """The thresholds of ADR 0022 §10, from the first measurement (2026-10-28) of
-    tools/elk_yardstick.py on its ten random graphs of 20 boxes: pernocta 94 crossings and
-    112 length outliers, ELK's layered layout 29 and 202. A change that does worse fails."""
+    """The thresholds of ADR 0022 §10, on tools/elk_yardstick.py's ten random graphs of 20
+    boxes. First measured (2026-10-28) at 94 crossings and 112 length outliers, against
+    ELK's 29 and 202; but that harness let each route pass through its own two boxes, and
+    81 segments did. Re-measured (2026-10-29) with every box an obstacle, borders avoided,
+    request-response pairs kept directed and hubs ahead of what only they talk to: 88
+    crossings, 88 outliers, 29 segments along a border, and 116 touches (routes running
+    along each other, or a corner on another). Then with touches priced above crossings,
+    and routes around boxes trying the heights just past each box in the way: 95
+    crossings, 89 outliers, 20 along borders, 48 touches, none through a box. A change that
+    does worse fails."""
     from pernocta.layout.cost import crossings
+    from pernocta.layout.route import _along, _crosses, touches  # pyright: ignore[reportPrivateUsage]
 
-    routes = [laid_out_routes(g) for g in level_graphs(10, 20)]
+    graphs = level_graphs(10, 20)
+    routes = [laid_out_routes(g) for g in graphs]
     assert sum(crossings(r) for r in routes) <= 100
-    assert sum(length_outliers(r) for r in routes) <= 120
+    assert sum(length_outliers(r) for r in routes) <= 95
+    assert sum(touches(r, laid[:i]) for laid in routes for i, r in enumerate(laid)) <= 50
+    through = along = 0
+    for graph, laid in zip(graphs, routes, strict=True):
+        positions = lay_out(graph.sizes, graph.edges).positions
+        rects = [Rect(p.x, p.y, *graph.sizes[k]) for k, p in positions.items()]
+        for points in laid:
+            for a, b in itertools.pairwise(points):
+                through += sum(_crosses(a, b, r) for r in rects)
+                along += sum(_along(a, b, r) for r in rects)
+    assert through == 0
+    assert along <= 22
+
+
+def test_placing_near_neighbours_far_outside() -> None:
+    """Neighbours far above and left of the container: the box goes in its corner."""
+    at, _ = place({"a": Rect(0, 0, 10, 6)}, (10, 6), [Point(-200, -300)])
+    assert at.x >= 0 and at.y >= 0
+
+
+def test_a_request_and_its_response_keep_a_direction() -> None:
+    edges = [("a", "c"), ("b", "c"), ("c", "d"), ("d", "c")]
+    assert is_directed("abcd", edges)
+    assert not is_directed("abc", [("a", "b"), ("b", "c"), ("c", "a")])

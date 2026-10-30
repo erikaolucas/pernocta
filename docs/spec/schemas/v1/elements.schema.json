@@ -267,6 +267,9 @@
           },
           "uniqueItems": true
         },
+        "transient": {
+          "type": "boolean"
+        },
         "attrs": {
           "type": "object",
           "additionalProperties": {

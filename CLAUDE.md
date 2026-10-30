@@ -30,7 +30,7 @@ specifications, regenerate the schemas with
 regenerate theirs with `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
 The web app (`web/`, ADR 0024): `npm ci`, then `npm run check`, `npm test` and `npm run e2e`
 (Playwright, against `pernocta serve`); `npm run dev` proxies the API to `pernocta serve`
-on port 8080.
+on port 8081.
 
 ## Read first
 
@@ -106,6 +106,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   `templates/`, or `pernocta/templates/`). A record follows a template through
   `templates = [{ of = "<owner>:<ID>", root = "E-…" }]`, and conforms when each of its
   intervals lies within its template's. Kinds within a bound use closed-world inclusion:
-  `must` is the meaning a thing has at least, `may` at most.
+  `must` is the meaning a thing has at least, `may` at most. A template's root may mark its instances
+  `transient`, so views don't draw their roots ([ADR 0025](docs/decisions/0025-transient-instances.md)).
 - Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.

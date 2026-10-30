@@ -482,7 +482,9 @@ on; overlaps that stored boxes don't make yet fall back, and the scene's `proble
 why, until the view is laid out again.
 
 - **`scene(view, mode, reveal)`** gives the view computed into positioned shapes, as
-  `{"api": 0, "scene": {…}}`: `view`, `mode` (`centered` or `focused`; the default is
+  `{"api": 0, "scene": {…}}`: `view`, its `name`, `of` (the element it is of, as
+  `{element, path}`, or `null`), `names` (the paths of elements the scene mentions without
+  drawing them: badges' parents and outside ends), `mode` (`centered` or `focused`; the default is
   `centered` for a view of an element), `revision`, and `boxes`, `regions`, `outlines`,
   `ports`, `edges`, `fallbacks`, `problems` and `metrics`, as ADR 0021 §7 lists them, and
   `style`: pixels per grid unit (`grid`), the labels' `font` and `label_size` in pixels,
@@ -493,11 +495,13 @@ why, until the view is laid out again.
   `stored` rectangle relative to its container, its `label`, `kinds`, `icon`
   (`pernocta://icon/{kind}`), `frame`, `collapsed`, `provisional`, `grown`, `revealed`,
   and `badges`: `findings` (counts by severity), `lifecycle_status`, `templates`,
-  `requirements`, `elsewhere` (parents the view doesn't draw, instance roots aside) and
+  `requirements`, `elsewhere` (parents the view doesn't draw, instance roots and the
+  element the view is of aside) and
   `also_in` (a fallback's other parents). Each edge has its `connections` and `count` (a
   bundle has several), `from_port` and `to_port` (`null` at a collapsed place), `route`,
   `dotted` (the range of route points drawn dotted, or `null`) and `end` (`{point,
-  element}` for an end leading outside the view). `reveal` expands the ancestors of these
+  element}` for an end leading outside the view). Each port has its `side` (`left`,
+  `right`, `top` or `bottom`, whichever faces its connections) and `point`. `reveal` expands the ancestors of these
   elements in this scene only.
 - **`enter(ref)`** returns `{view, created, write}`: the element's primary view, or the
   root view (`view:root`) without a `ref`. It creates the view if there is none, with
@@ -579,7 +583,7 @@ The MCP server (phase 2) is a thin layer over a session:
 ## 9. Over HTTP
 
 `pernocta serve` ([ADR 0023](../decisions/0023-ui-server.md), cli.md §5.9) serves the web
-app and this API on `127.0.0.1` (port 8080 by default), from one session whose work runs on
+app and this API on `127.0.0.1` (port 8081 by default), from one session whose work runs on
 one worker thread, a piece at a time.
 
 - **Operations:** `POST /api/v0/<operation>` with `Content-Type: application/json` and the
@@ -617,7 +621,7 @@ one worker thread, a piece at a time.
   by `element`, ports by `port`, outlines by `instance`, edges by their `connections` and
   regions by their `boxes` (lists of IDs). `set` adds items or replaces those with the same
   key, `remove` lists the keys taken away, and `order` lists every key in drawing order.
-  `fallbacks`, `problems`, `metrics` and `style` are sent whole. `pernocta.views.diff.apply`
+  `name`, `of`, `fallbacks`, `problems`, `metrics`, `names` and `style` are sent whole. `pernocta.views.diff.apply`
   applies one, as a client does.
 - **Schemas:** [`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes
   the results and events above, one `$defs` entry each (ADR 0024 §4), from

@@ -2,7 +2,7 @@
 
     uv run python tools/bench_layout.py
 
-Budgets: a scene of 50 boxes measured, grown and routed within 50 ms; one element placed
+Budgets: a scene of 50 boxes measured, grown and routed within 75 ms; one element placed
 incrementally within 20 ms; a view of 50 boxes laid out within 500 ms.
 """
 

@@ -119,8 +119,8 @@ class ModelStore:
         if problems:
             raise LoadError(problems)
 
-        model = Model(**indexed.collections)
-        templates = Model(**template_indexed.collections)
+        model = Model(**indexed.collections)  # pyright: ignore[reportArgumentType] (record stems only)
+        templates = Model(**template_indexed.collections)  # pyright: ignore[reportArgumentType] (record stems only)
         findings = integrity_findings(model, _by_id(indexed.locations))
         # Templates are general on purpose: only definite errors are reported (ADR 0017 §1).
         findings += [

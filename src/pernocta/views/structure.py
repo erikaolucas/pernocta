@@ -17,7 +17,7 @@ from typing import Literal
 
 from pernocta.model.model import Model
 from pernocta.model.records import View
-from pernocta.views import drawn, is_instance_root
+from pernocta.views import drawn
 
 type Place = frozenset[str]
 type Mode = Literal["centered", "focused"]
@@ -46,7 +46,7 @@ class Edge:
     connections: tuple[str, ...]  # one, or a bundle's (ADR 0021 §4), sorted
     source: End
     target: End
-    crosses_frame: bool = False  # centered: runs solid to the frame, dotted beyond
+    crosses_frame: bool = False  # centered: crosses the frame on its way outside
 
     @property
     def bundled(self) -> bool:
@@ -134,15 +134,18 @@ class _Builder:
         collapsed = frozenset(
             b for b in boxes if any(c not in self.boxes for c in model.children(b))
         )
-        # Parents the view doesn't draw, for a badge (ADR 0021 §2); instance roots, hidden on
-        # purpose (ADR 0017 §7), show in the templates badge instead.
+        # Parents the view doesn't draw, for a badge (ADR 0021 §2); instance roots drawn as
+        # outlines show as their outline instead, and the element the view is of is its
+        # context, drawn or not (focused).
         elsewhere = {
             b: tuple(
                 sorted(
                     p
                     for p in model.elements[b].parents
                     if p not in self.boxes
-                    and not (p in model.elements and is_instance_root(model.elements[p]))
+                    and p != self.view.of
+                    and p not in self.view.instances
+                    and p not in model.transient
                 )
             )
             for b in boxes

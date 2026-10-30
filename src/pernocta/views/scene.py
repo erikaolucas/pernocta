@@ -163,8 +163,15 @@ def build_scene(
         }
         for key, parent in sorted(geometry.fallbacks.items())
     ]
+    # Elements the scene names without drawing them: badges' parents and outside ends.
+    mentioned = {e for b in boxes for e in b["badges"].get("elsewhere", [])}
+    mentioned |= {e for b in boxes for e in b["badges"].get("also_in", [])}
+    mentioned |= {e["end"]["element"] for e in edges if e["end"] and e["end"]["element"]}
+    of = view.of if view.of in model.elements else None
     json: Json = {
         "view": view.id,
+        "name": view.name,
+        "of": None if of is None else {"element": of, "path": model.path(of) or of},
         "mode": shape.mode,
         "revision": revision,
         "boxes": boxes,
@@ -175,6 +182,7 @@ def build_scene(
         "fallbacks": fallbacks,
         "problems": list(geometry.problems),
         "metrics": _metrics(shape, geometry),
+        "names": {e: model.path(e) or e for e in sorted(mentioned - set(geometry.rects))},
         "style": STYLE,
     }
     return Scene(view.id, shape.mode, shape, geometry, json)
@@ -216,11 +224,15 @@ def _metrics(shape: Structure, geometry: Geometry) -> Json:
         for i, (points, _) in enumerate(geometry.routes)
         for a, b in itertools.pairwise(points)
     ]
+    boxes = [
+        (i, a, b, min(a.x, b.x), max(a.x, b.x), min(a.y, b.y), max(a.y, b.y))
+        for i, a, b in segments
+    ]
     crossings = sum(
         1
-        for x, (i, a, b) in enumerate(segments)
-        for j, c, d in segments[x + 1 :]
-        if i != j and _cross(a, b, c, d)
+        for x, (i, a, b, x0, x1, y0, y1) in enumerate(boxes)
+        for j, c, d, u0, u1, v0, v1 in boxes[x + 1 :]
+        if i != j and u0 <= x1 and x0 <= u1 and v0 <= y1 and y0 <= v1 and _cross(a, b, c, d)
     )
     lengths = [
         sum(abs(q.x - p.x) + abs(q.y - p.y) for p, q in itertools.pairwise(points))

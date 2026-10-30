@@ -1,6 +1,11 @@
 {
  "old": {
-  "view": "V-GG3FHYXB",
+  "view": "V-DGRTNPK4",
+  "name": "quakelog",
+  "of": {
+   "element": "E-8JRH24SB",
+   "path": "quakelog"
+  },
   "mode": "centered",
   "revision": 2,
   "boxes": [
@@ -10,8 +15,8 @@
     "rect": {
      "x": 0,
      "y": 0,
-     "width": 77,
-     "height": 20
+     "width": 81,
+     "height": 23
     },
     "stored": null,
     "kinds": [
@@ -29,8 +34,8 @@
     "element": "E-4V92381F",
     "label": "sync",
     "rect": {
-     "x": 22,
-     "y": 8,
+     "x": 24,
+     "y": 10,
      "width": 10,
      "height": 8
     },
@@ -64,8 +69,8 @@
     "element": "E-5F97P994",
     "label": "decoder",
     "rect": {
-     "x": 1,
-     "y": 3,
+     "x": 3,
+     "y": 5,
      "width": 11,
      "height": 6
     },
@@ -95,8 +100,8 @@
     "element": "E-C1T3GKQ2",
     "label": "cli",
     "rect": {
-     "x": 1,
-     "y": 11,
+     "x": 3,
+     "y": 13,
      "width": 10,
      "height": 6
     },
@@ -128,8 +133,8 @@
     "element": "E-D70BVZM8",
     "label": "event_store",
     "rect": {
-     "x": 38,
-     "y": 3,
+     "x": 40,
+     "y": 5,
      "width": 14,
      "height": 6
     },
@@ -162,8 +167,8 @@
     "element": "E-X83MCHW3",
     "label": "database",
     "rect": {
-     "x": 64,
-     "y": 3,
+     "x": 66,
+     "y": 5,
      "width": 12,
      "height": 6
     },
@@ -188,8 +193,8 @@
     "element": "E-Z8H0AMQJ",
     "label": "fetcher",
     "rect": {
-     "x": 42,
-     "y": 11,
+     "x": 44,
+     "y": 13,
      "width": 11,
      "height": 8
     },
@@ -228,8 +233,8 @@
     "element": "E-C1T3GKQ2",
     "side": "right",
     "point": {
-     "x": 11,
-     "y": 15
+     "x": 13,
+     "y": 17
     },
     "direction": "produces"
    },
@@ -238,8 +243,8 @@
     "element": "E-C1T3GKQ2",
     "side": "left",
     "point": {
-     "x": 1,
-     "y": 15
+     "x": 3,
+     "y": 18
     },
     "direction": "consumes"
    },
@@ -248,8 +253,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "left",
     "point": {
-     "x": 42,
-     "y": 15
+     "x": 44,
+     "y": 17
     },
     "direction": "consumes"
    },
@@ -258,8 +263,8 @@
     "element": "E-5F97P994",
     "side": "left",
     "point": {
-     "x": 1,
-     "y": 7
+     "x": 3,
+     "y": 10
     },
     "direction": "consumes"
    },
@@ -268,8 +273,8 @@
     "element": "E-D70BVZM8",
     "side": "left",
     "point": {
-     "x": 38,
-     "y": 7
+     "x": 40,
+     "y": 10
     },
     "direction": "consumes"
    },
@@ -278,8 +283,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "left",
     "point": {
-     "x": 42,
-     "y": 17
+     "x": 44,
+     "y": 20
     },
     "direction": "consumes"
    },
@@ -288,8 +293,8 @@
     "element": "E-X83MCHW3",
     "side": "left",
     "point": {
-     "x": 64,
-     "y": 7
+     "x": 66,
+     "y": 10
     },
     "direction": "consumes"
    },
@@ -298,8 +303,8 @@
     "element": "E-4V92381F",
     "side": "right",
     "point": {
-     "x": 32,
-     "y": 12
+     "x": 34,
+     "y": 17
     },
     "direction": "produces"
    },
@@ -308,8 +313,8 @@
     "element": "E-D70BVZM8",
     "side": "right",
     "point": {
-     "x": 52,
-     "y": 7
+     "x": 54,
+     "y": 10
     },
     "direction": "produces"
    },
@@ -318,8 +323,8 @@
     "element": "E-4V92381F",
     "side": "left",
     "point": {
-     "x": 22,
-     "y": 12
+     "x": 24,
+     "y": 17
     },
     "direction": "consumes"
    },
@@ -328,8 +333,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "right",
     "point": {
-     "x": 53,
-     "y": 15
+     "x": 55,
+     "y": 19
     },
     "direction": "produces"
    },
@@ -338,7 +343,7 @@
     "element": "E-4V92381F",
     "side": "right",
     "point": {
-     "x": 32,
+     "x": 34,
      "y": 14
     },
     "direction": "produces"
@@ -359,15 +364,15 @@
     "route": [
      {
       "x": -6,
-      "y": 15
+      "y": 18
      },
      {
-      "x": 0,
-      "y": 15
+      "x": -4,
+      "y": 18
      },
      {
-      "x": 1,
-      "y": 15
+      "x": 3,
+      "y": 18
      }
     ],
     "dotted": [
@@ -377,7 +382,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 15
+      "y": 18
      },
      "element": "E-646PRKZ5"
     }
@@ -395,15 +400,15 @@
     "route": [
      {
       "x": -6,
-      "y": 17
+      "y": 20
      },
      {
-      "x": 0,
-      "y": 17
+      "x": -4,
+      "y": 20
      },
      {
-      "x": 42,
-      "y": 17
+      "x": 44,
+      "y": 20
      }
     ],
     "dotted": [
@@ -413,7 +418,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 17
+      "y": 20
      },
      "element": "E-85SYEMAH"
     }
@@ -431,15 +436,15 @@
     "route": [
      {
       "x": -6,
-      "y": 7
+      "y": 10
      },
      {
-      "x": 0,
-      "y": 7
+      "x": -4,
+      "y": 10
      },
      {
-      "x": 1,
-      "y": 7
+      "x": 3,
+      "y": 10
      }
     ],
     "dotted": [
@@ -449,7 +454,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 7
+      "y": 10
      },
      "element": "E-TD37C3JM"
     }
@@ -467,20 +472,12 @@
     ],
     "route": [
      {
-      "x": 11,
-      "y": 15
+      "x": 13,
+      "y": 17
      },
      {
-      "x": 16,
-      "y": 15
-     },
-     {
-      "x": 16,
-      "y": 12
-     },
-     {
-      "x": 22,
-      "y": 12
+      "x": 24,
+      "y": 17
      }
     ],
     "dotted": null,
@@ -499,20 +496,12 @@
     ],
     "route": [
      {
-      "x": 32,
-      "y": 12
+      "x": 34,
+      "y": 17
      },
      {
-      "x": 37,
-      "y": 12
-     },
-     {
-      "x": 37,
-      "y": 15
-     },
-     {
-      "x": 42,
-      "y": 15
+      "x": 44,
+      "y": 17
      }
     ],
     "dotted": null,
@@ -530,12 +519,12 @@
     ],
     "route": [
      {
-      "x": 52,
-      "y": 7
+      "x": 54,
+      "y": 10
      },
      {
-      "x": 64,
-      "y": 7
+      "x": 66,
+      "y": 10
      }
     ],
     "dotted": null,
@@ -554,16 +543,16 @@
     ],
     "route": [
      {
-      "x": 53,
-      "y": 15
+      "x": 55,
+      "y": 19
      },
      {
-      "x": 77,
-      "y": 15
+      "x": 85,
+      "y": 19
      },
      {
-      "x": 83,
-      "y": 15
+      "x": 87,
+      "y": 19
      }
     ],
     "dotted": [
@@ -572,8 +561,8 @@
     ],
     "end": {
      "point": {
-      "x": 83,
-      "y": 15
+      "x": 87,
+      "y": 19
      },
      "element": "E-85SYEMAH"
     }
@@ -591,20 +580,20 @@
     ],
     "route": [
      {
-      "x": 32,
+      "x": 34,
       "y": 14
      },
      {
-      "x": 35,
+      "x": 37,
       "y": 14
      },
      {
-      "x": 35,
-      "y": 7
+      "x": 37,
+      "y": 10
      },
      {
-      "x": 38,
-      "y": 7
+      "x": 40,
+      "y": 10
      }
     ],
     "dotted": null,
@@ -614,19 +603,24 @@
   "fallbacks": [],
   "problems": [],
   "metrics": {
-   "crossings": 1,
-   "bends": 6,
+   "crossings": 0,
+   "bends": 2,
    "target_length": 12,
-   "longest": 48,
-   "shortest": 7,
+   "longest": 50,
+   "shortest": 9,
    "length_outliers": 2,
-   "area": 1540,
+   "area": 1863,
    "violations": 0,
    "provisional": 0,
    "grown": 0,
    "pushed": 0,
    "directed": [],
    "fallbacks": 0
+  },
+  "names": {
+   "E-646PRKZ5": "operator",
+   "E-85SYEMAH": "usgs_exchange.usgs_event_service",
+   "E-TD37C3JM": "pydantic"
   },
   "style": {
    "grid": 8,
@@ -638,7 +632,7 @@
   }
  },
  "difference": {
-  "view": "V-GG3FHYXB",
+  "view": "V-DGRTNPK4",
   "revision": 3,
   "mode": "centered",
   "full": false,
@@ -648,8 +642,8 @@
      "element": "E-5F97P994",
      "label": "decoder",
      "rect": {
-      "x": 1,
-      "y": 11,
+      "x": 3,
+      "y": 13,
       "width": 11,
       "height": 6
      },
@@ -676,37 +670,13 @@
      }
     },
     {
-     "element": "E-6354312M",
-     "label": "parser",
-     "rect": {
-      "x": 1,
-      "y": 3,
-      "width": 10,
-      "height": 6
-     },
-     "stored": {
-      "x": 0,
-      "y": 0,
-      "width": 10,
-      "height": 6
-     },
-     "kinds": [],
-     "icon": null,
-     "frame": false,
-     "collapsed": false,
-     "provisional": false,
-     "grown": false,
-     "revealed": false,
-     "badges": {}
-    },
-    {
      "element": "E-8JRH24SB",
      "label": "quakelog",
      "rect": {
       "x": 0,
       "y": 0,
-      "width": 77,
-      "height": 26
+      "width": 81,
+      "height": 29
      },
      "stored": null,
      "kinds": [
@@ -724,8 +694,8 @@
      "element": "E-C1T3GKQ2",
      "label": "cli",
      "rect": {
-      "x": 1,
-      "y": 19,
+      "x": 3,
+      "y": 21,
       "width": 10,
       "height": 6
      },
@@ -752,6 +722,30 @@
        "custom:E-6Q2CA7KX"
       ]
      }
+    },
+    {
+     "element": "E-E1TGZCSX",
+     "label": "parser",
+     "rect": {
+      "x": 3,
+      "y": 5,
+      "width": 10,
+      "height": 6
+     },
+     "stored": {
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 6
+     },
+     "kinds": [],
+     "icon": null,
+     "frame": false,
+     "collapsed": false,
+     "provisional": false,
+     "grown": false,
+     "revealed": false,
+     "badges": {}
     }
    ],
    "remove": [],
@@ -759,9 +753,9 @@
     "E-8JRH24SB",
     "E-4V92381F",
     "E-5F97P994",
-    "E-6354312M",
     "E-C1T3GKQ2",
     "E-D70BVZM8",
+    "E-E1TGZCSX",
     "E-X83MCHW3",
     "E-Z8H0AMQJ"
    ]
@@ -773,8 +767,8 @@
      "element": "E-C1T3GKQ2",
      "side": "right",
      "point": {
-      "x": 11,
-      "y": 23
+      "x": 13,
+      "y": 25
      },
      "direction": "produces"
     },
@@ -783,8 +777,8 @@
      "element": "E-C1T3GKQ2",
      "side": "left",
      "point": {
-      "x": 1,
-      "y": 23
+      "x": 3,
+      "y": 26
      },
      "direction": "consumes"
     },
@@ -793,16 +787,112 @@
      "element": "E-5F97P994",
      "side": "left",
      "point": {
-      "x": 1,
-      "y": 15
+      "x": 3,
+      "y": 18
      },
      "direction": "consumes"
+    },
+    {
+     "port": "P-RWHRNVST",
+     "element": "E-4V92381F",
+     "side": "left",
+     "point": {
+      "x": 24,
+      "y": 16
+     },
+     "direction": "consumes"
+    },
+    {
+     "port": "P-Y8PM16W5",
+     "element": "E-4V92381F",
+     "side": "right",
+     "point": {
+      "x": 34,
+      "y": 15
+     },
+     "direction": "produces"
     }
    ],
    "remove": []
   },
   "edges": {
    "set": [
+    {
+     "connections": [
+      "C-2CVHS08P"
+     ],
+     "count": 1,
+     "from_port": null,
+     "to_port": "P-DN10B1JQ",
+     "kinds": [
+      "data"
+     ],
+     "route": [
+      {
+       "x": -6,
+       "y": 28
+      },
+      {
+       "x": -4,
+       "y": 28
+      },
+      {
+       "x": 22,
+       "y": 28
+      },
+      {
+       "x": 22,
+       "y": 20
+      },
+      {
+       "x": 44,
+       "y": 20
+      }
+     ],
+     "dotted": [
+      0,
+      1
+     ],
+     "end": {
+      "point": {
+       "x": -6,
+       "y": 28
+      },
+      "element": "E-85SYEMAH"
+     }
+    },
+    {
+     "connections": [
+      "C-E1KWA3JN"
+     ],
+     "count": 1,
+     "from_port": "P-Y8PM16W5",
+     "to_port": "P-CMXG6N28",
+     "kinds": [
+      "data",
+      "trigger"
+     ],
+     "route": [
+      {
+       "x": 34,
+       "y": 15
+      },
+      {
+       "x": 37,
+       "y": 15
+      },
+      {
+       "x": 37,
+       "y": 10
+      },
+      {
+       "x": 40,
+       "y": 10
+      }
+     ],
+     "dotted": null,
+     "end": null
+    },
     {
      "connections": [
       "C-HARJE8BY"
@@ -817,15 +907,15 @@
      "route": [
       {
        "x": -6,
-       "y": 23
+       "y": 26
       },
       {
-       "x": 0,
-       "y": 23
+       "x": -4,
+       "y": 26
       },
       {
-       "x": 1,
-       "y": 23
+       "x": 3,
+       "y": 26
       }
      ],
      "dotted": [
@@ -835,7 +925,7 @@
      "end": {
       "point": {
        "x": -6,
-       "y": 23
+       "y": 26
       },
       "element": "E-646PRKZ5"
      }
@@ -853,15 +943,15 @@
      "route": [
       {
        "x": -6,
-       "y": 15
+       "y": 18
       },
       {
-       "x": 0,
-       "y": 15
+       "x": -4,
+       "y": 18
       },
       {
-       "x": 1,
-       "y": 15
+       "x": 3,
+       "y": 18
       }
      ],
      "dotted": [
@@ -871,7 +961,7 @@
      "end": {
       "point": {
        "x": -6,
-       "y": 15
+       "y": 18
       },
       "element": "E-TD37C3JM"
      }
@@ -889,28 +979,20 @@
      ],
      "route": [
       {
-       "x": 11,
-       "y": 23
+       "x": 13,
+       "y": 25
       },
       {
-       "x": 12,
-       "y": 23
+       "x": 18,
+       "y": 25
       },
       {
-       "x": 12,
-       "y": 17
+       "x": 18,
+       "y": 16
       },
       {
-       "x": 21,
-       "y": 17
-      },
-      {
-       "x": 21,
-       "y": 12
-      },
-      {
-       "x": 22,
-       "y": 12
+       "x": 24,
+       "y": 16
       }
      ],
      "dotted": null,
@@ -927,22 +1009,32 @@
    "set": [],
    "remove": []
   },
+  "name": "quakelog",
+  "of": {
+   "element": "E-8JRH24SB",
+   "path": "quakelog"
+  },
   "fallbacks": [],
   "problems": [],
   "metrics": {
-   "crossings": 1,
-   "bends": 8,
+   "crossings": 0,
+   "bends": 6,
    "target_length": 12,
-   "longest": 48,
-   "shortest": 7,
+   "longest": 58,
+   "shortest": 9,
    "length_outliers": 2,
-   "area": 2002,
+   "area": 2349,
    "violations": 0,
    "provisional": 0,
    "grown": 0,
    "pushed": 0,
    "directed": [],
    "fallbacks": 0
+  },
+  "names": {
+   "E-646PRKZ5": "operator",
+   "E-85SYEMAH": "usgs_exchange.usgs_event_service",
+   "E-TD37C3JM": "pydantic"
   },
   "style": {
    "grid": 8,
@@ -954,7 +1046,12 @@
   }
  },
  "new": {
-  "view": "V-GG3FHYXB",
+  "view": "V-DGRTNPK4",
+  "name": "quakelog",
+  "of": {
+   "element": "E-8JRH24SB",
+   "path": "quakelog"
+  },
   "mode": "centered",
   "revision": 3,
   "boxes": [
@@ -964,8 +1061,8 @@
     "rect": {
      "x": 0,
      "y": 0,
-     "width": 77,
-     "height": 26
+     "width": 81,
+     "height": 29
     },
     "stored": null,
     "kinds": [
@@ -983,8 +1080,8 @@
     "element": "E-4V92381F",
     "label": "sync",
     "rect": {
-     "x": 22,
-     "y": 8,
+     "x": 24,
+     "y": 10,
      "width": 10,
      "height": 8
     },
@@ -1018,8 +1115,8 @@
     "element": "E-5F97P994",
     "label": "decoder",
     "rect": {
-     "x": 1,
-     "y": 11,
+     "x": 3,
+     "y": 13,
      "width": 11,
      "height": 6
     },
@@ -1046,35 +1143,11 @@
     }
    },
    {
-    "element": "E-6354312M",
-    "label": "parser",
-    "rect": {
-     "x": 1,
-     "y": 3,
-     "width": 10,
-     "height": 6
-    },
-    "stored": {
-     "x": 0,
-     "y": 0,
-     "width": 10,
-     "height": 6
-    },
-    "kinds": [],
-    "icon": null,
-    "frame": false,
-    "collapsed": false,
-    "provisional": false,
-    "grown": false,
-    "revealed": false,
-    "badges": {}
-   },
-   {
     "element": "E-C1T3GKQ2",
     "label": "cli",
     "rect": {
-     "x": 1,
-     "y": 19,
+     "x": 3,
+     "y": 21,
      "width": 10,
      "height": 6
     },
@@ -1106,8 +1179,8 @@
     "element": "E-D70BVZM8",
     "label": "event_store",
     "rect": {
-     "x": 38,
-     "y": 3,
+     "x": 40,
+     "y": 5,
      "width": 14,
      "height": 6
     },
@@ -1137,11 +1210,35 @@
     }
    },
    {
+    "element": "E-E1TGZCSX",
+    "label": "parser",
+    "rect": {
+     "x": 3,
+     "y": 5,
+     "width": 10,
+     "height": 6
+    },
+    "stored": {
+     "x": 0,
+     "y": 0,
+     "width": 10,
+     "height": 6
+    },
+    "kinds": [],
+    "icon": null,
+    "frame": false,
+    "collapsed": false,
+    "provisional": false,
+    "grown": false,
+    "revealed": false,
+    "badges": {}
+   },
+   {
     "element": "E-X83MCHW3",
     "label": "database",
     "rect": {
-     "x": 64,
-     "y": 3,
+     "x": 66,
+     "y": 5,
      "width": 12,
      "height": 6
     },
@@ -1166,8 +1263,8 @@
     "element": "E-Z8H0AMQJ",
     "label": "fetcher",
     "rect": {
-     "x": 42,
-     "y": 11,
+     "x": 44,
+     "y": 13,
      "width": 11,
      "height": 8
     },
@@ -1206,8 +1303,8 @@
     "element": "E-C1T3GKQ2",
     "side": "right",
     "point": {
-     "x": 11,
-     "y": 23
+     "x": 13,
+     "y": 25
     },
     "direction": "produces"
    },
@@ -1216,8 +1313,8 @@
     "element": "E-C1T3GKQ2",
     "side": "left",
     "point": {
-     "x": 1,
-     "y": 23
+     "x": 3,
+     "y": 26
     },
     "direction": "consumes"
    },
@@ -1226,8 +1323,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "left",
     "point": {
-     "x": 42,
-     "y": 15
+     "x": 44,
+     "y": 17
     },
     "direction": "consumes"
    },
@@ -1236,8 +1333,8 @@
     "element": "E-5F97P994",
     "side": "left",
     "point": {
-     "x": 1,
-     "y": 15
+     "x": 3,
+     "y": 18
     },
     "direction": "consumes"
    },
@@ -1246,8 +1343,8 @@
     "element": "E-D70BVZM8",
     "side": "left",
     "point": {
-     "x": 38,
-     "y": 7
+     "x": 40,
+     "y": 10
     },
     "direction": "consumes"
    },
@@ -1256,8 +1353,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "left",
     "point": {
-     "x": 42,
-     "y": 17
+     "x": 44,
+     "y": 20
     },
     "direction": "consumes"
    },
@@ -1266,8 +1363,8 @@
     "element": "E-X83MCHW3",
     "side": "left",
     "point": {
-     "x": 64,
-     "y": 7
+     "x": 66,
+     "y": 10
     },
     "direction": "consumes"
    },
@@ -1276,8 +1373,8 @@
     "element": "E-4V92381F",
     "side": "right",
     "point": {
-     "x": 32,
-     "y": 12
+     "x": 34,
+     "y": 17
     },
     "direction": "produces"
    },
@@ -1286,8 +1383,8 @@
     "element": "E-D70BVZM8",
     "side": "right",
     "point": {
-     "x": 52,
-     "y": 7
+     "x": 54,
+     "y": 10
     },
     "direction": "produces"
    },
@@ -1296,8 +1393,8 @@
     "element": "E-4V92381F",
     "side": "left",
     "point": {
-     "x": 22,
-     "y": 12
+     "x": 24,
+     "y": 16
     },
     "direction": "consumes"
    },
@@ -1306,8 +1403,8 @@
     "element": "E-Z8H0AMQJ",
     "side": "right",
     "point": {
-     "x": 53,
-     "y": 15
+     "x": 55,
+     "y": 19
     },
     "direction": "produces"
    },
@@ -1316,8 +1413,8 @@
     "element": "E-4V92381F",
     "side": "right",
     "point": {
-     "x": 32,
-     "y": 14
+     "x": 34,
+     "y": 15
     },
     "direction": "produces"
    }
@@ -1337,15 +1434,15 @@
     "route": [
      {
       "x": -6,
-      "y": 23
+      "y": 26
      },
      {
-      "x": 0,
-      "y": 23
+      "x": -4,
+      "y": 26
      },
      {
-      "x": 1,
-      "y": 23
+      "x": 3,
+      "y": 26
      }
     ],
     "dotted": [
@@ -1355,7 +1452,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 23
+      "y": 26
      },
      "element": "E-646PRKZ5"
     }
@@ -1373,15 +1470,23 @@
     "route": [
      {
       "x": -6,
-      "y": 17
+      "y": 28
      },
      {
-      "x": 0,
-      "y": 17
+      "x": -4,
+      "y": 28
      },
      {
-      "x": 42,
-      "y": 17
+      "x": 22,
+      "y": 28
+     },
+     {
+      "x": 22,
+      "y": 20
+     },
+     {
+      "x": 44,
+      "y": 20
      }
     ],
     "dotted": [
@@ -1391,7 +1496,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 17
+      "y": 28
      },
      "element": "E-85SYEMAH"
     }
@@ -1409,15 +1514,15 @@
     "route": [
      {
       "x": -6,
-      "y": 15
+      "y": 18
      },
      {
-      "x": 0,
-      "y": 15
+      "x": -4,
+      "y": 18
      },
      {
-      "x": 1,
-      "y": 15
+      "x": 3,
+      "y": 18
      }
     ],
     "dotted": [
@@ -1427,7 +1532,7 @@
     "end": {
      "point": {
       "x": -6,
-      "y": 15
+      "y": 18
      },
      "element": "E-TD37C3JM"
     }
@@ -1445,28 +1550,20 @@
     ],
     "route": [
      {
-      "x": 11,
-      "y": 23
+      "x": 13,
+      "y": 25
      },
      {
-      "x": 12,
-      "y": 23
+      "x": 18,
+      "y": 25
      },
      {
-      "x": 12,
-      "y": 17
+      "x": 18,
+      "y": 16
      },
      {
-      "x": 21,
-      "y": 17
-     },
-     {
-      "x": 21,
-      "y": 12
-     },
-     {
-      "x": 22,
-      "y": 12
+      "x": 24,
+      "y": 16
      }
     ],
     "dotted": null,
@@ -1485,20 +1582,12 @@
     ],
     "route": [
      {
-      "x": 32,
-      "y": 12
+      "x": 34,
+      "y": 17
      },
      {
-      "x": 37,
-      "y": 12
-     },
-     {
-      "x": 37,
-      "y": 15
-     },
-     {
-      "x": 42,
-      "y": 15
+      "x": 44,
+      "y": 17
      }
     ],
     "dotted": null,
@@ -1516,12 +1605,12 @@
     ],
     "route": [
      {
-      "x": 52,
-      "y": 7
+      "x": 54,
+      "y": 10
      },
      {
-      "x": 64,
-      "y": 7
+      "x": 66,
+      "y": 10
      }
     ],
     "dotted": null,
@@ -1540,16 +1629,16 @@
     ],
     "route": [
      {
-      "x": 53,
-      "y": 15
+      "x": 55,
+      "y": 19
      },
      {
-      "x": 77,
-      "y": 15
+      "x": 85,
+      "y": 19
      },
      {
-      "x": 83,
-      "y": 15
+      "x": 87,
+      "y": 19
      }
     ],
     "dotted": [
@@ -1558,8 +1647,8 @@
     ],
     "end": {
      "point": {
-      "x": 83,
-      "y": 15
+      "x": 87,
+      "y": 19
      },
      "element": "E-85SYEMAH"
     }
@@ -1577,20 +1666,20 @@
     ],
     "route": [
      {
-      "x": 32,
-      "y": 14
+      "x": 34,
+      "y": 15
      },
      {
-      "x": 35,
-      "y": 14
+      "x": 37,
+      "y": 15
      },
      {
-      "x": 35,
-      "y": 7
+      "x": 37,
+      "y": 10
      },
      {
-      "x": 38,
-      "y": 7
+      "x": 40,
+      "y": 10
      }
     ],
     "dotted": null,
@@ -1600,19 +1689,24 @@
   "fallbacks": [],
   "problems": [],
   "metrics": {
-   "crossings": 1,
-   "bends": 8,
+   "crossings": 0,
+   "bends": 6,
    "target_length": 12,
-   "longest": 48,
-   "shortest": 7,
+   "longest": 58,
+   "shortest": 9,
    "length_outliers": 2,
-   "area": 2002,
+   "area": 2349,
    "violations": 0,
    "provisional": 0,
    "grown": 0,
    "pushed": 0,
    "directed": [],
    "fallbacks": 0
+  },
+  "names": {
+   "E-646PRKZ5": "operator",
+   "E-85SYEMAH": "usgs_exchange.usgs_event_service",
+   "E-TD37C3JM": "pydantic"
   },
   "style": {
    "grid": 8,

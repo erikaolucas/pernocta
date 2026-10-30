@@ -47,9 +47,15 @@ def feedback_edges(nodes: Sequence[str], edges: Sequence[tuple[str, str]]) -> se
                     alive -= out_edges[node]
                     changed = True
         if remaining:
+            # The most outgoing over incoming edges goes next; between equals, the one with
+            # more edges in all, so that a hub comes before what only it talks to (a
+            # service answering its requests goes after it, level with it).
             node = max(
                 sorted(remaining),
-                key=lambda n: degree(n, out_edges) - degree(n, in_edges),
+                key=lambda n: (
+                    degree(n, out_edges) - degree(n, in_edges),
+                    len(out_edges[n]) + len(in_edges[n]),
+                ),
             )
             first.append(node)
             remaining.discard(node)
@@ -59,11 +65,15 @@ def feedback_edges(nodes: Sequence[str], edges: Sequence[tuple[str, str]]) -> se
 
 
 def is_directed(nodes: Sequence[str], edges: Sequence[tuple[str, str]]) -> bool:
-    """Whether a level has a direction worth laying out left to right (ADR 0022 §5)."""
+    """Whether a level has a direction worth laying out left to right (ADR 0022 §5). An
+    edge reversed against the flow counts against it, unless its opposite is an edge too:
+    a request and its response are a pair, not a cycle in the flow."""
     proper = [e for e in edges if e[0] != e[1]]
     if not proper:
         return False
-    return Fraction(len(feedback_edges(nodes, proper)), len(proper)) <= DIRECTED_SHARE
+    pairs = set(proper)
+    against = [i for i in feedback_edges(nodes, proper) if proper[i][::-1] not in pairs]
+    return Fraction(len(against), len(proper)) <= DIRECTED_SHARE
 
 
 def layers(
@@ -180,42 +190,37 @@ def _by_barycentre(row: list[str], fixed: list[str], links: list[tuple[str, str]
 
 def _transpose(rows: list[list[str]], links: list[tuple[str, str]]) -> None:
     """Swaps neighbours within a layer while that removes crossings (the transpose
-    heuristic), first to last, until no swap helps. Only the gaps beside a layer change
-    when it is reordered, so only theirs are counted."""
+    heuristic), first to last, until no swap helps. Swapping two neighbours changes only the
+    crossings between their own links, on each side, so only those are counted: the same
+    decision as recounting the gaps beside the layer, in a fraction of the time."""
     layer_of = {node: n for n, row in enumerate(rows) for node in row}
     where = {node: j for row in rows for j, node in enumerate(row)}
-    gaps: defaultdict[int, list[tuple[str, str]]] = defaultdict(list)
+    above: defaultdict[str, list[str]] = defaultdict(list)  # neighbours in the layer before
+    below: defaultdict[str, list[str]] = defaultdict(list)  # and in the layer after
     for a, b in links:
-        low = min(layer_of[a], layer_of[b])
-        gaps[low].append((a, b) if layer_of[a] == low else (b, a))
+        low, high = (a, b) if layer_of[a] < layer_of[b] else (b, a)
+        below[low].append(high)
+        above[high].append(low)
 
-    def count(pairs: list[tuple[str, str]]) -> int:
-        ends = [(where[a], where[b]) for a, b in pairs]
-        return sum(
-            1
-            for x, (a1, b1) in enumerate(ends)
-            for a2, b2 in ends[x + 1 :]
-            if (a1 - a2) * (b1 - b2) < 0
-        )
-
-    def beside(n: int) -> int:
-        return count(gaps.get(n - 1, [])) + count(gaps.get(n, []))
+    def crossings(left: str, right: str) -> int:
+        """Crossings between the two nodes' links while `left` is left of `right`."""
+        found = 0
+        for side in (above, below):
+            theirs = [where[q] for q in side.get(right, ())]
+            if theirs:
+                found += sum(1 for p in side.get(left, ()) for q in theirs if where[p] > q)
+        return found
 
     improved = True
     while improved:
         improved = False
-        for n, row in enumerate(rows):
-            if not gaps.get(n - 1) and not gaps.get(n):
-                continue
+        for row in rows:
             for i in range(len(row) - 1):
-                before = beside(n)
-                row[i], row[i + 1] = row[i + 1], row[i]
-                where[row[i]], where[row[i + 1]] = i, i + 1
-                if beside(n) < before:
+                u, v = row[i], row[i + 1]
+                if crossings(v, u) < crossings(u, v):
+                    row[i], row[i + 1] = v, u
+                    where[u], where[v] = i + 1, i
                     improved = True
-                else:
-                    row[i], row[i + 1] = row[i + 1], row[i]
-                    where[row[i]], where[row[i + 1]] = i, i + 1
 
 
 def _crossings(rows: list[list[str]], links: list[tuple[str, str]]) -> int:

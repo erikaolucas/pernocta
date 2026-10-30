@@ -279,6 +279,23 @@ The CLI gets `view add|edit|remove|show`, where `show` prints the scene as JSON.
   boxes stored before they could be arranged (by phase 3's stand-in layout) fall back,
   with the reason, until they are.
 
+## Revised in slice 4, step 4b.1 (2026-10-29, project owner's review)
+
+- **Instance roots are drawn like any element, unless transient** (§1, rule 5 removed;
+  project owner's review; transient instances: [ADR 0025](0025-transient-instances.md)): hiding them left the spec example's root view without `usgs_exchange` and its
+  `usgs_event_service`. A view still hides one through `hidden`, or draws it as an outline
+  through `instances`; an outlined root doesn't use up a level of depth, its members that
+  belong nowhere else taking its place. The `elsewhere` badge leaves out outlined roots
+  only. Views now draw the instances of connection templates too, which in the spec
+  example's `quakelog` makes a cluster of three (`cli_sync`, `sync_fetcher`,
+  `sync_event_store`, all sharing `sync`).
+- **Connections to what a view doesn't draw are solid,** with only a short dotted run
+  (2 grid units) next to their end node, in centered and focused views alike (§4): the
+  dots mark the end, not the whole way there. They leave the frame (or what is drawn)
+  straight, and never bend outside it (ADR 0022, "Revised in slice 4").
+- **The element a view is of is never an `elsewhere` parent** in it: in a focused view,
+  every box would otherwise carry it.
+
 ## Decided (2026-10-27, project owner)
 
 1. **Each element has one primary view,** which entering always opens; other views of it

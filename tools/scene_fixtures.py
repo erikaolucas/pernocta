@@ -47,12 +47,7 @@ def _cluster(session: api.Session, view: str) -> None:
 
 
 def _remove(session: api.Session, view: str) -> None:
-    child = next(
-        b["element"]
-        for b in session.scene(view, "centered").scene["boxes"]
-        if not b["frame"] and session.get(b["element"]).record.get("parents")
-    )
-    session.remove(child, PERSON)
+    session.remove("quakelog.decoder", PERSON)
 
 
 def _move(session: api.Session, view: str) -> None:

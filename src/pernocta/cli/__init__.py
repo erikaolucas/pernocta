@@ -945,7 +945,7 @@ def view_layout(options: _Options, ref: str, elements: tuple[str, ...], output: 
 
 
 @main.command()
-@click.option("--port", default=8080, show_default=True, type=click.IntRange(1, 65535))
+@click.option("--port", default=8081, show_default=True, type=click.IntRange(1, 65535))
 @click.option("--open", "open_browser", is_flag=True, help="Open the web app in a browser.")
 @click.pass_obj
 def serve(options: _Options, port: int, open_browser: bool) -> None:

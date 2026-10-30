@@ -207,3 +207,39 @@ drawing.
   Firefox.
 - `npm audit` reports one low-severity advisory in `deepmerge`, used by Svelte's Vite plugin
   at build time only, with no fix yet; it doesn't reach the bundle.
+
+## Added on implementation (4b.1, 2026-10-29)
+
+- **Scenes name their view and its element** (`name`, `of`) and the elements they mention
+  without drawing them (`names`, their paths), so breadcrumbs, badges and end nodes need
+  no further calls. A focused view's own element is no longer an "elsewhere" parent of
+  every box in it.
+- **Navigation is the browser's history:** each view and mode is a hash route, so Back,
+  links and reloads work as they do anywhere; the selection replaces its entry instead of
+  adding one.
+- **The wheel zooms** about the pointer, and Ctrl+wheel is left to the browser (project
+  owner, 2026-10-29); dragging pans. **Moving the view is always continuous:** held arrow
+  keys pan and held `+` and `−` zoom at a steady rate, a tap glides briefly, and the zoom
+  buttons and Fit animate. **The drawing can't be moved off screen:** at least 48 pixels
+  of it stay in view. A view is fitted once, at 100% at most, when first drawn; later
+  scenes of it keep the viewport.
+- **Escape** closes the help, else clears the selection, else goes up a view.
+- **The revision** is in the status's tooltip, not shown: it counts the versions of the
+  project the server has seen since it started (api.md §4.13), which confused more than it
+  told. The status keeps its state when a view opens a new stream, rather than flickering
+  through "connecting".
+- **The default port is 8081** (project owner, 2026-10-29).
+- **Double-clicking an end node enters the element it stands for** (ADR 0021 §4 left its
+  behaviour to slice 4); to be confirmed in the owner's test.
+- **Drawn in layers:** box fills, regions, outlines, then borders, labels, icons and
+  badges, then edges and ports, so overlapping parents show both borders. Badges are
+  marks of at most two characters in fixed slots, with the full text as a tooltip
+  (`core/badges.ts`); collapsed boxes are drawn as a stack.
+- **Budgets,** as Playwright tests in Chromium with the CPU throttled four times: the
+  first scene of the spec example in under 300 ms (budget 1 s); panning a 300-box view
+  (an arrow key held) at 60 frames a second, the display's rate (budget 30), and zooming
+  it at about 57, measured but not budgeted. The bundle is 24 KB compressed.
+- **Drawing real views exposed layout problems,** fixed in the core: routes through their
+  own boxes and along borders, and views of 300 elements taking minutes (ADR 0022,
+  "Revised in slice 4").
+- **The owner's test script** is [docs/testing/4b.1-viewer.md](../testing/4b.1-viewer.md).

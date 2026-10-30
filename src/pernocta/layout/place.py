@@ -77,9 +77,10 @@ def place(
     width, height = size
     if neighbours:
         n = len(neighbours)
+        # Clamped into the container: neighbours elsewhere may lie far above or left of it.
         target = Point(
-            sum(p.x for p in neighbours) // n - width // 2,
-            sum(p.y for p in neighbours) // n - height // 2,
+            max(0, sum(p.x for p in neighbours) // n - width // 2),
+            max(0, sum(p.y for p in neighbours) // n - height // 2),
         )
     elif rects:
         target = Point(around(list(rects.values())).right + GAP, 0)

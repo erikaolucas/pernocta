@@ -203,6 +203,7 @@ ELEMENT = RecordSpec(
         FieldSpec("binds", SetOf(BINDING), default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
         _templates("E"),
+        FieldSpec("transient", Boolean()),
     ),
     dotted=(ATTRS,),
 )

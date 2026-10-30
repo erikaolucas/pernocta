@@ -15,9 +15,17 @@ export const transport: Transport = async (operation, params) => {
   return { status: response.status, body: await response.json().catch(() => null) };
 };
 
+export type Connection = "connecting" | "live" | "reconnecting";
+
 /** Opens the stream at `path`; the browser reconnects by itself. Returns a closer. */
-export function listen(path: string, receive: (event: ServerEvent) => void): () => void {
+export function listen(
+  path: string,
+  receive: (event: ServerEvent) => void,
+  status: (connection: Connection) => void = () => undefined,
+): () => void {
   const source = new EventSource(new URL(path, API_BASE));
+  source.addEventListener("open", () => status("live"));
+  source.addEventListener("error", () => status("reconnecting"));
   for (const name of ["revision", "scene"]) {
     source.addEventListener(name, (message) => {
       const event = parseEvent(name, (message as MessageEvent<string>).data);

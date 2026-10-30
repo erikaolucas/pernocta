@@ -61,10 +61,13 @@ def arrange(
     groups: Sequence[frozenset[str]],
     own_sizes: Mapping[str, tuple[int, int]],
     group_sizes: Mapping[frozenset[str], tuple[int, int]],
+    room: tuple[int, int, int] = (PADDING, HEADER, PADDING),
 ) -> Arranged:
     """An arrangement of `members` in which each of `groups` (sets of two or more members
     that share descendants) has a cell of its own: the one with the fewest overlaps no
-    group asked for, ties by search order. Clusters above `LARGEST` aren't searched."""
+    group asked for, ties by search order. Clusters above `LARGEST` aren't searched.
+    `room` is how far a box's own contents keep from its sides, its top and its bottom,
+    as the caller places them."""
     boxes = sorted(members)
     k = len(boxes)
     if k < 2 or k > LARGEST:
@@ -114,7 +117,7 @@ def arrange(
     if found is None:
         return Arranged(None, complete)
     _, _, _, x_order, y_order = found
-    sized = _sized(boxes, wanted, x_order, y_order, own_sizes, group_sizes)
+    sized = _sized(boxes, wanted, x_order, y_order, own_sizes, group_sizes, room)
     return Arranged(sized, complete)
 
 
@@ -221,7 +224,9 @@ def _sized(
     y_order: Order,
     own_sizes: Mapping[str, tuple[int, int]],
     group_sizes: Mapping[frozenset[str], tuple[int, int]],
+    room: tuple[int, int, int] = (PADDING, HEADER, PADDING),
 ) -> Arrangement:
+    side, top, bottom = room
     k = len(boxes)
     covers = _covers(k, x_order, y_order)
     widths = [MIN_SLAB] * (2 * k - 1)
@@ -231,8 +236,8 @@ def _sized(
     for i, box in enumerate(boxes):
         width, height = own_sizes.get(box, (0, 0))
         sx, sy = x_start[i], y_start[i]
-        widths[sx] = max(widths[sx], width + 2 * PADDING)
-        heights[sy] = max(heights[sy], HEADER + height + PADDING)
+        widths[sx] = max(widths[sx], width + 2 * side)
+        heights[sy] = max(heights[sy], top + height + bottom)
     placed: dict[frozenset[int], tuple[int, int]] = {}
     for group in wanted:
         cell = min(c for c, cover in covers.items() if cover == group)
@@ -249,7 +254,7 @@ def _sized(
         x0, x1 = x_at[x_order.index((i, 0))], x_at[x_order.index((i, 1))]
         y0, y1 = y_at[y_order.index((i, 0))], y_at[y_order.index((i, 1))]
         rects[box] = Rect(x0, y0, x1 - x0, y1 - y0)
-        own[box] = Point(x0 + PADDING, y0 + HEADER)
+        own[box] = Point(x0 + side, y0 + top)
     shared = {
         frozenset(boxes[i] for i in group): Point(x_at[cell[0]] + PADDING, y_at[cell[1]] + PADDING)
         for group, cell in placed.items()

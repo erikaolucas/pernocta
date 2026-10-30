@@ -1,7 +1,7 @@
 # Phase 3: The GUI
 
 **Status:** planned (2026-10-27, project owner; revised the same day: Euler containment,
-centering and focusing, curated views, no graph libraries, Svelte; localhost:8080);
+centering and focusing, curated views, no graph libraries, Svelte; localhost:8081);
 not started. · **Depends on:** slices 1
 and 2 (the core, the CLI, authoring, reading code) · **Overlaps:** phase 2, whose MCP
 server, SCIP, integrations and measurement continue alongside or after it · **Feeds:**
@@ -314,7 +314,7 @@ JSON-RPC over a WebSocket, and aiohttp. *Done (2026-10-28):* `src/pernocta/serve
 `pernocta serve`, scene differences in `views/diff.py`; api.md §9.
 
 `pernocta serve [--port <n>] [--open]` serves the web app and the API to it, on
-`localhost:8080` by default (project owner).
+`localhost:8081` by default (project owner; 8080 until 2026-10-29).
 
 - **Protocol:** JSON-RPC 2.0 over a WebSocket. Methods are the API's operations, one for
   one (P6), plus `scene`, `place`, `layout` and `subscribe`; notifications carry
@@ -389,7 +389,10 @@ of testing by the owner (ADR 0024 §10).
 - **4b.1 Viewer.** Open a project and its views, draw a scene, pan and zoom, enter (center)
   an element by click or hotkey and go back, reach the focused view; revisions redraw the
   scene through differences, without moving pinned elements. *Owner tests:* legibility,
-  the look of regions, routes and badges, and speed on low-end hardware.
+  the look of regions, routes and badges, and speed on low-end hardware. *Done
+  (2026-10-29),* waiting for the owner's test
+  ([docs/testing/4b.1-viewer.md](../testing/4b.1-viewer.md)); ADR 0024 and ADR 0022 record
+  what changed.
 - **4b.2 Inspect.** Select a record to see what `get` gives: kinds, ports and connections,
   `templates`, requirements (rendered on the server, with their sections), code locations
   (opened through a link template), and the findings on it. A findings panel, filtered as
@@ -446,7 +449,7 @@ The exit criteria below.
    box's rectangle, which the layout chooses ([ADR 0022](../decisions/0022-layout.md)).
 7. **Moving a parent that shares children moves its whole cluster.**
 8. **ELK** serves as a development-only yardstick for layouts.
-9. **The server** runs on the same machine as the browser, on `localhost:8080`; serving
+9. **The server** runs on the same machine as the browser, on `localhost:8081` (8080 until the owner changed it, 2026-10-29); serving
    pernocta as a standard web app comes later.
 10. **The web app uses Svelte 5.**
 11. **The MCP server** comes after this phase.
@@ -462,6 +465,10 @@ The exit criteria below.
    the server; the core and the UI server share one.
 6. **Requirements' Markdown is rendered on the server;** the client has as little
    JavaScript and TypeScript as possible.
+7. **Instance roots are drawn, unless their template marks them transient**
+   ([ADR 0025](../decisions/0025-transient-instances.md)), as for consumer-producer pairs.
+8. **The scene budget is 75 ms** for 50 boxes (ADR 0022 §8), from 50, for the refining
+   search.
 
 ## Risks
 

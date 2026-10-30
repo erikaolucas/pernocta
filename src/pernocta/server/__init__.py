@@ -39,7 +39,7 @@ from pernocta.server.operations import OPERATIONS
 from pernocta.views.diff import difference, full
 
 HOST = "127.0.0.1"
-PORT = 8080
+PORT = 8081
 KEEPALIVE = 15.0  # seconds between comment lines on an event stream
 STATUS: dict[type[PernoctaError], int] = {
     UsageError: 400,

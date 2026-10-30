@@ -51,6 +51,8 @@ export function applyDifference(scene: Scene | undefined, change: SceneDifferenc
   }
   return {
     view: change.view,
+    name: change.name,
+    of: change.of,
     mode: change.mode,
     revision: change.revision,
     boxes: applyPart(base?.boxes ?? [], change.boxes, boxKey),
@@ -61,6 +63,7 @@ export function applyDifference(scene: Scene | undefined, change: SceneDifferenc
     fallbacks: change.fallbacks,
     problems: change.problems,
     metrics: change.metrics,
+    names: change.names,
     style: change.style,
   };
 }
@@ -83,4 +86,24 @@ export function bounds(scene: Scene, margin = 2): Rect {
   const x = Math.min(...xs) - margin;
   const y = Math.min(...ys) - margin;
   return { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y };
+}
+
+/** The middle of a route, measured along it: where a bundle's count goes. */
+export function midpoint(route: readonly { x: number; y: number }[]): { x: number; y: number } {
+  const lengths = route.slice(1).map((p, i) => {
+    const q = route[i] ?? p;
+    return Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+  });
+  let left = lengths.reduce((a, b) => a + b, 0) / 2;
+  for (const [i, length] of lengths.entries()) {
+    const a = route[i];
+    const b = route[i + 1];
+    if (a === undefined || b === undefined) break;
+    if (left <= length && length > 0) {
+      const t = left / length;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    left -= length;
+  }
+  return route[0] ?? { x: 0, y: 0 };
 }

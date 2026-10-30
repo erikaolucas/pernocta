@@ -137,6 +137,9 @@ class Element:
     binds: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
     templates: frozenset[TemplateEntry] = frozenset()
+    # On a template's root: whether its instances are transient, not drawn (ADR 0025); on
+    # an instance root, overriding that. None: not stated.
+    transient: bool | None = None
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 

@@ -16,7 +16,7 @@ whoever changed it: a person in another tab, an agent through the CLI, an edit o
 The project owner decided (2026-10-27, 2026-10-28):
 - **One server** runs both the core and the layout: one process, no layout service beside
   it.
-- **The web app is served over HTTP,** for now on `localhost:8080`, to a browser on the same
+- **The web app is served over HTTP,** for now on `localhost:8081` (8080 until 2026-10-29, project owner), to a browser on the same
   machine. Serving pernocta as a standard web app to other machines comes later.
 
 ## Decision
@@ -27,7 +27,7 @@ The project owner decided (2026-10-27, 2026-10-28):
 - holds **one session** for the project (api.md §2), with its cache (3b) and revisions (3c);
 - **watches** the project's files (`watchfiles`, as `Session.watch` does);
 - **computes scenes**, layout included (ADR 0022);
-- **serves the web app** and the API, over HTTP, on `127.0.0.1:8080` by default.
+- **serves the web app** and the API, over HTTP, on `127.0.0.1:8081` by default.
 
 A session isn't thread-safe (api.md §2), and layout is CPU-bound Python. So all session work
 (requests, change events, and the scenes they lead to) runs on **one worker thread**, one

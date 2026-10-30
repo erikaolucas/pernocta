@@ -90,12 +90,14 @@ def laid_out_routes(graph: LevelGraph) -> list[list[Point]]:
     laid = lay_out(graph.sizes, graph.edges)
     rects = {k: Rect(p.x, p.y, *graph.sizes[k]) for k, p in laid.positions.items()}
     routes: list[list[Point]] = []
+    blocks: list[list[Rect]] = []
     for u, v in graph.edges:
         a, b = rects[u], rects[v]
-        others = [r for k, r in rects.items() if k not in (u, v)]
+        others = list(rects.values())  # its own boxes too: it leaves and enters across sides
         start, end = Point(a.right, a.centre.y), Point(b.x, b.centre.y)
         routes.append(route(start, "right", end, "left", others, routes))
-    return nudged(routes)
+        blocks.append(others)
+    return nudged(routes, blocks)
 
 
 def length_outliers(routes: list[list[Point]]) -> int:

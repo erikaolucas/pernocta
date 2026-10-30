@@ -51,6 +51,9 @@ class Model:
     kinds: Mapping[str, Kind] = field(default_factory=dict[str, Kind])
     types: Mapping[str, TypeDef] = field(default_factory=dict[str, TypeDef])
     invariants: Mapping[str, Invariant] = field(default_factory=dict[str, Invariant])
+    # Instance roots that are transient (ADR 0025): set when the project is loaded with its
+    # templates, since whether a root is transient is its template's to say.
+    transient: frozenset[str] = frozenset()
 
     # ---- containment
 

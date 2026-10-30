@@ -4,6 +4,7 @@
 [[element]]
 id = "E-6Q2CA7KW"
 name = "call"
+transient = true
 
 [[element]]
 id = "E-6Q2CA7KX"
@@ -23,6 +24,7 @@ parents = [
 id = "E-9T4FD3RB"
 name = "usgs_fdsn_event"
 version = { exact = "semver:2.0.0" }
+transient = true
 
 [[element]]
 id = "E-9T4FD3RC"

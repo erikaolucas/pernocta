@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 10 (2026-10-27).** This is the concrete format that ADRs
+> **Status: draft v1, revision 12 (2026-10-29).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -25,6 +25,10 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 12 changes** ([ADR 0025](../decisions/0025-transient-instances.md)):
+- Elements gain `transient` (§3.1): on a template's root, whether its instances are drawn;
+  on an instance root, overriding that.
 
 **Revision 11 changes** ([ADR 0021](../decisions/0021-views-and-scenes.md),
 [ADR 0022](../decisions/0022-layout.md); in progress with phase 3):
@@ -316,6 +320,7 @@ Columns:
 | `binds` | set of bindings | | Code the element is bound to (§2.5). **Leaf elements only**: a parent's code is its children's ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) |
 | `satisfies` | set of requirement references | | Requirements, or sections of them, this element satisfies |
 | `templates` | set of `{ of, root }` | | What the element is an image of (§3.5). `root` is omitted exactly when `of` is a template root: the element is then that instance's root |
+| `transient` | boolean | | On a template's root: its instances are transient, so views don't draw their roots ([ADR 0025](../decisions/0025-transient-instances.md)). On an instance root: overrides its template's. Absent: not transient, or as the template says. Elsewhere it means nothing |
 | `attrs.<key>` | per kind | | Kind-defined attributes, written as dotted keys |
 
 Dependencies are not an element field. They are ports and connections: a `data` connection
@@ -393,7 +398,10 @@ fields and canonical form as the model's. Its top-level elements are **template 
 Template elements have no `binds`, are never planned, orphaned or unmapped, and form graphs
 of their own: the model's invariants never see them. Inside a context only definite
 errors are reported (§6), since templates are general on purpose. A template's `version`
-is its own; it says nothing about its instances' versions.
+is its own; it says nothing about its instances' versions. Its `transient` says whether
+views draw its instances' roots ([ADR 0025](../decisions/0025-transient-instances.md)):
+templates that only pair two parties, such as the example's `call` and `usgs_fdsn_event`,
+set it.
 
 **Instances.** An element whose `templates` names a template root is an **instance root**.
 Every record that follows a template inside that instance says so in its own `templates`,
@@ -405,6 +413,7 @@ root. For example, the project's template of the USGS service, a client and a se
 id = "E-9T4FD3RB"
 name = "usgs_fdsn_event"
 version = { exact = "semver:2.0.0" }
+transient = true
 
 [[element]]
 id = "E-9T4FD3RC"

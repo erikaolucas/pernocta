@@ -14,6 +14,7 @@ from conftest import REPO, copy_example
 from pernocta import api
 from pernocta.cli import main
 from pernocta.store import ModelStore
+from pernocta.views.geometry import HEADER, INSET, ROOM
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
@@ -69,7 +70,11 @@ def test_centered_and_focused_share_one_arrangement(session: api.Session) -> Non
     assert "quakelog" not in focused
     for label, box in focused.items():
         inside = centered[label]["rect"]
-        assert (inside["x"] - box["rect"]["x"], inside["y"] - box["rect"]["y"]) == (1, 3)
+        # Shifted by the frame's inset, header and room, and otherwise the same.
+        assert (inside["x"] - box["rect"]["x"], inside["y"] - box["rect"]["y"]) == (
+            INSET,
+            HEADER + ROOM,
+        )
     first = session.scene(view).to_json()
     assert session.scene(view).to_json() == first  # deterministic
     json.dumps(first)
@@ -81,8 +86,34 @@ def test_the_root_view(session: api.Session) -> None:
     assert (record["name"], record["depth"], record.get("of")) == ("root", 1, None)
     scene = session.scene("view:root").scene
     assert scene["mode"] == "focused"
-    # Instance roots are hidden by default (ADR 0017 §7, ADR 0021 §1).
-    assert "usgs_exchange" not in _boxes(scene)
+    # Instance roots are drawn like any element (ADR 0021 §1, revised in 4b.1), unless
+    # transient (ADR 0025): the example's `usgs_fdsn_event` template says its instances
+    # are, so its member takes its place and connects to quakelog directly.
+    boxes = _boxes(scene)
+    assert "usgs_exchange" not in boxes and "usgs_event_service" in boxes
+    service = boxes["usgs_event_service"]["element"]
+    ports = {p["port"] for p in scene["ports"] if p["element"] == service}
+    assert any({e["from_port"], e["to_port"]} & ports for e in scene["edges"])
+    assert scene["metrics"]["violations"] == 0
+
+
+def test_transient_instances(session: api.Session) -> None:
+    """A template's root says whether its instances are drawn (ADR 0025); an instance root
+    can say otherwise."""
+    from pernocta.project import load_project
+
+    project = load_project(session.dir, PACKS)
+    # cli_sync, sync_fetcher, sync_event_store (call) and usgs_exchange (usgs_fdsn_event).
+    names = {project.project.model.elements[e].name for e in project.project.model.transient}
+    assert names == {"cli_sync", "sync_fetcher", "sync_event_store", "usgs_exchange"}
+    view = session.enter("quakelog", PERSON).view.id
+    assert "cli_sync" not in _boxes(session.scene(view).scene)
+    # An instance root that says it isn't transient is drawn.
+    session.update("quakelog.cli_sync", {"transient": False}, actor=PERSON)
+    assert "cli_sync" in _boxes(session.scene(view).scene)
+    project = load_project(session.dir, PACKS)
+    names = {project.project.model.elements[e].name for e in project.project.model.transient}
+    assert "cli_sync" not in names
 
 
 def test_new_elements_are_placed_in_a_view(session: api.Session) -> None:
@@ -100,7 +131,7 @@ def test_new_elements_are_placed_in_a_view(session: api.Session) -> None:
         "element", {"name": "cache", "parents": ["quakelog"]}, actor=PERSON, view=view, at=(31, 40)
     )
     x, y, _, _ = _stored(session, view)[placed.created[0].id]
-    assert (x, y) == (30, 37)  # the frame's inside starts at (1, 3)
+    assert (x, y) == (31 - INSET, 40 - HEADER - ROOM)  # the frame's inside starts there
     assert _boxes(session.scene(view).scene)["cache"]["rect"]["x"] == 31
     with pytest.raises(api.UsageError, match="give the view"):
         session.create("element", {"name": "lost", "parents": ["operator"]}, at=(1, 1))
@@ -109,13 +140,14 @@ def test_new_elements_are_placed_in_a_view(session: api.Session) -> None:
 def test_place_moves_boxes_and_clusters(session: api.Session) -> None:
     view = session.enter("quakelog", PERSON).view.id
     boxes = _boxes(session.scene(view).scene)
-    sync = boxes["sync"]["rect"]
-    session.place(view, {"quakelog.sync": (sync["x"] + 4, sync["y"] + 30)}, actor=PERSON)
-    moved = _boxes(session.scene(view).scene)["sync"]["rect"]
-    assert (moved["x"], moved["y"]) == (sync["x"] + 4, sync["y"] + 30)
-    session.place(view, {"quakelog.sync": (-50, -50)}, actor=PERSON)
+    # decoder has one parent; sync, shared by three instances, lives in their overlap.
+    decoder = boxes["decoder"]["rect"]
+    session.place(view, {"quakelog.decoder": (decoder["x"] + 4, decoder["y"] + 30)}, actor=PERSON)
+    moved = _boxes(session.scene(view).scene)["decoder"]["rect"]
+    assert (moved["x"], moved["y"]) == (decoder["x"] + 4, decoder["y"] + 30)
+    session.place(view, {"quakelog.decoder": (-50, -50)}, actor=PERSON)
     clamped = _stored(session, view)
-    assert clamped["E-4V92381F"][:2] == (0, 0)  # kept inside its container
+    assert clamped["E-5F97P994"][:2] == (0, 0)  # kept inside its container
 
     # Two parents that share a child form a cluster, and move together.
     a = (
@@ -194,3 +226,27 @@ def test_the_cli(session: api.Session) -> None:
     run("view", "layout", "view:overview")
     run("element", "add", "parser", "--parent", "quakelog", "--view", "view:quakelog")
     run("view", "remove", "view:overview")
+
+
+def test_routes_are_unambiguous(session: api.Session) -> None:
+    """In every view of the example: no two routes touch (overlap, or a corner or end on
+    the other) unless they share a port, and no port sits inside or on another box."""
+    from pernocta.layout.route import touches
+    from pernocta.layout.shapes import Point, Rect
+
+    for ref in (None, "quakelog", "usgs_exchange", "quakelog.sync"):
+        view = session.enter(ref, PERSON).view.id
+        for mode in ("centered", "focused") if ref else ("focused",):
+            scene = session.scene(view, mode).scene  # type: ignore[arg-type]
+            assert scene["metrics"]["violations"] == 0, (ref, mode)
+            routes = [[Point(p["x"], p["y"]) for p in e["route"]] for e in scene["edges"]]
+            assert sum(touches(r, routes[:i]) for i, r in enumerate(routes)) == 0, (ref, mode)
+            rects = {b["element"]: Rect(**b["rect"]) for b in scene["boxes"]}
+            model = ModelStore(session.dir).load().model
+            for port in scene["ports"]:
+                mine = {port["element"], *model.ancestors(port["element"])}
+                at = Point(port["point"]["x"], port["point"]["y"])
+                for element, r in rects.items():
+                    if element not in mine:
+                        inside = r.x <= at.x <= r.right and r.y <= at.y <= r.bottom
+                        assert not inside, (ref, mode, port["port"], element)

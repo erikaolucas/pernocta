@@ -20,7 +20,7 @@ function fontLicences(): Plugin {
 }
 
 // `pernocta serve`, which `npm run dev` proxies the API to (ADR 0024 §8).
-const server = process.env["PERNOCTA_SERVER"] ?? "http://127.0.0.1:8080";
+const server = process.env["PERNOCTA_SERVER"] ?? "http://127.0.0.1:8081";
 
 export default defineConfig({
   base: "/app/",
