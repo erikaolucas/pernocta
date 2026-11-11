@@ -51,3 +51,17 @@ Each entry records:
   info), so removing instance roots lost no check. M2 now points at the instance record,
   which is where a person would go to fix an incomplete instance.
 - **Agent:** no MCP server yet.
+
+## 2026-11-11: the MCP server, steps 1 and 2
+
+- **What:** `pernocta mcp`, with the tools `get`, `list` (now with `query`) and `check`,
+  every api.md §5 resource, and change notifications for both protocol eras (ADR 0028).
+- **Time:** no modelling.
+- **Records:** none written.
+- **Couldn't say:** nothing in the format. In the SDK, version 2.3 speaks a protocol
+  revision (2026-07-28) the plan didn't know: no `resources/subscribe`, no roots, and a
+  session object per request. Each needed a small change to the plan, recorded in ADR 0028.
+- **Findings:** none new. The server's text is the CLI's, so a tool result reads the same
+  as a terminal.
+- **Agent:** the server exists but no agent has used it yet. The first real use is the
+  dogfooding of step 7; until then, nothing is known about which tools agents call.

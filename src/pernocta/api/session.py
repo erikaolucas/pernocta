@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import sys
 import threading
 import tomllib
 from collections.abc import Iterable, Iterator, Mapping
@@ -600,7 +601,28 @@ class Session:
         context: str = "model",
         cursor: str | None = None,
         limit: int = 100,
+        query: str | None = None,
     ) -> ListResult:
+        """Records of one type, a page at a time, sorted by key. `query` keeps those whose ID,
+        name, path, title or description contains it, ignoring case (api.md §4.4)."""
+        if query is None or not query.strip():
+            return self._list(record_type, context, cursor, limit)
+        if limit < 1:
+            raise UsageError("limit is 1 or more")
+        wanted = query.strip().casefold()
+        everything = self._list(record_type, context, None, sys.maxsize).items
+        matched = [
+            item
+            for item in everything
+            if any(
+                isinstance(item.get(key), str) and wanted in item[key].casefold()
+                for key in ("id", "name", "path", "title", "description")
+            )
+        ]
+        page = [i for i in matched if i["id"] >= (cursor or "")][: limit + 1]
+        return ListResult(tuple(page[:limit]), page[limit]["id"] if len(page) > limit else None)
+
+    def _list(self, record_type: str, context: str, cursor: str | None, limit: int) -> ListResult:
         if record_type not in (*SPECS, "requirement", *names.NAME_TYPES):
             known = ", ".join((*SPECS, "requirement", *names.NAME_TYPES))
             raise UsageError(f"no record type {record_type!r}: one of {known}")

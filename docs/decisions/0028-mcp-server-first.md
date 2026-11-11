@@ -107,3 +107,37 @@ Running it earlier would measure the first draft of the tool descriptions.
 - **The long-lived process** that the UI server was going to be is the MCP server.
 - **Phase 2** resumes with M2.3 first; phase 3 is paused (ADR 0027).
 - **CLAUDE.md** status line and the "Next" entry change accordingly.
+
+## Added on implementation
+
+**Steps 1 and 2 (2026-11-11):** the skeleton, the read tools and the resources.
+
+- **The SDK is `mcp` 2.3** (`>=2.3.0,<3`), newer than the plan assumed. It speaks protocol
+  2026-07-28 as well as the earlier handshake versions, and the server serves both. The
+  project owner accepted its dependencies (pydantic, starlette, an HTTP stack).
+- **The low-level server,** so output schemas are pernocta's generated result schemas.
+  `pernocta.api.schemas` gained `GetResult`, `ListResult` and `CheckResult`; each tool's
+  output schema is its result's, with only the definitions it uses.
+- **Text content is the CLI's text, not the JSON twice** (project owner): `pernocta.text`
+  now renders `show`, `check` and `list` for both the CLI and the server.
+- **`list` gained `query`** (api.md §4.4), a case-insensitive filter over IDs, names,
+  paths, titles and descriptions.
+- **The project is found as the CLI finds it.** The roots capability this ADR's step 1
+  and api.md §8 relied on is deprecated as of 2026-07-28 (SEP-2577), so the server uses the
+  directory it starts in, or `-C`.
+- **Change notifications reach both kinds of client.** On 2026-07-28 there is no
+  `resources/subscribe`: a client opens a `subscriptions/listen` stream naming the URIs it
+  follows. The server counts the URIs on open streams, and the URIs earlier clients
+  subscribed to, and after a revision reads each again and notifies only those whose content
+  changed. Earlier clients are kept per connection, since the SDK makes a session object per
+  request.
+- **Watching runs on the event loop** (`watchfiles.awatch`) with the session's work on its
+  thread, as the UI server did (ADR 0023), rather than through `Session.watch`.
+- **Tests** go through the SDK's own client: in-process in both protocol eras, and over
+  stdio by starting `pernocta mcp` itself (`tests/test_mcp.py`).
+
+**For step 4 (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
+bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so
+how requirements are included (whole, the sections an element satisfies, or by reference)
+is decided when the step starts. Writes take an optional `model` for the actor, falling
+back to `agent:<client>/unknown` (decision 4 of the plan).

@@ -57,6 +57,7 @@ STRING: Schema = {"type": "string"}
 INTEGER: Schema = {"type": "integer"}
 BOOLEAN: Schema = {"type": "boolean"}
 STRINGS = _array(STRING)
+OBJECT: Schema = {"type": "object"}  # free-form: a record's table, a neighbourhood
 
 
 DEFS: dict[str, Schema] = {
@@ -93,7 +94,30 @@ DEFS: dict[str, Schema] = {
             "required": ["type", "message"],
         },
     ),
+    "Counts": _object("Counts", error=INTEGER, warning=INTEGER, info=INTEGER),
+    "ListItem": _object(
+        "ListItem",
+        optional={
+            "name": STRING,
+            "title": STRING,
+            "owner": _nullable(STRING),
+            "description": STRING,
+        },
+        id=STRING,
+        record_type=STRING,
+        context=STRING,
+        path=_nullable(STRING),
+    ),
     # ---- results
+    "CheckResult": _result("CheckResult", findings=_array(_ref("Finding")), counts=_ref("Counts")),
+    "GetResult": _result(
+        "GetResult",
+        ref=_ref("RefObject"),
+        record=OBJECT,
+        neighbourhood=OBJECT,
+        findings=_array(_ref("Finding")),
+    ),
+    "ListResult": _result("ListResult", items=_array(_ref("ListItem")), next=_nullable(STRING)),
     "ResolveResult": _result(
         "ResolveResult",
         ref=_nullable(STRING),

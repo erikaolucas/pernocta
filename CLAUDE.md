@@ -24,8 +24,10 @@ Phase 3's caching, change notifications and kinds in the API are done and kept; 
 (layout, scenes, UI server, web app) was built, then paused and deleted on 2026-11-10
 (ADR 0027; last in commit `5f0910e`). Record-format revisions 13 and 14 are done: containment
 is a tree, template instances are `T-` records, and views keep no positions (ADRs 0026,
-0027). Next, in order (ADRs 0026–0031, accepted 2026-11-10): the MCP server and pernocta
-modelling itself (ADR 0028); structural diffs (ADR 0029); Python and TypeScript with import
+0027). The MCP server is under way (ADR 0028): `pernocta mcp` serves `get`, `list` and
+`check`, the resources and change notifications (steps 1 and 2); next are its writes,
+`context_for_change`, prompts, registration and pernocta modelling itself. Then, in order
+(ADRs 0029–0031, accepted 2026-11-10): structural diffs (ADR 0029); Python and TypeScript with import
 edges, D2, D3, the `requires` kind, the CI gate and guided onboarding (ADR 0030); the LikeC4
 and Mermaid exporters (ADR 0027); and, throughout, the friction log and measurement
 ([docs/friction-log.md](docs/friction-log.md), ADR 0031).

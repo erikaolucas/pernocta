@@ -20,6 +20,21 @@
       "$ref": "#/$defs/ApiError"
     },
     {
+      "$ref": "#/$defs/Counts"
+    },
+    {
+      "$ref": "#/$defs/ListItem"
+    },
+    {
+      "$ref": "#/$defs/CheckResult"
+    },
+    {
+      "$ref": "#/$defs/GetResult"
+    },
+    {
+      "$ref": "#/$defs/ListResult"
+    },
+    {
       "$ref": "#/$defs/ResolveResult"
     },
     {
@@ -194,6 +209,162 @@
       },
       "required": [
         "error"
+      ],
+      "additionalProperties": false
+    },
+    "Counts": {
+      "type": "object",
+      "title": "Counts",
+      "properties": {
+        "error": {
+          "type": "integer"
+        },
+        "warning": {
+          "type": "integer"
+        },
+        "info": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "error",
+        "warning",
+        "info"
+      ],
+      "additionalProperties": false
+    },
+    "ListItem": {
+      "type": "object",
+      "title": "ListItem",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "record_type": {
+          "type": "string"
+        },
+        "context": {
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "record_type",
+        "context",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "CheckResult": {
+      "type": "object",
+      "title": "CheckResult",
+      "properties": {
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "findings",
+        "counts"
+      ],
+      "additionalProperties": false
+    },
+    "GetResult": {
+      "type": "object",
+      "title": "GetResult",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "record": {
+          "type": "object"
+        },
+        "neighbourhood": {
+          "type": "object"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "ref",
+        "record",
+        "neighbourhood",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "ListResult": {
+      "type": "object",
+      "title": "ListResult",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListItem"
+          }
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "items",
+        "next"
       ],
       "additionalProperties": false
     },

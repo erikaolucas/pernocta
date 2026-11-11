@@ -225,6 +225,19 @@ it is added to its parent's primary view, if there is one
 ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)); `view show`, `view enter`,
 `view place`, `view layout` and `pernocta serve` were removed with the GUI on 2026-11-10.
 
+### 5.9 `pernocta mcp`
+
+Serves the project to an agent over MCP, on stdin and stdout, until the client disconnects
+([ADR 0028](../decisions/0028-mcp-server-first.md), api.md §8). A host starts it in the
+repository, or with `-C <dir>`; `--packs-dir` and `PERNOCTA_PACKS_DIR` work as for every
+command. It finds the project as every command does, and exits 2 if there is none; once it
+runs, a project that stops loading is reported by each tool, not by exiting. Nothing is
+written to stdout but the protocol; warnings go to stderr. For Claude Code, `.mcp.json`:
+
+```json
+{"mcpServers": {"pernocta": {"command": "pernocta", "args": ["mcp"]}}}
+```
+
 ## 6. Later commands
 
 | Command | Purpose | When |
@@ -234,7 +247,6 @@ it is added to its parent's primary view, if there is one
 | `pernocta init --guided` | Detect, propose, apply and verify a setup for an existing repository (phase 2) | phase 2 |
 | `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations (P5) | phase 2 |
 | `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |
-| `pernocta export mermaid <view>` | Diagram export | phase 2 |
+| `pernocta export likec4\|mermaid [--view <name>]` | Diagram export ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)) | after the MCP server |
 | `pernocta index [--rebuild]` | Build or update the index | with the index |
 | `pernocta migrate` | Upgrade files from an older format | after format 1 |
-| `pernocta mcp` | Serve MCP over stdio | phase 2 |

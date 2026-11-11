@@ -1,0 +1,278 @@
+"""The MCP server (ADR 0028, api.md §8): tools, resources and change notifications, through
+the SDK's own client, in-process and over stdio."""
+
+from __future__ import annotations
+
+import os
+import sys
+import warnings
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import anyio
+import jsonschema
+import mcp_types as types
+import pytest
+from conftest import REPO, copy_example
+from mcp.client import Client
+from mcp.client.stdio import StdioServerParameters
+from mcp.shared.exceptions import MCPError
+
+from pernocta import api, text
+from pernocta.mcpserver import PernoctaServer
+from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
+
+PACKS = REPO / "tests" / "packs" / "quakelog"
+PERSON = api.Actor("person", "tester")
+SYNC, DECODER = "pernocta://element/E-4V92381F", "pernocta://element/E-5F97P994"
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    copy_example(root)
+    api.open_project(root, PACKS).lock(PERSON)
+    return root
+
+
+def _server(root: Path, watch: bool = False) -> PernoctaServer:
+    return PernoctaServer(api.open_project(root, PACKS), root, watch=watch)
+
+
+def _run(test: Callable[[], Awaitable[None]]) -> None:
+    anyio.run(test)
+
+
+def _call(client: Client, name: str, arguments: dict[str, Any]) -> Awaitable[Any]:
+    return client.call_tool(name, arguments)
+
+
+async def _subscribe(client: Client, uri: str) -> None:
+    """`resources/subscribe`, deprecated in 2026-07-28 and tested for the clients still on
+    earlier protocol versions."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        await client.subscribe_resource(uri)  # pyright: ignore[reportDeprecated]
+
+
+def _text(result: Any) -> str:
+    (content,) = result.content
+    assert isinstance(content, types.TextContent)
+    return content.text
+
+
+# ---- tools
+
+
+def test_tools_are_listed_with_their_schemas(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            tools = (await client.list_tools()).tools
+            assert [t.name for t in tools] == ["get", "list", "check"]
+            for tool in tools:
+                assert tool.output_schema is not None
+                jsonschema.Draft202012Validator.check_schema(tool.output_schema)
+                jsonschema.Draft202012Validator.check_schema(tool.input_schema)
+                assert tool.annotations is not None and tool.annotations.read_only_hint
+            assert client.instructions is not None and "`check`" in client.instructions
+
+    _run(test)
+
+
+def test_get_gives_json_and_the_cli_text(root: Path) -> None:
+    async def test() -> None:
+        server = _server(root)
+        async with Client(server.server) as client:
+            result = await _call(client, "get", {"ref": "quakelog.sync"})
+            assert not result.is_error
+            jsonschema.validate(result.structured_content, TOOLS_BY_NAME["get"].output_schema())
+            assert result.structured_content["ref"]["id"] == "E-4V92381F"
+            session = api.open_project(root, PACKS)
+            expected = text.get_lines(
+                session.get("quakelog.sync"), text.plain_findings(session.dir, root)
+            )
+            assert _text(result) == "\n".join(expected)
+            assert _text(result).startswith("element quakelog.sync (E-4V92381F)")
+            alone = await _call(client, "get", {"ref": "T-5WQX2E9N", "depth": 0})
+            assert alone.structured_content["neighbourhood"] == {}
+
+    _run(test)
+
+
+def test_list_and_check(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            found = await _call(client, "list", {"record_type": "element", "query": "SYNC"})
+            assert [i["path"] for i in found.structured_content["items"]] == ["quakelog.sync"]
+            assert _text(found) == "quakelog.sync (E-4V92381F)"
+            requirements = await _call(client, "list", {"record_type": "requirement"})
+            assert "R-EY9YGQ5V: " in _text(requirements)
+            paged = await _call(client, "list", {"record_type": "element", "limit": 3})
+            assert _text(paged).endswith(f"more from {paged.structured_content['next']}")
+            checked = await _call(client, "check", {})
+            assert checked.structured_content["counts"] == {"error": 0, "warning": 12, "info": 9}
+            assert _text(checked).endswith("0 errors, 12 warnings, 9 info")
+            scoped = await _call(client, "check", {"refs": ["quakelog.sync"], "select": ["G9"]})
+            assert {f["code"] for f in scoped.structured_content["findings"]} <= {"G9"}
+            for tool in TOOLS:
+                schema = tool.output_schema()
+                if tool.name == "list":
+                    jsonschema.validate(found.structured_content, schema)
+                if tool.name == "check":
+                    jsonschema.validate(checked.structured_content, schema)
+
+    _run(test)
+
+
+def test_errors_are_tool_results_an_agent_can_read(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            missing = await _call(client, "get", {"ref": "quakelog.nothing"})
+            assert missing.is_error
+            assert _text(missing).startswith("UnknownReference: ")
+            for arguments, message in (
+                ({"ref": "quakelog", "depth": -1}, "`depth` is 0 or more"),
+                ({"ref": "quakelog", "colour": "red"}, "get takes ref, depth, not colour"),
+                ({}, "get needs ref"),
+            ):
+                bad = await _call(client, "get", arguments)
+                assert bad.is_error and message in _text(bad)
+            wrong = await _call(client, "list", {"record_type": "widget"})
+            assert wrong.is_error and "`record_type` is one of" in _text(wrong)
+        # A project that stops loading: every tool says why, with each problem.
+        (root / "pernocta" / "model" / "elements.toml").write_text("not toml [", "utf-8")
+        async with Client(_server(root).server) as client:
+            broken = await _call(client, "check", {})
+            assert broken.is_error
+            lines = _text(broken).splitlines()
+            assert lines[0].startswith("ProjectLoadError: ")
+            assert lines[1].startswith("  model/elements.toml")
+
+    _run(test)
+
+
+# ---- resources
+
+
+def test_resources(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            listed = {r.uri: r for r in (await client.list_resources()).resources}
+            assert "pernocta://findings" in listed
+            assert listed["pernocta://requirement/R-EY9YGQ5V"].mime_type == "text/markdown"
+            assert "pernocta://view/V-ZGK2HC7T" in listed
+            templates = (await client.list_resource_templates()).resource_templates
+            assert "pernocta://instance/{id}" in {t.uri_template for t in templates}
+            element = (await client.read_resource(SYNC)).contents[0]
+            assert isinstance(element, types.TextResourceContents)
+            assert '"path": "quakelog.sync"' in element.text
+            requirement = await client.read_resource("pernocta://requirement/R-EY9YGQ5V")
+            assert requirement.contents[0].mime_type == "text/markdown"
+            with pytest.raises(MCPError, match="UnknownReference"):
+                await client.read_resource("pernocta://element/E-ZZZZZZZZ")
+
+    _run(test)
+
+
+# ---- change notifications
+
+
+def _touch_sync(root: Path) -> None:
+    """Another writer (a person, or the CLI) changes sync, and nothing near decoder."""
+    api.open_project(root, PACKS).update("quakelog.sync", {"lifecycle_status": "design"})
+
+
+def test_resources_subscribed_the_earlier_way_are_followed(root: Path) -> None:
+    """`resources/subscribe` (protocol versions before 2026-07-28): after a revision, a
+    notification for each followed resource whose content changed, and the list's change."""
+    received: list[types.ServerNotification | Exception] = []
+
+    async def handler(message: types.ServerNotification | Exception) -> None:
+        received.append(message)
+
+    async def test() -> None:
+        server = _server(root)
+        async with Client(server.server, mode="legacy", message_handler=handler) as client:
+            await _subscribe(client, SYNC)
+            await _subscribe(client, DECODER)
+            await server.refresh()  # nothing changed: nothing said
+            _touch_sync(root)
+            await server.refresh()
+            api.open_project(root, PACKS).new_requirement("Report runs", "functional")
+            await server.refresh()
+            with anyio.fail_after(5):
+                while len(received) < 2:
+                    await anyio.sleep(0.01)
+        updated = [
+            m.params.uri for m in received if isinstance(m, types.ResourceUpdatedNotification)
+        ]
+        assert updated == [SYNC]
+        assert any(isinstance(m, types.ResourceListChangedNotification) for m in received)
+
+    _run(test)
+
+
+def test_resources_followed_through_a_listen_stream(root: Path) -> None:
+    """`subscriptions/listen` (2026-07-28): the stream carries what changed."""
+
+    async def test() -> None:
+        server = _server(root)
+        async with (
+            Client(server.server) as client,
+            client.listen(resource_subscriptions=[SYNC, DECODER]) as stream,
+        ):
+            _touch_sync(root)
+            await server.refresh()
+            with anyio.fail_after(5):
+                event = await anext(aiter(stream))
+            assert getattr(event, "uri", None) == SYNC
+
+    _run(test)
+
+
+def test_the_server_watches_the_files(root: Path) -> None:
+    """With watching on, a hand edit to a requirement reaches a follower on its own."""
+    received: list[str] = []
+
+    async def handler(message: types.ServerNotification | Exception) -> None:
+        if isinstance(message, types.ResourceUpdatedNotification):
+            received.append(message.params.uri)
+
+    uri = "pernocta://requirement/R-EY9YGQ5V"
+
+    async def test() -> None:
+        server = _server(root, watch=True)
+        async with Client(server.server, mode="legacy", message_handler=handler) as client:
+            await _subscribe(client, uri)
+            await anyio.sleep(0.3)  # the watcher has started
+            path = next((root / "pernocta" / "requirements").glob("R-EY9YGQ5V-*.md"))
+            path.write_text(path.read_text("utf-8") + "\nA new paragraph.\n", "utf-8")
+            with anyio.fail_after(10):
+                while not received:
+                    await anyio.sleep(0.05)
+        assert received == [uri]
+
+    _run(test)
+
+
+# ---- over stdio
+
+
+def test_pernocta_mcp_over_stdio(root: Path) -> None:
+    """The real command, as a host starts it: in the project, talking over stdin and stdout."""
+    command = Path(sys.executable).parent / "pernocta"
+    parameters = StdioServerParameters(
+        command=str(command),
+        args=["mcp"],
+        cwd=str(root),
+        env={**os.environ, "PERNOCTA_PACKS_DIR": str(PACKS)},
+    )
+
+    async def test() -> None:
+        async with Client(parameters, mode="legacy") as client:
+            assert [t.name for t in (await client.list_tools()).tools] == ["get", "list", "check"]
+            result = await _call(client, "get", {"ref": "quakelog.sync", "depth": 0})
+            assert result.structured_content["ref"]["path"] == "quakelog.sync"
+
+    _run(test)

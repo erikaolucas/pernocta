@@ -40,6 +40,13 @@ def session(tmp_path: Path) -> api.Session:
 
 def test_results_match_their_schemas(session: api.Session) -> None:
     _valid("ResolveResult", session.resolve("quakelog").to_json())
+    _valid("CheckResult", session.check().to_json())
+    for ref in ("quakelog.sync", "T-5WQX2E9N", "custom:E-6Q2CA7KX", "kind:c4.component"):
+        _valid("GetResult", session.get(ref).to_json())
+    _valid("GetResult", session.get("R-EY9YGQ5V").to_json())
+    for record_type in ("element", "requirement", "kind", "instance"):
+        _valid("ListResult", session.list(record_type, limit=3).to_json())
+    _valid("ListResult", session.list("element", query="SYNC").to_json())
     _valid("RevisionResult", session.revision().to_json())
     written = session.create("element", {"name": "a", "parent": "quakelog"}, actor=PERSON)
     _valid("WriteResult", written.to_json())

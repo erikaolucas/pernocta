@@ -168,6 +168,14 @@ def test_list_pages(example: api.Session) -> None:
     templates = example.list("element", context="custom")
     assert {i["name"] for i in templates.items} >= {"caller", "callee", "client", "server"}
     assert len(example.list("instance").items) == 4
+    # A query keeps what contains it, in any case, and pages what it keeps.
+    found = example.list("element", query="SYNC")
+    assert [i["path"] for i in found.items] == ["quakelog.sync"]
+    first = example.list("element", query="e", limit=2)
+    second = example.list("element", query="e", cursor=first.next, limit=100)
+    assert len(first.items) == 2 and first.next == second.items[0]["id"]
+    assert example.list("requirement", query="window").items[0]["id"] == "R-EY9YGQ5V"
+    assert example.list("element", query="nothing like this").items == ()
     with pytest.raises(api.UsageError):
         example.list("widget")
 

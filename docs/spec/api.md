@@ -87,7 +87,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `init(dir, name="project", actor)` | yes | `InitResult` | `init` | (none: a project is set up by a person) |
 | `Session.check(refs=(), select=(), ignore=())` | no | `CheckResult` | `check` | tool `check` |
 | `Session.get(ref, depth=1)` | no | `GetResult` | `show` | tool `get`; resources (§5) |
-| `Session.list(record_type, context="model", cursor=None, limit=100)` | no | `ListResult` | (later) | resource lists; tool `search` until there is one |
+| `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | no | `ListResult` | (later) | tool `list`; resource lists |
 | `Session.resolve(ref)` | no | `Ref` | (inside every command) | (inside every tool) |
 | `Session.format(check_only=False, actor)` | unless `check_only` | `FormatResult` | `format` | (none) |
 | `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
@@ -95,9 +95,9 @@ Records in results are referred to the same way, by a **reference object**:
 | `install_pack(source, packs_dir=None, force=False)` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
 | `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
-| `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | (with the MCP server: resource updates) |
+| `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | no | `ChangesResult` | (none) | (with the MCP server) |
-| `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (with the MCP server: resource updates) |
+| `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
 | `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
 | `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
@@ -227,7 +227,7 @@ requirement, each with the section named (`null` for the whole requirement). `pa
 The records of one type in one context, ordered by ID, a page at a time:
 
 ```json
-{"api": 0, "items": [{"id": "E-3MCS7Q1A", "record_type": "element", "context": "model", "path": "quakelog.cli_sync", "name": "cli_sync"}], "next": "E-4V92381F"}
+{"api": 0, "items": [{"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync", "name": "sync"}], "next": "E-5F97P994"}
 ```
 
 `next` is the cursor for the following page, or `null` after the last. `record_type` is
@@ -235,7 +235,9 @@ one of the model's record types, `requirement`, `kind`, `type` or `domain`. Kind
 and domains are listed by name, from the project, its packs and the core, with their
 `owner` (`null` for the core) and `description`. Requirements, which belong to the
 project and not to a template context, are listed with their `title`, and only in the
-`model` context.
+`model` context. `query`, if given, keeps the records whose ID, name, path, title or
+description contains it, ignoring case; paging works the same on what it keeps. Full-text
+search waits for the working store.
 
 ### 4.5 `format`
 
@@ -532,18 +534,38 @@ structured content and the message as its text, so the agent can act on it.
 
 ## 8. In MCP
 
-The MCP server (phase 2) is a thin layer over a session:
+`pernocta mcp` (cli.md §5.9, [ADR 0028](../decisions/0028-mcp-server-first.md)) serves one
+session over stdio with the official Python SDK (`mcp`), as a thin layer over this API. It
+serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions.
 
-- **Tools** map to operations (§4), each with an input schema from its parameters and an
-  output schema from its result. Read-only operations are annotated as such; writing ones
-  aren't, so hosts can ask before they run.
-- **Resources** are §5's URIs, listed through `list` and offered as URI templates.
-- **Prompts** (`scope-change`, `review-drift`) are text that uses the tools; they need
-  nothing more from this API.
-- **The project** is found from the client's roots if it offers them, otherwise the
-  server's working directory, overridable by an argument.
-- **Results stay small:** `depth` and pagination bound them, and the summary gives an
-  agent the gist without the whole JSON.
+- **One worker thread.** Every session call runs on one thread, a piece at a time (§2);
+  the event loop only serves the connection.
+- **Tools** are operations: `get` (§4.3), `list` (§4.4, with `query`) and `check` (§4.2)
+  so far; writes follow (ADR 0028 §1). Each has an input schema, and an output schema that
+  is the operation's result schema from §9 with the definitions it uses. A result carries
+  the API's JSON as structured content and the CLI's text (cli.md §5) as its text content,
+  not the JSON twice. Read-only tools are annotated so; none is open-world.
+- **Errors** in a tool call are tool results marked as errors, whose text is the error's
+  type and message (§6), then each problem on a line, so an agent can read and correct
+  them. An unknown tool is a protocol error.
+- **Resources** are §5's URIs, all offered as URI templates. `resources/list` lists the
+  findings, every requirement and every view; other records are reached by template.
+  Reading one that names nothing is a protocol error (invalid params) with §6's JSON as
+  its data.
+- **Change notifications.** The server watches the files the session read, as `watch`
+  does (§4.13), and refreshes after each change and once a second. After a new revision,
+  from a file or from a write, it reads again every resource a client follows, and tells
+  it about each whose content changed: through the client's `subscriptions/listen` stream
+  on 2026-07-28, or `notifications/resources/updated` after `resources/subscribe` on the
+  earlier versions. A revision that adds or removes a requirement or view, or changes
+  whether the project loads, also changes the resource list.
+- **Instructions** sent at initialisation say what pernocta holds and when to use `get`,
+  `list` and `check`.
+- **The project** is found as the CLI finds it: from the directory the server starts in,
+  or `-C`. The MCP roots capability is deprecated as of 2026-07-28 (SEP-2577) and isn't
+  used.
+- **Results stay small:** `depth` and pagination bound them. `context_for_change`
+  (ADR 0028 §2) will bound its own size.
 
 ## 9. Result schemas
 

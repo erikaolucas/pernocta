@@ -19,9 +19,9 @@ from typing import Any, NoReturn, cast
 
 import click
 
-from pernocta import api
-from pernocta.api.results import Result, counted, counts
-from pernocta.store.problems import Finding, Location
+from pernocta import api, text
+from pernocta.api.results import Result
+from pernocta.store.problems import Finding
 
 FORMATS = click.Choice(["text", "json"])
 COLOURS = {"error": "red", "warning": "yellow", "info": "cyan"}
@@ -79,33 +79,13 @@ def _codes(values: Iterable[str]) -> set[str]:
 # ---- text
 
 
-def _where(location: Location, pernocta_dir: Path, here: Path) -> str:
-    """`file:line`, the file relative to where the command runs if it is the project's."""
-    if location.file is None:
-        return "pernocta"
-    path = location.file
-    candidate = pernocta_dir / path
-    shown = os.path.relpath(candidate, here) if candidate.exists() else path.as_posix()
-    return f"{shown}:{location.line}" if location.line is not None else shown
-
-
 def _finding_line(finding: Finding, pernocta_dir: Path, here: Path) -> str:
-    where = _where(finding.location, pernocta_dir, here)
-    record = finding.location.record
-    field = finding.location.field
-    target = "" if record is None else f" [{record}{'.' + field if field else ''}]"
     severity = click.style(str(finding.severity), fg=COLOURS.get(str(finding.severity)))
-    return f"{where}: {severity} {finding.code}{target} {finding.message}"
+    return text.finding_line(finding, text.where(finding.location, pernocta_dir, here), severity)
 
 
 def _echo(text: str = "") -> None:
     click.echo(text, color=_colour())
-
-
-def _shown(ref: dict[str, Any]) -> str:
-    path = ref.get("path")
-    where = "" if ref.get("context") == "model" else f"{ref.get('context')}:"
-    return f"{path} ({where}{ref['id']})" if path else f"{where}{ref['id']}"
 
 
 # ---- commands
@@ -175,13 +155,8 @@ def check(
     if output == "json":
         _json(result)
     else:
-        for finding in result.findings:
-            _echo(_finding_line(finding, session.dir, options.here))
-        if result.findings:
-            _echo()
-            _echo(counted(counts(result.findings)))
-        else:
-            _echo("no findings")
+        for line in text.check_lines(result, lambda f: _finding_line(f, session.dir, options.here)):
+            _echo(line)
     sys.exit(1 if result.failed else 0)
 
 
@@ -197,50 +172,10 @@ def show(options: _Options, ref: str, depth: int, output: str) -> None:
     if output == "json":
         _json(result)
         return
-    _echo(click.style(result.ref.summary(), bold=True))
-    for key, value in result.record.items():
-        _echo(f"  {key} = {json.dumps(value, ensure_ascii=False)}")
-    for section, entries in result.neighbourhood.items():
-        _show_section(section, entries)
-    if result.findings:
-        _echo()
-        for finding in result.findings:
-            _echo(_finding_line(finding, session.dir, options.here))
-
-
-def _show_section(section: str, entries: Any) -> None:
-    if not entries:
-        return
-    _echo()
-    _echo(f"{section}:")
-    if isinstance(entries, dict):
-        for key, value in cast(dict[str, Any], entries).items():
-            _echo(f"  {key}: {json.dumps(value, ensure_ascii=False)}")
-    elif isinstance(entries, list):
-        for entry in cast(list[Any], entries):
-            _echo(f"  {_entry(entry)}")
-    else:
-        _echo(f"  {_entry(entries)}")
-
-
-def _entry(entry: Any) -> str:
-    """One neighbourhood entry on a line: references by path and ID, then the rest."""
-    if not isinstance(entry, dict):
-        return str(entry)
-    fields = cast(dict[str, Any], entry)
-    if "record_type" in fields:  # a reference object
-        return _shown(fields)
-    parts: list[str] = []
-    for key, value in fields.items():
-        if isinstance(value, dict) and "record_type" in value:
-            shown = _shown(cast(dict[str, Any], value))
-            parts.append(shown if key == "ref" else f"{key} {shown}")
-        elif isinstance(value, list) and value:
-            inner = "; ".join(_entry(v) for v in cast(list[Any], value))
-            parts.append(f"{key}: {inner}")
-        elif value not in (None, [], {}):
-            parts.append(f"{key}: {value}")
-    return ", ".join(parts)
+    first, *rest = text.get_lines(result, lambda f: _finding_line(f, session.dir, options.here))
+    _echo(click.style(first, bold=True))
+    for line in rest:
+        _echo(line)
 
 
 @main.command("format")
@@ -791,6 +726,19 @@ def template_use(
         output,
         lambda s: s.use_template(template_ref, parent, pairs, copy, context, _actor()),
     )
+
+
+# ---- MCP (cli.md §5.9, ADR 0028)
+
+
+@main.command()
+@click.pass_obj
+def mcp(options: _Options) -> None:
+    """Serve the project to an agent over MCP, on stdin and stdout, until it disconnects."""
+    session = _run("text", options.session)
+    from pernocta.mcpserver import serve
+
+    serve(session, options.here)
 
 
 # ---- views (cli.md §5.8)

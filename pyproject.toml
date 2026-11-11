@@ -8,6 +8,7 @@ dependencies = [
     "click>=8.5.0",
     "defusedxml>=0.7.1",
     "markdown-it-py>=4.2.0",
+    "mcp>=2.3.0,<3",
     "platformdirs>=4.13.4",
     "resolvelib>=1.2.1",
     "ruamel-yaml>=0.19.1",
