@@ -434,10 +434,13 @@ def _format_option(command: Callable[..., Any]) -> Callable[..., Any]:
 def _context_option(command: Callable[..., Any]) -> Callable[..., Any]:
     return click.option(
         "--context",
-        type=click.Choice(["model", "custom"]),
         default="model",
         show_default=True,
-        help="Write into the model, or the project's templates.",
+        metavar="CONTEXT",
+        help=(
+            "Write into the model (`model`), or the project's templates (`custom`); a new "
+            "top-level template element or instance goes in one template: `custom:<name>`."
+        ),
     )(command)
 
 
@@ -454,13 +457,12 @@ def element() -> None:
 
 @element.command("add")
 @click.argument("name")
-@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option("--parent", metavar="REF", help="Its parent; none: top level.")
 @click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
 @click.option("--lifecycle-status", type=LIFECYCLE)
 @click.option("--bind", "binds", multiple=True, metavar="BINDING", help="A binding (repeatable).")
 @click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
-@click.option("--view", "view_ref", metavar="VIEW", help="The view to place it in.")
-@click.option("--at", nargs=2, type=int, metavar="X Y", help="Where, in that view's scene.")
+@click.option("--view", "view_ref", metavar="VIEW", help="The view to add it to.")
 @_context_option
 @_fields_option
 @_format_option
@@ -468,22 +470,21 @@ def element() -> None:
 def element_add(
     options: _Options,
     name: str,
-    parents: tuple[str, ...],
+    parent: str | None,
     kinds: tuple[str, ...],
     lifecycle_status: str | None,
     binds: tuple[str, ...],
     satisfies: tuple[str, ...],
     view_ref: str | None,
-    at: tuple[int, int] | None,
     context: str,
     fields_json: str | None,
     output: str,
 ) -> None:
-    """Create an element called NAME, placed in VIEW or in its parent's primary view."""
+    """Create an element called NAME, added to VIEW or to its parent's primary view."""
     fields = _fields(
         fields_json,
         name=name,
-        parents=parents,
+        parent=parent,
         kinds=kinds,
         lifecycle_status=lifecycle_status,
         binds=binds,
@@ -492,7 +493,7 @@ def element_add(
     _wrote(
         options,
         output,
-        lambda s: s.create("element", fields, context, _actor(), view=view_ref, at=at or None),
+        lambda s: s.create("element", fields, context, _actor(), view=view_ref),
     )
 
 
@@ -526,20 +527,20 @@ def element_edit(
 
 @element.command("move")
 @click.argument("ref")
-@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option("--parent", metavar="REF", help="Its new parent.")
 @click.option("--top-level", is_flag=True, help="Give it no parent.")
 @_format_option
 @click.pass_obj
 def element_move(
-    options: _Options, ref: str, parents: tuple[str, ...], top_level: bool, output: str
+    options: _Options, ref: str, parent: str | None, top_level: bool, output: str
 ) -> None:
-    """Replace the parents of the element REF."""
-    if bool(parents) == top_level:
-        raise click.UsageError("give --parent (one or more), or --top-level")
-    if top_level:
-        _wrote(options, output, lambda s: s.update(ref, unset=["parents"], actor=_actor()))
+    """Move the element REF into another parent, or to the top level."""
+    if (parent is None) != top_level:
+        raise click.UsageError("give --parent or --top-level")
+    if parent is None:
+        _wrote(options, output, lambda s: s.update(ref, unset=["parent"], actor=_actor()))
     else:
-        _wrote(options, output, lambda s: s.update(ref, {"parents": list(parents)}, actor=_actor()))
+        _wrote(options, output, lambda s: s.update(ref, {"parent": parent}, actor=_actor()))
 
 
 @element.command("bind")
@@ -756,8 +757,7 @@ def template() -> None:
 
 @template.command("use")
 @click.argument("template_ref", metavar="TEMPLATE")
-@click.argument("name")
-@click.option("--parent", "parents", multiple=True, metavar="REF", help="A parent (repeatable).")
+@click.option("--parent", metavar="REF", help="The parent of the elements it creates at the top.")
 @click.option(
     "--as",
     "assign",
@@ -772,14 +772,14 @@ def template() -> None:
 def template_use(
     options: _Options,
     template_ref: str,
-    name: str,
-    parents: tuple[str, ...],
+    parent: str | None,
     assign: tuple[str, ...],
     copy: bool,
     context: str,
     output: str,
 ) -> None:
-    """Write an instance of TEMPLATE (a template root), its root called NAME."""
+    """Write an instance of TEMPLATE (`<owner>:<name>`): an instance record, and an image of
+    each of its records."""
     pairs: dict[str, str] = {}
     for item in assign:
         part, separator, ref = item.partition("=")
@@ -789,18 +789,16 @@ def template_use(
     _wrote(
         options,
         output,
-        lambda s: s.use_template(template_ref, name, parents, pairs, copy, context, _actor()),
+        lambda s: s.use_template(template_ref, parent, pairs, copy, context, _actor()),
     )
 
 
 # ---- views (cli.md §5.8)
 
-MODES = click.Choice(["centered", "focused"])
-
 
 @main.group()
 def view() -> None:
-    """Views: add, edit, remove, show, enter, place and lay out."""
+    """Views: add, edit and remove. Exporters draw them (ADR 0027)."""
 
 
 @view.command("add")
@@ -836,7 +834,6 @@ def view_add(
 @click.option("--element", "elements", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--expanded", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--hidden", multiple=True, metavar="REF", help="Repeatable.")
-@click.option("--instance", "instances", multiple=True, metavar="REF", help="Repeatable.")
 @_unset_option
 @_fields_option
 @_format_option
@@ -849,7 +846,6 @@ def view_edit(
     elements: tuple[str, ...],
     expanded: tuple[str, ...],
     hidden: tuple[str, ...],
-    instances: tuple[str, ...],
     unset: tuple[str, ...],
     fields_json: str | None,
     output: str,
@@ -862,7 +858,6 @@ def view_edit(
         elements=elements,
         expanded=expanded,
         hidden=hidden,
-        instances=instances,
     )
     _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
 
@@ -874,96 +869,3 @@ def view_edit(
 def view_remove(options: _Options, ref: str, output: str) -> None:
     """Remove the view REF."""
     _wrote(options, output, lambda s: s.remove(ref, _actor()))
-
-
-@view.command("show")
-@click.argument("ref")
-@click.option(
-    "--mode", type=MODES, help="Centered or focused (default: centered if it is of an element)."
-)
-@click.option("--reveal", multiple=True, metavar="REF", help="Expand to show it (repeatable).")
-@click.pass_obj
-def view_show(options: _Options, ref: str, mode: str | None, reveal: tuple[str, ...]) -> None:
-    """Print the scene of the view REF, as JSON (api.md §4.15)."""
-    session = _run("json", options.session)
-    result = _run("json", lambda: session.scene(ref, cast(Any, mode), reveal))
-    _json(result)
-
-
-@view.command("enter")
-@click.argument("ref", required=False)
-@_format_option
-@click.pass_obj
-def view_enter(options: _Options, ref: str | None, output: str) -> None:
-    """The primary view of the element REF (the root view without one), created if needed."""
-    session = _run(output, options.session)
-    result = _run(output, lambda: session.enter(ref, _actor()))
-    if output == "json":
-        _json(result)
-        return
-    _echo(result.summary())
-
-
-@view.command("place")
-@click.argument("view_ref", metavar="VIEW")
-@click.argument("element_ref", metavar="ELEMENT")
-@click.argument("x", type=int)
-@click.argument("y", type=int)
-@click.option("--mode", type=MODES)
-@_format_option
-@click.pass_obj
-def view_place(
-    options: _Options,
-    view_ref: str,
-    element_ref: str,
-    x: int,
-    y: int,
-    mode: str | None,
-    output: str,
-) -> None:
-    """Move ELEMENT's box in VIEW to X Y, in the scene's grid units."""
-    _wrote(
-        options,
-        output,
-        lambda s: s.place(view_ref, {element_ref: (x, y)}, cast(Any, mode), _actor()),
-    )
-
-
-@view.command("layout")
-@click.argument("ref")
-@click.option(
-    "--element", "elements", multiple=True, metavar="REF", help="Only these (repeatable)."
-)
-@_format_option
-@click.pass_obj
-def view_layout(options: _Options, ref: str, elements: tuple[str, ...], output: str) -> None:
-    """Lay the view REF out again, or only the elements given."""
-    _wrote(options, output, lambda s: s.layout(ref, list(elements) or None, _actor()))
-
-
-# ---- serving (ADR 0023)
-
-
-@main.command()
-@click.option("--port", default=8081, show_default=True, type=click.IntRange(1, 65535))
-@click.option("--open", "open_browser", is_flag=True, help="Open the web app in a browser.")
-@click.pass_obj
-def serve(options: _Options, port: int, open_browser: bool) -> None:
-    """Serve the web app and the API on localhost:PORT, for this machine only, until
-    interrupted."""
-    from pernocta import server
-
-    session = _run("text", options.session)
-
-    def started(url: str) -> None:
-        click.echo(f"serving {session.dir} at {url} (Ctrl-C stops)", err=True)
-
-    try:
-        server.serve(session, _actor(), port, open_browser, started)
-    except OSError as error:
-        reason = os.strerror(error.errno) if error.errno else str(error)
-        click.echo(
-            f"pernocta: can't listen on 127.0.0.1:{port}: {reason}; choose another with --port",
-            err=True,
-        )
-        sys.exit(2)

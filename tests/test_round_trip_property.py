@@ -17,6 +17,7 @@ from pernocta.model import (
     Connection,
     DomainDef,
     Element,
+    Instance,
     Interval,
     Invariant,
     Kind,
@@ -27,7 +28,16 @@ from pernocta.model import (
 from pernocta.model.ids import ALPHABET
 from pernocta.model.names import REGISTRY_NAME, SNAKE_NAME
 from pernocta.store.files import emit_file, parse_file
-from pernocta.store.specs import CONNECTION, DOMAIN, ELEMENT, INVARIANT, KIND, PORT, RecordSpec
+from pernocta.store.specs import (
+    CONNECTION,
+    DOMAIN,
+    ELEMENT,
+    INSTANCE,
+    INVARIANT,
+    KIND,
+    PORT,
+    RecordSpec,
+)
 from pernocta.vocabulary import PROJECT
 
 text = st.text(alphabet=st.characters(exclude_categories=["Cs"]), min_size=1, max_size=30)
@@ -68,11 +78,10 @@ attr_values = (
 attrs = st.dictionaries(text, attr_values, max_size=3)
 
 
-def templates(prefix: str, roots: bool = False) -> st.SearchStrategy[frozenset[TemplateEntry]]:
-    """Template entries (ADR 0017 §2): only elements may name a template root."""
+def templates(prefix: str) -> st.SearchStrategy[frozenset[TemplateEntry]]:
+    """Template entries (ADR 0026 §2): a template record and an instance."""
     of = st.tuples(snake, ids(prefix)).map(lambda p: f"{p[0]}:{p[1]}")
-    root = (st.none() | ids("E")) if roots else ids("E")
-    return st.frozensets(st.builds(TemplateEntry, of=of, root=root), max_size=3)
+    return st.frozensets(st.builds(TemplateEntry, of=of, instance=ids("T")), max_size=3)
 
 
 bindings = st.one_of(
@@ -100,7 +109,7 @@ elements = st.builds(
     id=ids("E"),
     name=snake,
     kinds=name_sets(),
-    parents=st.frozensets(ids("E"), max_size=3),
+    parent=st.none() | ids("E"),
     lifecycle_status=st.none() | st.sampled_from(LIFECYCLE),
     language=st.none() | registry,
     language_version=intervals(version_values),
@@ -108,7 +117,7 @@ elements = st.builds(
     phases=st.frozensets(st.sampled_from(["build", "load", "run"])),
     binds=st.frozensets(bindings, max_size=3),
     satisfies=st.frozensets(requirement_refs, max_size=3),
-    templates=templates("E", roots=True),
+    templates=templates("E"),
     attrs=attrs,
 )
 affecting = st.dictionaries(
@@ -227,6 +236,19 @@ def test_connections_round_trip(records: list[object]) -> None:
 @given(st.lists(invariants, max_size=4))
 def test_invariants_round_trip(records: list[object]) -> None:
     _round_trip(INVARIANT, records)
+
+
+instances = st.builds(
+    Instance,
+    id=ids("T"),
+    template=st.tuples(snake, snake).map(lambda p: f"{p[0]}:{p[1]}"),
+)
+
+
+@settings(max_examples=100)
+@given(st.lists(instances, max_size=4))
+def test_instances_round_trip(records: list[object]) -> None:
+    _round_trip(INSTANCE, records)
 
 
 def test_empty_affected_by_is_kept_and_differs_from_absent() -> None:

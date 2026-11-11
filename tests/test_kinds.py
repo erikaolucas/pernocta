@@ -121,8 +121,8 @@ def test_kinds_are_checked_by_sort(empty_project: Path) -> None:
 def test_templates_name_kinds_of_the_right_sort(empty_project: Path) -> None:
     # Names in templates are checked like names in the model (ADR 0017 §1).
     _project(empty_project, 'testkit = "*"\n')
-    templates = empty_project / "templates"
-    templates.mkdir()
+    templates = empty_project / "templates" / "serving"
+    templates.mkdir(parents=True)
     (templates / "elements.toml").write_text(
         HEADER + '\n[[element]]\nid = "E-AAAAAAAA"\nkinds = { must = ["testkit.wait"] }\n'
         'name = "server"\n',
@@ -136,12 +136,12 @@ def test_templates_name_kinds_of_the_right_sort(empty_project: Path) -> None:
     assert _messages(_assemble(empty_project)) == [
         (
             "K5",
-            "templates/elements.toml:4 [E-AAAAAAAA].kinds",
+            "templates/serving/elements.toml:4 [E-AAAAAAAA].kinds",
             "'testkit.wait' is a connection kind, not an element kind",
         ),
         (
             "K5",
-            "templates/ports.toml:4 [P-AAAAAAAA].kinds",
+            "templates/serving/ports.toml:4 [P-AAAAAAAA].kinds",
             "'testkit.queue' is an element kind, not a connection kind",
         ),
     ]

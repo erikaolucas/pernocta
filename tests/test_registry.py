@@ -22,13 +22,15 @@ MORE = load_pack(PACKS / "testkit_more" / "0.1.0").pack
 
 
 def _project(project: Path, packs: str, **files: str) -> None:
-    """Write `pernocta.toml` and model files; `templates_<stem>` writes a template file."""
+    """Write `pernocta.toml` and model files; `templates_<stem>` writes a file of a template."""
     (project / "pernocta.toml").write_text(f"format = 1\n\n[packs]\n{packs}", encoding="utf-8")
     for stem, body in files.items():
         directory, _, stem = (
-            stem.rpartition("_") if stem.startswith("templates_") else ("model", "", stem)
+            ("templates/one", "", stem.removeprefix("templates_"))
+            if stem.startswith("templates_")
+            else ("model", "", stem)
         )
-        (project / directory).mkdir(exist_ok=True)
+        (project / directory).mkdir(parents=True, exist_ok=True)
         (project / directory / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
 
 

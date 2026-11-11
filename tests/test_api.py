@@ -68,9 +68,9 @@ def test_references(example: api.Session) -> None:
         "context": "model",
         "path": "quakelog.sync",
     }
-    # Any path to an element, any case, and the Crockford aliases (L reads as 1).
-    assert example.resolve("quakelog.sync_fetcher.sync").id == "E-4V92381F"
+    # Any case, and the Crockford aliases (L reads as 1).
     assert example.resolve("e-4v9238lf").id == "E-4V92381F"
+    assert example.resolve("t-3mcs7q1a").record_type == "instance"
     assert example.resolve("quakelog.sync:fetch").id == "P-KPNN8NSW"
     template = example.resolve("custom:E-6Q2CA7KX")
     assert (template.context, template.path) == ("custom", "call.caller")
@@ -105,9 +105,9 @@ def test_get(example: api.Session) -> None:
     assert result["ref"]["id"] == "E-4V92381F"
     assert result["record"]["binds"] == ["python:quakelog.sync"]
     near = result["neighbourhood"]
-    assert [p["path"] for p in near["parents"]][-1] == "quakelog"
+    assert near["parent"]["path"] == "quakelog"
     fetch = next(p for p in near["ports"] if p["ref"]["path"] == "quakelog.sync:fetch")
-    assert fetch["connections"][0]["peer"]["path"] == "usgs_exchange.fetcher:query"
+    assert fetch["connections"][0]["peer"]["path"] == "quakelog.fetcher:query"
     assert {t["of"]["id"] for t in near["templates"]} == {"E-6Q2CA7KX", "E-6Q2CA7KY"}
     assert near["requirements"] == [
         {"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}
@@ -122,14 +122,14 @@ def test_get(example: api.Session) -> None:
     assert results == {
         "data": {"definite": ["P-QK3RZN04", "unmodelled"], "possible": ["P-QK3RZN04", "unmodelled"]}
     }
-    # A template record: its images; an instance root: what is inside its instance.
+    # A template record: its images; an instance: every image in it.
     caller = example.get("custom:E-6Q2CA7KX").to_json()["neighbourhood"]["images"]
-    assert {(i["ref"]["path"], i["root"]) for i in caller} == {
-        ("quakelog.sync", "E-3MCS7Q1B"),
-        ("quakelog.sync", "E-3MCS7Q1C"),
-        ("quakelog.cli", "E-3MCS7Q1A"),
+    assert {(i["ref"]["path"], i["instance"]) for i in caller} == {
+        ("quakelog.sync", "T-3MCS7Q1B"),
+        ("quakelog.sync", "T-3MCS7Q1C"),
+        ("quakelog.cli", "T-3MCS7Q1A"),
     }
-    instance = example.get("quakelog.cli_sync").to_json()["neighbourhood"]["images"]
+    instance = example.get("T-3MCS7Q1A").to_json()["neighbourhood"]["images"]
     assert {i["ref"]["id"] for i in instance} == {
         "E-C1T3GKQ2",
         "E-4V92381F",
@@ -163,10 +163,11 @@ def test_list_pages(example: api.Session) -> None:
     rest = example.list("element", cursor=first.next, limit=100)
     assert rest.next is None
     ids = [i["id"] for i in (*first.items, *rest.items)]
-    assert ids == sorted(ids) and len(ids) == 14
-    assert first.items[0]["name"] == "cli_sync"
+    assert ids == sorted(ids) and len(ids) == 10
+    assert first.items[0]["name"] == "sync"
     templates = example.list("element", context="custom")
-    assert {i["name"] for i in templates.items} >= {"call", "usgs_fdsn_event"}
+    assert {i["name"] for i in templates.items} >= {"caller", "callee", "client", "server"}
+    assert len(example.list("instance").items) == 4
     with pytest.raises(api.UsageError):
         example.list("widget")
 
@@ -217,6 +218,8 @@ def test_resources(example: api.Session) -> None:
     element = example.read_resource("pernocta://element/E-4V92381F")
     assert element.mime_type == "application/json"
     assert json.loads(element.text)["ref"]["path"] == "quakelog.sync"
+    instance = json.loads(example.read_resource("pernocta://instance/T-5WQX2E9N").text)
+    assert instance["record"]["template"] == "custom:usgs_fdsn_event"
     template = example.read_resource("pernocta://template/custom/E-6Q2CA7KX")
     assert json.loads(template.text)["ref"]["context"] == "custom"
     findings = json.loads(example.read_resource("pernocta://findings").text)

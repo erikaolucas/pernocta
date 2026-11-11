@@ -10,7 +10,7 @@ given, as tests and CI do.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -23,7 +23,6 @@ from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
 from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
-from pernocta.model.model import Model
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import GuardedBinding, load_code
 from pernocta.registry.directory import Installed, PackIndex, default_packs_dir, scan
@@ -99,29 +98,7 @@ def load_project(
     findings.extend(index_findings)
     findings.extend(binding_findings(project, pernocta_dir, index))
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
-    model = replace(project.model, transient=transient_roots(project.model, registry.registry))
-    project = replace(project, model=model)
     return ProjectResult(project, tuple(packs), registry.registry, ordered, index)
-
-
-def transient_roots(model: Model, registry: Registry) -> frozenset[str]:
-    """The instance roots that are transient (ADR 0025): those that say so, and those that
-    don't say but whose template's root does."""
-    found: set[str] = set()
-    for element in model.elements.values():
-        for entry in element.templates:
-            if entry.root is not None:
-                continue
-            if element.transient is not None:
-                if element.transient:
-                    found.add(element.id)
-                continue
-            owner, _, key = entry.of.partition(":")
-            context = registry.templates.get(owner)
-            root = context.model.elements.get(key) if context is not None else None
-            if root is not None and root.transient:
-                found.add(element.id)
-    return frozenset(found)
 
 
 def _grammar_state() -> tuple[int, frozenset[str]]:

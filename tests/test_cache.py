@@ -150,7 +150,7 @@ def _edit(root: Path, session: api.Session, operation: str, n: int) -> None:
                 session.update(target, set={"name": f"renamed_{n}"})
         case "create":
             # By ID: a "write" may have renamed quakelog.
-            session.create("element", {"name": f"new_{n}", "parents": [QUAKELOG]}, actor=PERSON)
+            session.create("element", {"name": f"new_{n}", "parent": QUAKELOG}, actor=PERSON)
         case "hand":
             _append(pernocta / "model" / "ports.toml", "\n" * (n % 2 + 1))
         case "requirement":

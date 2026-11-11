@@ -38,7 +38,8 @@
 | D-18 | *(Partly superseded by D-19.)* **Connection kinds are a field** (`trigger`, `data`, `unknown`); `abstracts` dropped. **Ports are one-way and single-typed**, and an output port's `affected_by` lists the inputs that may affect it, defaulting to all inputs plus `unmodelled`. **Parents wrap their children:** their ports are derived from children's external connections, they may own ports during top-down modelling, and they don't bind to code. **Isolation** in two forms is a record and is checked in slice 1 ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) | Review, 2026-10-16 |
 | D-19 | **Kinds are sets, each a graph; kinds form one restricted type system** (hierarchies with `refines` and `includes`); `affected_by` has a list per kind; isolation is one shape of **invariant** ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | Review, 2026-10-21 |
 | D-20 | *(Partly superseded by D-21: templates replace protocols.)* **Connections describe themselves; protocols constrain them.** A connection holds its own kinds and payload `type`, and, if it names a protocol, the one `message` it implements. A protocol lists `roles` and `messages` by name and constrains them with `role.<r>` and `message.<m>` tables. Outcomes are values of a message's type, not separate messages ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | Review, 2026-10-22 |
-| D-21 | **Templates replace protocols; parents may overlap.** A template is ordinary structure in a template context (a pack's `templates/`, or the project's): an element with its descendants, ports, connections and invariants. Records follow it through `templates = [{ of, root }]`, and conform when each of their intervals lies within the template's. An element may have several parents, so the same template can be instantiated around any group of elements. Element kinds are intervals ([ADR 0017](../decisions/0017-templates.md)) | Review, 2026-10-22 |
+| D-21 | *(Partly superseded by D-22: containment is a tree, and instances are records.)* **Templates replace protocols; parents may overlap.** A template is ordinary structure in a template context (a pack's `templates/`, or the project's): an element with its descendants, ports, connections and invariants. Records follow it through `templates = [{ of, root }]`, and conform when each of their intervals lies within the template's. An element may have several parents, so the same template can be instantiated around any group of elements. Element kinds are intervals ([ADR 0017](../decisions/0017-templates.md)) | Review, 2026-10-22 |
+| D-22 | **Containment is a tree; instances are records.** An element has one `parent`. A template is a directory of its context with no root, and an instance is a `T-` record that images name through `templates = [{ of, instance }]`. Views are exported to LikeC4 and Mermaid and keep no positions ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md), [ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)) | Review, 2026-10-30 |
 
 ## 1. Purpose and layering
 
@@ -65,7 +66,7 @@
 
 | Concept | What it is | Where it lives |
 |---|---|---|
-| **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), and an element may have several parents ([ADR 0017](../decisions/0017-templates.md)) | `element` record |
+| **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), and each element has one parent or none: containment is a tree ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)) | `element` record |
 | **Port** | A named endpoint on an element, one-way and single-typed: it produces or consumes, with kinds and a type (§2.3) | `port` record |
 | **Connection** | An edge from a producing port to a consuming one, with its own kinds and payload type ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | `connection` record |
 | **Kind** | A name in a hierarchy, for elements or for connections. A connection kind is a graph: `trigger`, `data`, and kinds from packs ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | `kind` records, from packs and `kinds.toml` |
@@ -201,9 +202,9 @@ of their own (record-format §3.5).
 
 | A protocol's | is, in a template |
 |---|---|
-| name and version | the template root: an element, with its `version` |
-| roles | the root's children, with the `kinds` the elements playing them must have |
-| messages | connections between the children's ports, with the `kinds` and `type` each implementing connection must lie within (a request is `data` and `trigger`; its type is often abstract, [types.md](types.md)) |
+| name | the template: a directory of its context, `templates/<name>/` ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)) |
+| roles | the template's top-level elements, its participants, with the `kinds` the elements playing them must have |
+| messages | connections between the participants' ports, with the `kinds` and `type` each implementing connection must lie within (a request is `data` and `trigger`; its type is often abstract, [types.md](types.md)) |
 | what one side's output depends on | `affected_by` on the template's ports |
 | what may never happen | invariants over the template's elements and ports |
 | the order of messages | deferred: a sequence over the template's connections |
@@ -216,22 +217,23 @@ is said by connections' types.
 
 ### 3.2 Instances
 
-A group of elements follows a template by being its **instance**: an instance root (an
-element whose `templates` names the template root) and, inside it, an image of each
-template record. Every image names the template record it follows and the instance root,
-so the mapping is explicit and checked record by record (record-format §3.5).
+A group of records follows a template by being its **instance**: an `instance` record
+naming the template, and an image of each template record. Every image names the template
+record it follows and the instance, so the mapping is explicit and checked record by
+record (record-format §3.5). An instance is not an element, and wraps nothing
+([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)).
 
-- **Containment may overlap.** The images of a template's roles are children of the
-  instance root, as well as of whatever else contains them. When A, B and C each talk to
-  the other two, three instance roots wrap the three pairs ([ADR 0017](../decisions/0017-templates.md) §7).
+- **Containment stays a tree.** The images of a template's participants stay wherever they
+  are in the model. When A, B and C each talk to the other two, three instance records name
+  the three pairs, and A, B and C keep their one parent each.
 - **An image conforms** when each of its intervals lies within its template's: its kinds
   and type, an output's `affected_by`, an invariant's strength. An element may follow
   several templates (a client in a client-server exchange that is also a browser), and
   conforms to each.
 - **Extras are allowed:** an instance may have more parts, ports and connections than its
   template. A missing image is a warning, since an instance may be incomplete (P9).
-- **Using a template** writes the instance in full, with `templates` entries to conform
-  to it, or without them as a starting point.
+- **Using a template** writes the instance record and an image of each template record,
+  with `templates` entries to conform to it, or a copy without them as a starting point.
 
 **One connection, one message.** Ports are one-way, so a request and its reply are two
 connections, each an image of its own template connection ([ADR 0013](../decisions/0013-ports-parents-isolation.md), [ADR 0016](../decisions/0016-connections-describe-themselves.md)). A reply that
@@ -243,37 +245,24 @@ three connections. Which reply answers which request isn't recorded in v1.
 A connection has exactly two ends: a producing port and a consuming one. A template with
 three or more roles is no different: each flow is one connection. Here a checkout asks a
 fraud scorer for a score, and the score goes to a separate listener. The project's
-template `request_reply` has three roles, and the instance root `scoring` wraps the three
-participants:
+template `request_reply` has three roles, and one instance record ties the three
+participants to it:
 
 ```toml
-# templates/elements.toml
-[[element]]
-id = "E-H5RRT000"
-name = "request_reply"
-
+# templates/request_reply/elements.toml
 [[element]]
 id = "E-H5RRT001"
 name = "requester"
-parents = [
-  "E-H5RRT000",
-]
 
 [[element]]
 id = "E-H5RRT002"
 name = "responder"
-parents = [
-  "E-H5RRT000",
-]
 
 [[element]]
 id = "E-H5RRT003"
 name = "reply_consumer"
-parents = [
-  "E-H5RRT000",
-]
 
-# templates/ports.toml
+# templates/request_reply/ports.toml
 [[port]]
 id = "P-H5RRT001"
 element = "E-H5RRT001"
@@ -306,7 +295,7 @@ name = "reply"
 direction = "consumes"
 kinds = { must = ["data"] }
 
-# templates/connections.toml
+# templates/request_reply/connections.toml
 [[connection]]
 id = "C-H5RRT001"
 from = "P-H5RRT001"
@@ -324,41 +313,30 @@ kinds = { must = ["data"] }
 id = "E-H1CHK6MA"
 kinds = { exact = ["c4.component"] }
 name = "checkout"
-parents = [
-  "E-H4SCRNG0",
-]
 templates = [
-  { of = "custom:E-H5RRT001", root = "E-H4SCRNG0" },
+  { of = "custom:E-H5RRT001", instance = "T-H4SCRNG0" },
 ]
 
 [[element]]
 id = "E-H2FRD3QS"
 kinds = { exact = ["c4.component"] }
 name = "fraud_scorer"
-parents = [
-  "E-H4SCRNG0",
-]
 templates = [
-  { of = "custom:E-H5RRT002", root = "E-H4SCRNG0" },
+  { of = "custom:E-H5RRT002", instance = "T-H4SCRNG0" },
 ]
 
 [[element]]
 id = "E-H3SC0RE5"
 kinds = { exact = ["c4.component"] }
 name = "score_listener"
-parents = [
-  "E-H4SCRNG0",
-]
 templates = [
-  { of = "custom:E-H5RRT003", root = "E-H4SCRNG0" },
+  { of = "custom:E-H5RRT003", instance = "T-H4SCRNG0" },
 ]
 
-[[element]]
-id = "E-H4SCRNG0"
-name = "scoring"
-templates = [
-  { of = "custom:E-H5RRT000" },
-]
+# model/instances.toml
+[[instance]]
+id = "T-H4SCRNG0"
+template = "custom:request_reply"
 
 # model/ports.toml
 [[port]]
@@ -369,7 +347,7 @@ direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "avro:@schemas/score.avsc#ScoreRequest" }
 templates = [
-  { of = "custom:P-H5RRT001", root = "E-H4SCRNG0" },
+  { of = "custom:P-H5RRT001", instance = "T-H4SCRNG0" },
 ]
 
 [[port]]
@@ -379,7 +357,7 @@ name = "requests"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-H5RRT002", root = "E-H4SCRNG0" },
+  { of = "custom:P-H5RRT002", instance = "T-H4SCRNG0" },
 ]
 
 [[port]]
@@ -390,7 +368,7 @@ direction = "produces"
 kinds = { exact = ["data"] }
 type = { exact = "avro:@schemas/score.avsc#Score" }
 templates = [
-  { of = "custom:P-H5RRT003", root = "E-H4SCRNG0" },
+  { of = "custom:P-H5RRT003", instance = "T-H4SCRNG0" },
 ]
 affected_by.data = [
   "P-H2REQ4KT",
@@ -403,7 +381,7 @@ name = "scores"
 direction = "consumes"
 kinds = { exact = ["data"] }
 templates = [
-  { of = "custom:P-H5RRT004", root = "E-H4SCRNG0" },
+  { of = "custom:P-H5RRT004", instance = "T-H4SCRNG0" },
 ]
 
 # model/connections.toml
@@ -413,7 +391,7 @@ from = "P-H1REQ7NB"
 to = "P-H2REQ4KT"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:C-H5RRT001", root = "E-H4SCRNG0" },
+  { of = "custom:C-H5RRT001", instance = "T-H4SCRNG0" },
 ]
 
 [[connection]]
@@ -422,12 +400,12 @@ from = "P-H2SCR9WD"
 to = "P-H3SCR2MG"
 kinds = { exact = ["data"] }
 templates = [
-  { of = "custom:C-H5RRT002", root = "E-H4SCRNG0" },
+  { of = "custom:C-H5RRT002", instance = "T-H4SCRNG0" },
 ]
 ```
 
-The instance root records that the two connections belong to one exchange, which the
-first draft needed a separate connector element for. Pub/sub topics, buses
+The instance record says that the two connections belong to one exchange, which the first
+draft needed a separate connector element for. Pub/sub topics, buses
 with many devices, and the composite building blocks (§6) use the same mechanism.
 
 ### 3.4 Calling conventions, standard protocols and custom connections
@@ -533,7 +511,7 @@ and of every kind those refine. Paths continue through an element only along its
 
 Graphs are related by what one connection is: a call's request is `data` and `trigger`; its
 reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment
-(elements' `parents`, which may overlap: [ADR 0017](../decisions/0017-templates.md) §7) is
+(elements' `parent`, a tree: [ADR 0026](../decisions/0026-tree-model-and-instance-records.md)) is
 a separate hierarchy, and allocation (what runs where) awaits a kind of its own.
 
 Pull and push show why initiation and data direction differ. A reader *pulling* from a

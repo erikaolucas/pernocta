@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import EXAMPLE, REPO
 
-from pernocta.model import UNMODELLED, Interval, Model, NameSet, TemplateEntry
+from pernocta.model import UNMODELLED, Instance, Interval, Model, NameSet, TemplateEntry
 from pernocta.store import ModelStore
 
 
@@ -15,16 +15,18 @@ def test_example_loads_without_findings() -> None:
     result = ModelStore(EXAMPLE).load()
     assert result.findings == ()
     model = result.model
-    assert len(model.elements) == 14  # 10, and an instance root per call and for USGS
+    assert len(model.elements) == 10
+    assert len(model.instances) == 4  # one per call, and one for USGS
     assert len(model.ports) == 16
     assert len(model.connections) == 8
     assert len(model.invariants) == 1
     templates = result.templates
-    assert (len(templates.elements), len(templates.ports), len(templates.connections)) == (6, 6, 3)
+    assert (len(templates.elements), len(templates.ports), len(templates.connections)) == (4, 6, 3)
+    assert templates.templates() == ("call", "usgs_fdsn_event")
+    assert templates.path("E-6Q2CA7KX") == "call.caller"
     assert model.path("E-D70BVZM8") == "quakelog.event_store"
-    # sync is in quakelog and in three call instances; the shortest path is shown.
     assert model.path("E-4V92381F") == "quakelog.sync"
-    assert model.port_path("P-W4C2CD3J") == "usgs_exchange.usgs_event_service:results"
+    assert model.port_path("P-W4C2CD3J") == "usgs_event_service:results"
 
 
 def test_example_values() -> None:
@@ -40,15 +42,15 @@ def test_example_values() -> None:
         "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}"
     )
     assert model.elements["E-8JRH24SB"].phases == frozenset({"run"})
-    exchange = "E-5WQX2E9N"
-    assert model.elements[exchange].templates == {TemplateEntry("custom:E-9T4FD3RB")}
+    exchange = "T-5WQX2E9N"
+    assert model.instances[exchange] == Instance(exchange, "custom:usgs_fdsn_event")
     assert model.connections["C-G315S0ZT"].templates == {
         TemplateEntry("custom:C-9T4FD3RG", exchange)
     }
     assert model.elements["E-4V92381F"].templates == {
-        TemplateEntry("custom:E-6Q2CA7KY", "E-3MCS7Q1A"),  # the callee of cli's call
-        TemplateEntry("custom:E-6Q2CA7KX", "E-3MCS7Q1B"),  # the caller to fetcher
-        TemplateEntry("custom:E-6Q2CA7KX", "E-3MCS7Q1C"),  # the caller to event_store
+        TemplateEntry("custom:E-6Q2CA7KY", "T-3MCS7Q1A"),  # the callee of cli's call
+        TemplateEntry("custom:E-6Q2CA7KX", "T-3MCS7Q1B"),  # the caller to fetcher
+        TemplateEntry("custom:E-6Q2CA7KX", "T-3MCS7Q1C"),  # the caller to event_store
     }
     assert usgs_port.affected_by == {"data": frozenset({"P-QK3RZN04", UNMODELLED})}
     assert model.ports["P-FV6830FG"].affected_by == {"data": frozenset()}
@@ -66,7 +68,7 @@ def test_render_reproduces_every_file_byte_for_byte() -> None:
     on_disk = {
         path.relative_to(EXAMPLE): path.read_text(encoding="utf-8")
         for directory in ("model", "templates")
-        for path in (EXAMPLE / directory).glob("*.toml")
+        for path in (EXAMPLE / directory).rglob("*.toml")
     }
     assert rendered == on_disk
 
@@ -90,7 +92,7 @@ def test_spec_excerpts_are_verbatim_from_the_example() -> None:
     files = "\n".join(
         path.read_text(encoding="utf-8")
         for directory in ("model", "templates")
-        for path in (EXAMPLE / directory).glob("*.toml")
+        for path in (EXAMPLE / directory).rglob("*.toml")
     )
     for excerpt in excerpts:
         assert excerpt in files, excerpt

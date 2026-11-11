@@ -124,7 +124,7 @@ def test_show(repo: Path) -> None:
     lines = result.stdout.splitlines()
     assert lines[0] == "element quakelog.sync (E-4V92381F)"
     assert "ports:" in lines
-    assert any("peer usgs_exchange.fetcher:query (P-4XWX1WD3)" in line for line in lines)
+    assert any("peer quakelog.fetcher:query (P-4XWX1WD3)" in line for line in lines)
     as_json = json.loads(
         _run(repo, "show", "e-4v92381f", "--format", "json", "--depth", "0").stdout
     )

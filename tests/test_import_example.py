@@ -14,20 +14,29 @@ from pathlib import Path
 
 from conftest import REPO
 
-from pernocta.model import Connection, Element, Interval, Model, NameSet, Port, TemplateEntry
+from pernocta.model import (
+    Connection,
+    Element,
+    Instance,
+    Interval,
+    Model,
+    NameSet,
+    Port,
+    TemplateEntry,
+)
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.sets.bounds import Bounds, Grade, bounds_from_interval, grade_flow
 from pernocta.store import ModelStore
 from pernocta.types import TypeEngine, TypeExpr, parse_type
 
-A, B, ROOT = "E-AAAAAAAA", "E-BBBBBBBB", "E-CCCCCCCC"
+A, B, INSTANCE = "E-AAAAAAAA", "E-BBBBBBBB", "T-CCCCCCCC"
 COMPONENT = NameSet.exactly("testkit.component")
 EXPORTS, IMPORTS, IMPORT = "P-BBBBBBBB", "P-AAAAAAAA", "C-AAAAAAAA"
 
 
 def _image(of: str) -> frozenset[TemplateEntry]:
-    """An image of testkit's import template, in the instance rooted at ROOT."""
-    return frozenset({TemplateEntry(f"testkit:{of}", ROOT)})
+    """An image of testkit's import template, in INSTANCE."""
+    return frozenset({TemplateEntry(f"testkit:{of}", INSTANCE)})
 
 
 EXPORTED = "(testkit.symbol:b:x | testkit.symbol:b:y | testkit.symbol:b:z)*"
@@ -40,23 +49,8 @@ def _model(provide: Interval) -> Model:
         elements={
             e.id: e
             for e in (
-                Element(
-                    ROOT, "a_imports_b", templates=frozenset({TemplateEntry("testkit:E-TKM00000")})
-                ),
-                Element(
-                    A,
-                    "a",
-                    kinds=COMPONENT,
-                    parents=frozenset({ROOT}),
-                    templates=_image("E-TKM00002"),
-                ),
-                Element(
-                    B,
-                    "b",
-                    kinds=COMPONENT,
-                    parents=frozenset({ROOT}),
-                    templates=_image("E-TKM00001"),
-                ),
+                Element(A, "a", kinds=COMPONENT, templates=_image("E-TKM00002")),
+                Element(B, "b", kinds=COMPONENT, templates=_image("E-TKM00001")),
             )
         },
         ports={
@@ -90,6 +84,7 @@ def _model(provide: Interval) -> Model:
                 templates=_image("C-TKM00001"),
             )
         },
+        instances={INSTANCE: Instance(INSTANCE, "testkit:import")},
     )
 
 

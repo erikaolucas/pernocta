@@ -135,7 +135,7 @@ def test_elements_include_their_descendants(empty_project: Path) -> None:
         elements={
             **model.elements,
             P: parent,
-            M: dataclasses.replace(model.elements[M], parents=frozenset({P})),
+            M: dataclasses.replace(model.elements[M], parent=P),
         },
     )
     # From the parent of M, which contains M's output: a path to b.

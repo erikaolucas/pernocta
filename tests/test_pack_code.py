@@ -118,13 +118,13 @@ def test_the_engine_decides_testkit_values(packs: Path, empty_project: Path) -> 
 def test_templates_are_found_by_reference(packs: Path, empty_project: Path) -> None:
     _variant(packs, "0.1.0")
     result = load_project(_project(empty_project, 'testkit = "*"\n'), packs)
-    # A template's own version uses its pack's version scheme, as any element's does.
     assert [f for f in result.findings if f.code in ("D7", "K5", "K6")] == []
-    found = result.registry.template("testkit:E-TKC00000")
+    found = result.registry.template("testkit:E-TKC00001")
     assert found is not None
     context, record = found
     assert context.owner == "testkit"
-    assert isinstance(record, Element) and record.name == "call"
+    assert isinstance(record, Element) and record.name == "caller"
+    assert context.model.template_name(record) == "call"
     assert result.registry.template("testkit:E-TKC99999") is None
     assert result.registry.template("absent:E-TKC00000") is None
 

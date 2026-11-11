@@ -8,6 +8,7 @@ kind, and isolation becomes one shape of invariant (§1, §3, §5 and part of §
 that contains its owner but not the other end of its connection (§4). Amended by
 [ADR 0018](0018-affected-by-lists-are-exact.md): a written `affected_by` list is exact, not an upper bound (§3), except in
 templates.
+Amended by [ADR 0026](0026-tree-model-and-instance-records.md): containment is a tree again, and §4's exposure rule holds as written; ADR 0017's amendment of it is superseded.
 **Supersedes:** [ADR 0012](0012-core-connection-kinds.md).
 **Amends:**
 - [ADR 0003](0003-ids.md): adds the prefix `I-` for isolation records

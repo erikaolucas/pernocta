@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-10-27, project owner). Implemented 2026-10-28
 (`src/pernocta/layout/`, `src/pernocta/views/geometry.py`); see "Added on implementation".
+**Superseded** by [ADR 0027](0027-exported-diagrams-gui-paused.md) (2026-11-10): layout belongs to the drawing tool, and `src/pernocta/layout/` is deleted (last in commit `5f0910e`). Kept as history.
 **Amends:** [ADR 0021](0021-views-and-scenes.md) §1 and §5: a view stores each drawn
 element's rectangle, not only its position (project owner). **Builds on:** ADR 0021 (C1
 and C2, places, clusters, containers), [ADR 0007](0007-browser-first-frontend.md)

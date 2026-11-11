@@ -105,16 +105,23 @@ ANY_NAMES = NameSet()
 
 @dataclass(frozen=True, slots=True)
 class TemplateEntry:
-    """What a record is an image of (ADR 0017 §2).
+    """What a record is an image of (ADR 0017 §2, ADR 0026 §2).
 
     `of` is the template record, as `<owner>:<ID>`: a pack's ID, or `custom` for the
-    project's templates. `root` is the instance root, the element whose entry names the
-    template's root; it is None exactly when `of` is a template root, the record then being
-    that instance root itself.
+    project's templates. `instance` is the instance record (`T-`) the image belongs to.
     """
 
     of: str
-    root: str | None = None
+    instance: str
+
+
+@dataclass(frozen=True, slots=True)
+class Instance:
+    """One use of a template (ADR 0026 §2): the records whose `templates` entries name it
+    are its images. `template` is `<owner>:<name>`, a pack's or the project's (`custom`)."""
+
+    id: str
+    template: str
 
 
 AttrValue = str | int | float | bool | Interval
@@ -122,13 +129,13 @@ AttrValue = str | int | float | bool | Interval
 
 @dataclass(frozen=True, slots=True)
 class Element:
-    """A thing in the system. Its `kinds` are an interval of element kinds (ADR 0017 §4),
-    and it may have several parents (ADR 0017 §7); none means top level."""
+    """A thing in the system. Its `kinds` are an interval of element kinds (ADR 0017 §4).
+    Containment is a tree (ADR 0026 §1): one `parent`, or None at the top level."""
 
     id: str
     name: str
     kinds: NameSet = ANY_NAMES  # every element is a `unit`, whatever its kinds say
-    parents: frozenset[str] = frozenset()
+    parent: str | None = None
     lifecycle_status: LifecycleStatus | None = None  # None: not stated (ADR 0019)
     language: str | None = None
     language_version: Interval = TOP
@@ -137,9 +144,6 @@ class Element:
     binds: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
     templates: frozenset[TemplateEntry] = frozenset()
-    # On a template's root: whether its instances are transient, not drawn (ADR 0025); on
-    # an instance root, overriding that. None: not stated.
-    transient: bool | None = None
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -177,20 +181,8 @@ class Connection:
 
 
 @dataclass(frozen=True, slots=True)
-class Box:
-    """A drawn element's rectangle in a view, in grid units (ADR 0022 §1): `x` and `y`
-    relative to its container (ADR 0021 §5)."""
-
-    element: str
-    x: int
-    y: int
-    width: int
-    height: int
-
-
-@dataclass(frozen=True, slots=True)
 class View:
-    """What a view draws, and how it is arranged (ADR 0021, ADR 0022)."""
+    """What a view draws (ADR 0021 §1). Exporters draw it (ADR 0027)."""
 
     id: str
     name: str
@@ -200,8 +192,6 @@ class View:
     elements: frozenset[str] = frozenset()  # drawn besides what `depth` draws
     expanded: frozenset[str] = frozenset()  # drawn elements whose children are drawn too
     hidden: frozenset[str] = frozenset()  # not drawn, with what is below them
-    instances: frozenset[str] = frozenset()  # instance roots drawn as outlines
-    boxes: frozenset[Box] = frozenset()  # rectangles, relative to their containers
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,4 +258,4 @@ class DomainDef:
     description: str | None = None
 
 
-Record = Element | Port | Connection | View | Kind | TypeDef | Invariant | DomainDef
+Record = Element | Port | Connection | Instance | View | Kind | TypeDef | Invariant | DomainDef

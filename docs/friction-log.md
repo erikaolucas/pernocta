@@ -1,0 +1,53 @@
+# Friction log
+
+What using pernocta was like, in dated entries, newest last. Every slice step and every
+modelling session on quakelog or on pernocta itself ends with an entry
+([ADR 0031](decisions/0031-measurement-before-features.md) §1). Later ADRs cite entries
+here as their evidence.
+
+Each entry records:
+
+- **What:** what was modelled or built, and on which repository.
+- **Time:** minutes spent on the model, apart from the code.
+- **Records:** records written or changed, and records per thousand lines of bound code
+  (budget: 3 for a coarse model, 15 with ports and connections on boundaries).
+- **Couldn't say:** what the format or the tools could not express.
+- **Findings:** which were useful, which were noise.
+- **Agent:** what the agent did with the MCP tools, once there are some.
+
+## 2026-11-10: ADRs 0026–0032 accepted; GUI deleted
+
+- **What:** a step back from building. Accepted the tree model with instance records
+  (0026), LikeC4 and Mermaid exports with the GUI paused (0027), the MCP server first and
+  dogfooding (0028), structural diffs (0029), Python and TypeScript with import edges, D2,
+  D3 and the core kind `requires` (0030), measurement before features (0031) and tests
+  that verify (0032). Deleted the GUI's code: layout, scenes, the UI server, the web app
+  (last in commit `5f0910e`).
+- **Time:** no modelling this session.
+- **Records:** baseline from the spec example: 58 records (14 elements, 16 ports,
+  8 connections, 1 invariant, 2 types, 1 kind, 1 view, and 15 template records) for the
+  292 lines of quakelog's code, about 200 records per thousand lines. More than ten times
+  the upper budget.
+- **Couldn't say:** nothing new. The reasons for the ADRs were the design, not usage:
+  instance elements that stand for nothing in the system (four of fourteen elements in the
+  spec example), and a layout engine needed only for overlapping parents.
+- **Findings:** none recorded yet; there is no usage. This is the gap the entries from here
+  on close.
+- **Agent:** no MCP server yet.
+
+## 2026-11-10: record-format revisions 13 and 14
+
+- **What:** implemented ADR 0026 (a tree; instances as `T-` records; one directory per
+  template) and ADR 0027's view change (no `boxes` or `instances`), on the spec example and
+  the testkit pack, with `tools/migrate_r13.py`. FOUNDING P4 names LikeC4 again.
+- **Time:** no modelling; the change was to the format and its checks.
+- **Records:** the spec example went from 58 records to 56: four instance elements became
+  four instance records, and the two template roots went. 14 elements became 10, and none
+  has more than one parent. Still about 190 records per thousand lines, well over budget.
+- **Couldn't say:** a template's own version. The `usgs_fdsn_event` template's root said
+  `semver:2.0.0`, the API version it describes; with no root, nothing holds it. No check
+  used it. If it's needed, a template gets a small manifest.
+- **Findings:** the example's findings are unchanged in number and kind (12 warnings, 9
+  info), so removing instance roots lost no check. M2 now points at the instance record,
+  which is where a person would go to fix an incomplete instance.
+- **Agent:** no MCP server yet.

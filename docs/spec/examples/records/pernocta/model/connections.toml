@@ -14,7 +14,7 @@ to = "P-DN10B1JQ"
 kinds = { exact = ["data"] }
 phase = "run"
 templates = [
-  { of = "custom:C-9T4FD3RH", root = "E-5WQX2E9N" },
+  { of = "custom:C-9T4FD3RH", instance = "T-5WQX2E9N" },
 ]
 
 [[connection]]
@@ -23,7 +23,7 @@ from = "P-Y8PM16W5"
 to = "P-CMXG6N28"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:C-6Q2CA7KZ", root = "E-3MCS7Q1C" },
+  { of = "custom:C-6Q2CA7KZ", instance = "T-3MCS7Q1C" },
 ]
 
 [[connection]]
@@ -34,7 +34,7 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = 'json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"}' }
 phase = "run"
 templates = [
-  { of = "custom:C-9T4FD3RG", root = "E-5WQX2E9N" },
+  { of = "custom:C-9T4FD3RG", instance = "T-5WQX2E9N" },
 ]
 
 [[connection]]
@@ -49,7 +49,7 @@ from = "P-KPNN8NSW"
 to = "P-4XWX1WD3"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:C-6Q2CA7KZ", root = "E-3MCS7Q1B" },
+  { of = "custom:C-6Q2CA7KZ", instance = "T-3MCS7Q1B" },
 ]
 
 [[connection]]
@@ -66,5 +66,5 @@ from = "P-19JQ1FRH"
 to = "P-RWHRNVST"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:C-6Q2CA7KZ", root = "E-3MCS7Q1A" },
+  { of = "custom:C-6Q2CA7KZ", instance = "T-3MCS7Q1A" },
 ]

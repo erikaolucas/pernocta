@@ -1,6 +1,7 @@
 # ADR 0002: Structure format: pernocta's own canonical TOML records
 
 **Status:** accepted (2026-10-13, project owner)
+Amended by [ADR 0027](0027-exported-diagrams-gui-paused.md): LikeC4 and Mermaid are export formats (§1's "no exporter" no longer holds).
 **Supersedes:** the LikeC4-based format explored in Phase 1
 ([structure-format.md](../spec/structure-format.md) §11 and its LikeC4 example workspace).
 **Amends:** FOUNDING P4 (LikeC4 removed from the list of adopted tools).

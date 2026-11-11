@@ -70,56 +70,6 @@
             "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
           },
           "uniqueItems": true
-        },
-        "instances": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "description": "a E- ID",
-            "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
-          },
-          "uniqueItems": true
-        },
-        "boxes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "description": "a view box",
-            "properties": {
-              "element": {
-                "type": "string",
-                "minLength": 1,
-                "description": "a E- ID",
-                "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
-              },
-              "x": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "y": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "width": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "height": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "required": [
-              "element",
-              "x",
-              "y",
-              "width",
-              "height"
-            ],
-            "additionalProperties": false
-          },
-          "uniqueItems": true
         }
       },
       "required": [

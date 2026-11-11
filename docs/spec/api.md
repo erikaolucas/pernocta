@@ -52,7 +52,7 @@ print(result.to_json())
   fresh load (a property test checks it). A long-running frontend (the MCP server) keeps one
   session; the CLI opens one per command.
 - A session is not thread-safe; a frontend that serves calls concurrently uses one per
-  worker, or, as the UI server does (§9), runs all of a session's work on one thread.
+  worker, or runs all of a session's work on one thread.
 
 ## 3. References
 
@@ -60,7 +60,8 @@ Every operation that takes a record takes a **reference**: an ID (any case, with
 Crockford aliases; an `R-` ID names a requirement), a registry name with its sort
 (`kind:c4.component`, `type:custom.event`, `domain:python`), a view by its name
 (`view:root`), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
-or a template reference (`custom:E-6Q2CA7KW`), as [cli.md §2](cli.md#2-references) lists.
+or a template record reference (`custom:E-6Q2CA7KX`), as [cli.md §2](cli.md#2-references)
+lists. A `T-` ID names an instance (ADR 0026).
 
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
 
@@ -101,12 +102,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
 | `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
 | `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
-| `Session.scene(view, mode=None, reveal=())` | no | `SceneResult` | `view show` | (with the GUI) |
-| `Session.enter(ref=None, actor)` | when it creates a view | `EnterResult` | `view enter` | (with the GUI) |
-| `Session.place(view, moves, mode=None, actor)` | yes | `WriteResult` | `view place` | (with the GUI) |
-| `Session.follow(view, refs)` | no | `FollowResult` | (none) | (with the GUI) |
-| `Session.layout(view, scope=None, actor)` | yes | `WriteResult` | `view layout` | (with the GUI) |
-| `Session.use_template(template, name, parents=(), assign={}, copy=False, context="model", actor)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
+| `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), `context_for_change`, several
@@ -161,12 +157,12 @@ level deeper (an element's descendants, each with its own `children`).
 {
   "api": 0,
   "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
-  "record": {"id": "E-4V92381F", "kinds": {"exact": ["c4.component"]}, "name": "sync", "parents": ["E-3MCS7Q1A", "E-3MCS7Q1B", "E-3MCS7Q1C", "E-8JRH24SB"]},
+  "record": {"id": "E-4V92381F", "kinds": {"exact": ["c4.component"]}, "name": "sync", "parent": "E-8JRH24SB"},
   "neighbourhood": {
-    "parents": [],
+    "parent": {},
     "children": [],
     "ports": [{"ref": {}, "connections": [{"ref": {}, "peer": {}}]}],
-    "templates": [{"of": {}, "root": {}}],
+    "templates": [{"of": {}, "instance": {}}],
     "images": [],
     "invariants": [],
     "requirements": [{"ref": "R-EY9YGQ5V", "uri": "pernocta://requirement/R-EY9YGQ5V"}],
@@ -276,7 +272,7 @@ only by another, and `locked` is `null` for one not in the lock.
 `text/html` renders a requirement's body (without its front matter or the generated
 block's markers) with raw HTML escaped, links checked, and each heading's `id` its slug
 (record-format §7.3), for frontends that show it without a Markdown library
-([ADR 0024](../decisions/0024-web-app.md) §7). Asking for a resource's own type returns it
+(first for the web app, [ADR 0024](../decisions/0024-web-app.md) §7). Asking for a resource's own type returns it
 as without; anything else is a `UsageError`.
 
 ## 5. Resources
@@ -285,7 +281,7 @@ What MCP exposes as resources, and any frontend can read through `read_resource`
 
 | URI | Content | Type |
 |---|---|---|
-| `pernocta://element/{id}`, `pernocta://port/{id}`, `pernocta://connection/{id}`, `pernocta://invariant/{id}`, `pernocta://view/{id}` | `get` at depth 1 | `application/json` |
+| `pernocta://element/{id}`, `pernocta://port/{id}`, `pernocta://connection/{id}`, `pernocta://invariant/{id}`, `pernocta://instance/{id}`, `pernocta://view/{id}` | `get` at depth 1 | `application/json` |
 | `pernocta://template/{owner}/{id}` | `get` of a template record | `application/json` |
 | `pernocta://requirement/{id}` | The requirement file (record-format §7) | `text/markdown` |
 | `pernocta://kind/{name}`, `pernocta://type/{name}`, `pernocta://domain/{name}` | `get` at depth 1 | `application/json` |
@@ -314,29 +310,32 @@ file (§1: agents have their own tools for that); its block is pernocta's (§4.5
 ### 4.9 `create`, `update` and `remove`
 
 The model's records are written through three operations: elements, ports, connections,
-invariants and views (a project's own kinds and types, later). Each loads the project, makes the change in memory, and checks the changed project
+instances, invariants and views, and the project's own kinds and types. Each loads the project, makes the change in memory, and checks the changed project
 before writing anything (§7).
 
 - **`create(record_type, fields, context)`** adds one record. `fields` is its table in the
   shape `get` returns as `record` (§4.3; the JSON Schemas in `schemas/v1/`), without an
-  `id`: pernocta assigns a new one, unused in the model and its templates. `context` is `model` or `custom` (the project's
-  templates, ADR 0017); packs are never written.
+  `id`: pernocta assigns a new one, unused in the model and its templates. `context` is `model`,
+  or `custom` for the project's templates (ADR 0017); packs are never written. A new
+  top-level element or instance of the project's templates goes in one template, named in
+  the context as `custom:<template>`, which creates the template if it is new; any other
+  template record goes in its top-level element's template (ADR 0026 §2).
 - **`update(ref, set, unset)`** changes one record. Each field in `set` replaces that
   field's value whole: a list given is the new list, not an addition to it. Each name in
   `unset` removes a field, so it takes its default. The `id` can't change; a `name` can.
 - **`remove(ref)`** removes one record. An element takes its ports with it, and the views
   of it, and a port its connections, since none of them can exist without their owner.
-  Other views let go of a removed element: its boxes and list entries go, and its space
-  stays empty (ADR 0022 §6); those views are listed in `updated`. Anything else that
-  refers to the record (children's `parents`, invariants, `templates` entries,
+  Other views let go of a removed element: its list entries go; those views are listed in
+  `updated`. Anything else that refers to the record (children's `parent`, invariants,
+  `templates` entries naming it or naming an instance being removed,
   connections of other ports) makes the removal refused, naming each reference, so
   nothing is left dangling silently.
 - **References in fields** may be given in any form §3 accepts, and are written as IDs:
-  an element's `parents`, a port's `element`, a connection's `from` and `to`, an
+  an element's `parent`, a port's `element`, a connection's `from` and `to`, an
   invariant's `from`, `to`, `within` and `unless_through`, a view's `of`, `elements`,
-  `expanded`, `hidden` and `instances` and its boxes' `element`, and a `templates`
-  entry's `root`. A `templates` entry's `of` is a
-  template reference (`custom:E-…`, `<pack>:E-…`).
+  `expanded` and `hidden`, and a `templates` entry's `instance`. A `templates` entry's
+  `of` is a template record reference (`custom:E-…`, `<pack>:E-…`), and an instance's
+  `template` a template reference (`custom:<name>`, `<pack>:<name>`).
 
 ```json
 {
@@ -361,26 +360,27 @@ a reference that names nothing, `UnknownReference`; a change that is refused,
 
 ### 4.10 `use_template`
 
-Writes an instance of a template in one step (ADR 0017 §2): an instance root called
-`name`, with `parents`, following the template root `template` (a template reference,
-`custom:E-…` or `<pack>:E-…`, to an element with no parents in its context); and an image
-of each of the template's records, the ones the template checks count: its elements, their
-ports, the connections between those ports, and the invariants over them.
+Writes an instance of a template in one step (ADR 0026 §2): an `instance` record naming the
+template `template` (`custom:<name>` or `<pack>:<name>`), and an image of each of the
+template's records, the ones the template checks count: its elements, their ports, the
+connections between those ports, and the invariants over them. Created top-level elements,
+the images of the template's participants, go under `parent`, or the top level.
 
 - **`assign`** maps parts of the template to existing records, which become their images,
   so an instance can be written around elements that exist already (structure-format
-  §3.2). A part is a template reference, an ID in the template's context, or a path from
-  the template root (`caller`, `caller.part`, `caller:out` for a port). An assigned element
-  gains the images of its template parents as parents; an assigned port must be on the
-  right element with the same direction, and an assigned connection between the right
-  ports, or the call is refused.
+  §3.2). A part is a template record reference, an ID in the template's context, or a path
+  within the template (`caller`, `caller.part`, `caller:out` for a port). An assigned
+  participant stays where it is; an assigned child element must be inside the image of its
+  template parent, an assigned port on the right element with the same direction, and an
+  assigned connection between the right ports, or the call is refused.
 - **Everything else is created,** copied from the template: names, kinds, types, `phase`,
   `affected_by` (its ports mapped to their images) and `attrs`. Invariants are copied as
   strong as their templates (ADR 0017 §6), without the template's `satisfies`.
-- **Every image gets a `templates` entry** (`{ of, root }`, and `{ of }` on the instance
-  root), so the instance is checked against its template. With `copy`, none does: the
+- **Every image gets a `templates` entry** (`{ of, instance }`), so the instance is checked
+  against its template. With `copy`, there is no instance record and no entry: the
   records are a starting point that keeps no link.
-- `context` is where the instance is written: `model`, or `custom` for a meta-template.
+- `context` is where the instance is written: `model`, or `custom:<template>` for a
+  template that follows another.
 
 The result is a `WriteResult` (§4.9): the records created, the assigned records updated,
 and the findings added, including those the template checks find (M2 for an incomplete
@@ -473,54 +473,19 @@ an ID, and only in the model. A name never changes, since records refer to it by
 Removing one that is used is refused with `InvalidChange`, naming each use. A pack's
 names, the core's, and domains are never written.
 
-### 4.15 Views and scenes
+### 4.15 Views
 
-What a view draws and how is [ADR 0021](../decisions/0021-views-and-scenes.md); how it is
-laid out, [ADR 0022](../decisions/0022-layout.md). Elements without a stored box are
-placed in a read scene without writing (and marked `provisional`), pushing what they land
-on; overlaps that stored boxes don't make yet fall back, and the scene's `problems` say
-why, until the view is laid out again.
+What a view draws is [ADR 0021](../decisions/0021-views-and-scenes.md) §1. Views are drawn by
+exporting them to LikeC4 and Mermaid ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md));
+the core computes no scenes and keeps no positions. `scene`, `enter`, `place`, `follow` and
+`layout` were removed with the GUI on 2026-11-10.
 
-- **`scene(view, mode, reveal)`** gives the view computed into positioned shapes, as
-  `{"api": 0, "scene": {…}}`: `view`, its `name`, `of` (the element it is of, as
-  `{element, path}`, or `null`), `names` (the paths of elements the scene mentions without
-  drawing them: badges' parents and outside ends), `mode` (`centered` or `focused`; the default is
-  `centered` for a view of an element), `revision`, and `boxes`, `regions`, `outlines`,
-  `ports`, `edges`, `fallbacks`, `problems` and `metrics`, as ADR 0021 §7 lists them, and
-  `style`: pixels per grid unit (`grid`), the labels' `font` and `label_size` in pixels,
-  and in grid units the label's band (`header`), the `padding` and the `icon`'s size.
-  Boxes come in drawing order: each after the boxes it is inside. Labels are measured with
-  the font's advance widths, without kerning or ligatures (ADR 0024 §6).
-  Coordinates are grid units (ADR 0022 §1). Each box has its `rect` in the scene, its
-  `stored` rectangle relative to its container, its `label`, `kinds`, `icon`
-  (`pernocta://icon/{kind}`), `frame`, `collapsed`, `provisional`, `grown`, `revealed`,
-  and `badges`: `findings` (counts by severity), `lifecycle_status`, `templates`,
-  `requirements`, `elsewhere` (parents the view doesn't draw, instance roots and the
-  element the view is of aside) and
-  `also_in` (a fallback's other parents). Each edge has its `connections` and `count` (a
-  bundle has several), `from_port` and `to_port` (`null` at a collapsed place), `route`,
-  `dotted` (the range of route points drawn dotted, or `null`) and `end` (`{point,
-  element}` for an end leading outside the view). Each port has its `side` (`left`,
-  `right`, `top` or `bottom`, whichever faces its connections) and `point`. `reveal` expands the ancestors of these
-  elements in this scene only.
-- **`enter(ref)`** returns `{view, created, write}`: the element's primary view, or the
-  root view (`view:root`) without a `ref`. It creates the view if there is none, with
-  `depth = 1` and, for an element, `primary = true`, laid out and stored at once.
-- **`place(view, moves, mode)`** moves boxes: `moves` maps elements to their new
-  top-left corners in the scene drawn in `mode`. Positions are made relative to their
-  containers and kept inside them; moving a box in a cluster moves the cluster. It
-  returns a `WriteResult`.
-- **`follow(view, refs)`** says where to go from `view` to see `refs`: `{view, enter,
-  reveal, highlight, same}`. `same` is true when `view` draws them already; else `view`
-  is the primary view of the nearest element containing the current view's element and
-  them (or the root view), or, if that element has no primary view yet, `enter` names it.
-  It reads only.
-- **`layout(view, scope)`** lays the view out again (or only the elements in `scope`), and
-  writes the boxes.
-- **`create(…, view, at)`** places a new element in `view` (adding it to `elements` unless
-  the view's depth draws it), at `at` in that view's scene; without `view`, in its
-  parent's primary view, or the root view for a top-level element (ADR 0021 §5). The
-  view is written in the same write, and listed in `updated`.
+- **Views are records,** read with `get` and `list` and written with `create`, `update`
+  and `remove` like any other.
+- **`create(…, view)`** adds a new element to `view` (to its `elements`, unless the view's
+  depth draws it already); without `view`, to its parent's primary view, or the root view
+  for a top-level element (ADR 0021 §5). A view that changes is written in the same write,
+  and listed in `updated`.
 
 ## 6. Errors
 
@@ -580,51 +545,12 @@ The MCP server (phase 2) is a thin layer over a session:
 - **Results stay small:** `depth` and pagination bound them, and the summary gives an
   agent the gist without the whole JSON.
 
-## 9. Over HTTP
+## 9. Result schemas
 
-`pernocta serve` ([ADR 0023](../decisions/0023-ui-server.md), cli.md §5.9) serves the web
-app and this API on `127.0.0.1` (port 8081 by default), from one session whose work runs on
-one worker thread, a piece at a time.
+[`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes every result,
+one `$defs` entry each, from `pernocta.api.schemas`; regenerate it with
+`uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`. MCP's output schemas are
+taken from it ([ADR 0028](../decisions/0028-mcp-server-first.md)).
 
-- **Operations:** `POST /api/v0/<operation>` with `Content-Type: application/json` and the
-  operation's parameters as a JSON object, by their names in §4; the answer is the result's
-  JSON. The operations offered are `check`, `get`, `list`, `resolve`, `scene`, `enter`,
-  `place`, `follow`, `layout`, `create`, `update`, `remove`, `use_template`,
-  `new_requirement`, `read_resource`, `revision` and `changes`. Writes take no `actor`: the
-  server's is the person running it (§7). In JSON, a point (`at`, and each value of
-  `place`'s `moves`) is `[x, y]`.
-- **Status codes:** 200 with a result; with an error's JSON (§6), `UsageError` 400 (also an
-  unknown parameter, a missing one, one of the wrong type, or a body that isn't a JSON
-  object), `UnknownReference` 404 (also an operation the server doesn't offer),
-  `AlreadyExists`, `StaleWrite` and `InvalidChange` 409, `ProjectLoadError` 503, anything
-  else 500 (`InternalError`, logged by the server). Refusals (below) have the type
-  `Refused`.
-- **Refusals:** a `Host` other than `localhost:<port>` or `127.0.0.1:<port>`, or an `Origin`
-  other than the server's own, is refused with 403; an operation without
-  `Content-Type: application/json`, with 415. No CORS headers are sent.
-- **Events:** `GET /api/v0/events?views=<ref>,…&mode=<mode>&since=<revision>` is a
-  Server-Sent Events stream. Each event's `id` is a revision number, and its data JSON:
-  - `revision`: a revision (§4.13), every one after `since` (or after the `Last-Event-ID`
-    the browser sends when it reconnects), else first the current one; a client further
-    behind than the session remembers gets `{"api": 0, "reset": true, "current": n}`.
-  - `scene`: for each view in `views`, after the revisions that change its scene, the
-    difference from the scene this stream last sent for it, drawn in `mode` (the view's
-    default if none). The first is the whole scene. A view that is removed sends
-    `{"view": "V-…", "removed": true}`, and nothing more.
-  - `: keepalive`, a comment line, every 15 seconds.
-
-  `views` are references (§3) to views; one that isn't is a 400 or 404 before the stream
-  starts. To follow other views, a client opens another stream.
-- **Scene differences:** a difference has the scene's `view`, `revision` and `mode`, `full`,
-  and for each of `boxes`, `ports`, `edges`, `regions` and `outlines`, `{"set": […],
-  "remove": […]}`, with `"order": […]` when the order of its items changed: boxes are keyed
-  by `element`, ports by `port`, outlines by `instance`, edges by their `connections` and
-  regions by their `boxes` (lists of IDs). `set` adds items or replaces those with the same
-  key, `remove` lists the keys taken away, and `order` lists every key in drawing order.
-  `name`, `of`, `fallbacks`, `problems`, `metrics`, `names` and `style` are sent whole. `pernocta.views.diff.apply`
-  applies one, as a client does.
-- **Schemas:** [`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes
-  the results and events above, one `$defs` entry each (ADR 0024 §4), from
-  `pernocta.api.schemas`; regenerate it with
-  `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
-- **Static files:** `/` is the web app's page, and `/app/` its files.
+The API was served over HTTP to the web app by `pernocta serve` (ADR 0023) until
+2026-11-10, when the GUI was removed ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)).

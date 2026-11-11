@@ -64,10 +64,12 @@ never committed.
 
 ### P4. Connect, don't rebuild
 
-*(LikeC4 removed from the list by [ADR 0002](decisions/0002-structure-format.md).)*
+*(LikeC4 removed from the list by [ADR 0002](decisions/0002-structure-format.md) as the
+structure format, and added back by [ADR 0027](decisions/0027-exported-diagrams-gui-paused.md)
+as the primary diagram format.)*
 
 Before building a capability, survey what already exists. Adopt open standards and
-established tools wherever they fit: MCP, Tree-sitter, SCIP, Mermaid, SARIF,
+established tools wherever they fit: MCP, Tree-sitter, SCIP, LikeC4, Mermaid, SARIF,
 Agent Trace, SPDX, OpenAPI, protobuf. Hand off to existing tools such as git hosts,
 CI, issue trackers and coding agents. pernocta builds the layer that joins them and as
 little else as possible.

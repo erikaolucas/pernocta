@@ -20,9 +20,7 @@ from pernocta.api.install import install_pack
 from pernocta.api.results import (
     ChangesResult,
     CheckResult,
-    EnterResult,
     FetchResult,
-    FollowResult,
     FormatResult,
     GetResult,
     InitResult,
@@ -36,7 +34,6 @@ from pernocta.api.results import (
     ResourceResult,
     Result,
     RevisionResult,
-    SceneResult,
     WriteResult,
 )
 from pernocta.api.session import Actor, Session, init, open_project
@@ -50,10 +47,8 @@ __all__ = [
     "AlreadyExists",
     "ChangesResult",
     "CheckResult",
-    "EnterResult",
     "FetchFailed",
     "FetchResult",
-    "FollowResult",
     "FormatResult",
     "GetResult",
     "InitResult",
@@ -71,7 +66,6 @@ __all__ = [
     "ResourceResult",
     "Result",
     "RevisionResult",
-    "SceneResult",
     "Session",
     "StaleWrite",
     "UnknownReference",

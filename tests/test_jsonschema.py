@@ -30,14 +30,14 @@ def test_committed_schemas_match_the_specifications() -> None:
 
 def test_example_files_validate_against_their_schemas() -> None:
     # Template files use the model's schemas (ADR 0017 §1).
-    for directory, specs in (("model", MODEL_SPECS), ("templates", TEMPLATE_SPECS)):
+    for pattern, specs in (("model/{}.toml", MODEL_SPECS), ("templates/*/{}.toml", TEMPLATE_SPECS)):
         for spec in specs:
-            path = EXAMPLE / directory / f"{spec.stem}.toml"
-            if not path.exists():
-                continue
-            schema = json.loads((SCHEMAS / f"{spec.stem}.schema.json").read_text(encoding="utf-8"))
-            jsonschema.Draft202012Validator.check_schema(schema)
-            jsonschema.validate(tomllib.loads(path.read_text(encoding="utf-8")), schema)
+            for path in sorted(EXAMPLE.glob(pattern.format(spec.stem))):
+                schema = json.loads(
+                    (SCHEMAS / f"{spec.stem}.schema.json").read_text(encoding="utf-8")
+                )
+                jsonschema.Draft202012Validator.check_schema(schema)
+                jsonschema.validate(tomllib.loads(path.read_text(encoding="utf-8")), schema)
 
 
 def test_schemas_reject_what_the_loader_rejects() -> None:
@@ -81,10 +81,10 @@ def test_pack_files_validate_against_their_schemas() -> None:
         data = tomllib.loads((TESTKIT / f"{spec.stem}.toml").read_text(encoding="utf-8"))
         jsonschema.validate(data, _schema(f"{spec.stem}.schema.json"))
     for spec in TEMPLATE_SPECS:
-        path = TESTKIT / "templates" / f"{spec.stem}.toml"
-        jsonschema.validate(
-            tomllib.loads(path.read_text(encoding="utf-8")), _schema(f"{spec.stem}.schema.json")
-        )
+        for path in sorted(TESTKIT.glob(f"templates/*/{spec.stem}.toml")):
+            jsonschema.validate(
+                tomllib.loads(path.read_text(encoding="utf-8")), _schema(f"{spec.stem}.schema.json")
+            )
     validator: Any = jsonschema.Draft202012Validator(_schema("pack.schema.json"))
     assert not validator.is_valid({**manifest, "requires": {"Bad": "*"}})
     assert not validator.is_valid({**manifest, "version": "1.0"})

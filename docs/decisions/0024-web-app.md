@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-10-29, project owner), who also decided the shipping, the font,
 the browsers, where client and server run, and server-rendered Markdown (below).
+**Superseded** by [ADR 0027](0027-exported-diagrams-gui-paused.md) (2026-11-10): the web app in `web/` is deleted (last in commit `5f0910e`). Kept as history.
 **Builds on:** [ADR 0007](0007-browser-first-frontend.md) (a thin client; the view model
 apart from the framework), [ADR 0021](0021-views-and-scenes.md) (scenes),
 [ADR 0022](0022-layout.md) (layout and label sizes in the core),
@@ -242,4 +243,4 @@ drawing.
 - **Drawing real views exposed layout problems,** fixed in the core: routes through their
   own boxes and along borders, and views of 300 elements taking minutes (ADR 0022,
   "Revised in slice 4").
-- **The owner's test script** is [docs/testing/4b.1-viewer.md](../testing/4b.1-viewer.md).
+- **The owner's test script** is [phase-3-viewer-test.md](../phases/phase-3-viewer-test.md).

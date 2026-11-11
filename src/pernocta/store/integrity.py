@@ -6,10 +6,11 @@ still loads, and the problems can be shown and fixed.
 | Code | Finding |
 |---|---|
 | D7 | Broken reference |
-| S2 | `parents` cycle |
-| S3 | Duplicate name (children of one parent, ports of one element, views) |
-| S4 | A view's entry for an element it doesn't draw, or an `instances` entry that isn't |
-|    | an instance root (pernocta.views) |
+| S2 | `parent` cycle |
+| S3 | Duplicate name (children of one parent, top-level elements of one template, ports |
+|    | of one element, views) |
+| S4 | A view's `expanded` or `hidden` entry for an element it doesn't draw |
+|    | (pernocta.views) |
 | S10 | Two primary views of one element, or a primary view of no element (pernocta.views) |
 | S5 | Connection whose `from` doesn't produce or whose `to` doesn't consume |
 | S6 | Element with both children and bindings (only leaves bind, ADR 0013) |
@@ -52,8 +53,8 @@ def _broken(locate: Locate, key: str, field: str, what: str, target: str) -> Fin
 
 def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
     for element in model.elements.values():
-        for parent in sorted(element.parents - model.elements.keys()):
-            yield _broken(locate, element.id, "parents", "parent element", parent)
+        if element.parent is not None and element.parent not in model.elements:
+            yield _broken(locate, element.id, "parent", "parent element", element.parent)
     for port in model.ports.values():
         if port.element not in model.elements:
             yield _broken(locate, port.id, "element", "element", port.element)
@@ -82,8 +83,8 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
         for record in records.values()
     ]
     for key, entries in holders:
-        for root in sorted({e.root for e in entries if e.root is not None} - model.elements.keys()):
-            yield _broken(locate, key, "templates", "instance root", root)
+        for instance in sorted({e.instance for e in entries} - model.instances.keys()):
+            yield _broken(locate, key, "templates", "instance", instance)
     for view in model.views.values():
         if view.of is not None and view.of not in model.elements:
             yield _broken(locate, view.id, "of", "element", view.of)
@@ -91,8 +92,6 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
             ("elements", view.elements),
             ("expanded", view.expanded),
             ("hidden", view.hidden),
-            ("instances", view.instances),
-            ("boxes", frozenset(b.element for b in view.boxes)),
         ):
             for element_id in sorted(keys - model.elements.keys()):
                 yield _broken(locate, view.id, field, "element", element_id)
@@ -124,15 +123,15 @@ def _cycles(model: Model, locate: Locate) -> Iterable[Finding]:
         yield Finding(
             "S2",
             Severity.ERROR,
-            f"`parents` cycle: {' → '.join(cycle)}",
-            replace(locate(element_id), field="parents"),
+            f"`parent` cycle: {' → '.join(cycle)}",
+            replace(locate(element_id), field="parent"),
         )
 
 
 def _duplicates(
     groups: dict[tuple[object, str], list[str]], locate: Locate, what: str
 ) -> Iterable[Finding]:
-    reported: set[tuple[str, ...]] = set()  # the same clash under several shared parents
+    reported: set[tuple[str, ...]] = set()
     for (_, name), keys in sorted(groups.items(), key=lambda item: sorted(item[1])):
         if len(keys) > 1 and tuple(sorted(keys)) not in reported:
             reported.add(tuple(sorted(keys)))
@@ -148,8 +147,9 @@ def _duplicates(
 def _duplicate_names(model: Model, locate: Locate) -> Iterable[Finding]:
     siblings: defaultdict[tuple[object, str], list[str]] = defaultdict(list)
     for element in model.elements.values():
-        for parent in element.parents or (None,):
-            siblings[(parent, element.name)].append(element.id)
+        # In a template context, top-level elements are siblings within their template.
+        parent = element.parent or ("template", model.template_of.get(element.id))
+        siblings[(parent, element.name)].append(element.id)
     yield from _duplicates(siblings, locate, "sibling element")
 
     ports: defaultdict[tuple[object, str], list[str]] = defaultdict(list)

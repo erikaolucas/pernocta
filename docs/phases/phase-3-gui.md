@@ -1,5 +1,14 @@
 # Phase 3: The GUI
 
+> **Paused (2026-11-10)** by [ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md).
+> Views are exported to LikeC4 and Mermaid; the custom GUI's code (layout, scenes, the UI
+> server, the web app) was deleted and is in git history, last in commit `5f0910e`. Steps
+> 3a–3d (installing packs, the session cache, change notifications, kinds and types in the
+> API) remain in use by the MCP server ([ADR 0028](../decisions/0028-mcp-server-first.md)).
+> Containment is a tree again ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)),
+> so the Euler drawing below no longer applies. When a GUI resumes, its layout is adopted,
+> not built. The plan below is kept as history.
+
 **Status:** planned (2026-10-27, project owner; revised the same day: Euler containment,
 centering and focusing, curated views, no graph libraries, Svelte; localhost:8081);
 not started. · **Depends on:** slices 1
@@ -391,7 +400,7 @@ of testing by the owner (ADR 0024 §10).
   scene through differences, without moving pinned elements. *Owner tests:* legibility,
   the look of regions, routes and badges, and speed on low-end hardware. *Done
   (2026-10-29),* waiting for the owner's test
-  ([docs/testing/4b.1-viewer.md](../testing/4b.1-viewer.md)); ADR 0024 and ADR 0022 record
+  ([phase-3-viewer-test.md](phase-3-viewer-test.md)); ADR 0024 and ADR 0022 record
   what changed.
 - **4b.2 Inspect.** Select a record to see what `get` gives: kinds, ports and connections,
   `templates`, requirements (rendered on the server, with their sections), code locations

@@ -29,9 +29,7 @@ from pernocta.api.errors import (
 from pernocta.api.results import (
     ChangesResult,
     CheckResult,
-    EnterResult,
     FetchResult,
-    FollowResult,
     FormatResult,
     GetResult,
     InitResult,
@@ -44,7 +42,6 @@ from pernocta.api.results import (
     Ref,
     ResourceResult,
     RevisionResult,
-    SceneResult,
     WriteResult,
 )
 from pernocta.code import grammars
@@ -53,7 +50,7 @@ from pernocta.code.syntax import Range
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
-from pernocta.model.records import Connection, Element, Invariant, Port, View
+from pernocta.model.records import Connection, Element, Instance, Invariant, Port, View
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.registry.directory import default_packs_dir, scan
 from pernocta.registry.lock import read_lock, write_lock
@@ -65,19 +62,19 @@ from pernocta.store import LoadError, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.files import emit_record
 from pernocta.store.problems import Finding
-from pernocta.store.specs import CONNECTION, ELEMENT, INVARIANT, PORT, VIEW, RecordSpec
-from pernocta.views.structure import Mode
+from pernocta.store.specs import CONNECTION, ELEMENT, INSTANCE, INVARIANT, PORT, VIEW, RecordSpec
 from pernocta.vocabulary import PROJECT
 
 PERNOCTA_DIR = "pernocta"
 CONFIG = "pernocta.toml"
 MODEL = "model"
-RecordType = Literal["element", "port", "connection", "invariant", "view"]
+RecordType = Literal["element", "port", "connection", "invariant", "instance", "view"]
 PREFIXES: dict[str, RecordType] = {
     "E": "element",
     "P": "port",
     "C": "connection",
     "I": "invariant",
+    "T": "instance",
     "V": "view",
 }
 SPECS: dict[str, RecordSpec] = {
@@ -85,10 +82,11 @@ SPECS: dict[str, RecordSpec] = {
     "port": PORT,
     "connection": CONNECTION,
     "invariant": INVARIANT,
+    "instance": INSTANCE,
     "view": VIEW,
 }
-_ID = re.compile(r"[EPCIVRepcivr]-[0-9A-Za-z]{8}")
-_TEMPLATE_REF = re.compile(r"([a-z][a-z0-9]*(?:_[a-z0-9]+)*):([EPCIepci]-[0-9A-Za-z]{8})")
+_ID = re.compile(r"[EPCIVRTepcivrt]-[0-9A-Za-z]{8}")
+_TEMPLATE_REF = re.compile(r"([a-z][a-z0-9]*(?:_[a-z0-9]+)*):([EPCITepcit]-[0-9A-Za-z]{8})")
 _PORT_PATH = re.compile(r"([a-z0-9_.]+):([a-z][a-z0-9_]*)")
 
 
@@ -338,6 +336,14 @@ class Session:
             ports = {p for e in elements for p in model.ports_of(e)}
         elif ref.record_type == "port":
             elements, ports = set[str](), {ref.id}
+        elif ref.record_type == "instance":
+            # An instance covers its images.
+            return {ref.id} | {
+                record.id
+                for records in (model.elements, model.ports, model.connections, model.invariants)
+                for record in records.values()
+                if any(entry.instance == ref.id for entry in record.templates)
+            }
         else:
             return {ref.id}
         covered = elements | ports
@@ -348,10 +354,6 @@ class Session:
             named = invariant.from_refs | invariant.to_refs | invariant.within
             if (named | invariant.unless_through) & (elements | ports):
                 covered.add(invariant.id)
-        for records in (model.elements, model.ports, model.connections, model.invariants):
-            for record in records.values():
-                if any(entry.root in elements for entry in record.templates):
-                    covered.add(record.id)
         return covered
 
     def _space_model(self, project: ProjectResult, context: str) -> Model:
@@ -427,7 +429,7 @@ class Session:
         project: ProjectResult,
         model: Model,
         ref: Ref,
-        record: Element | Port | Connection | Invariant | View,
+        record: Element | Port | Connection | Invariant | Instance | View,
         depth: int,
     ) -> Json:
         context = ref.context
@@ -438,7 +440,7 @@ class Session:
         found: Json = {}
         match record:
             case Element():
-                found["parents"] = [obj("element", p) for p in sorted(record.parents)]
+                found["parent"] = None if record.parent is None else obj("element", record.parent)
                 found["children"] = self._children(model, context, record.id, depth)
                 found["ports"] = [self._port(model, context, p) for p in model.ports_of(record.id)]
                 found["requirements"] = [
@@ -473,13 +475,16 @@ class Session:
                     ]
             case View():
                 found["elements"] = [obj("element", e) for e in sorted(record.elements)]
-        if not isinstance(record, View):
+            case Instance():
+                found["template"] = record.template
+                found["images"] = self._images(project, ref)
+        if not isinstance(record, View | Instance):
             found["templates"] = [
                 {
                     "of": self._template_ref(project, entry.of),
-                    "root": None if entry.root is None else obj("element", entry.root),
+                    "instance": obj("instance", entry.instance),
                 }
-                for entry in sorted(record.templates, key=lambda e: (e.of, e.root or ""))
+                for entry in sorted(record.templates, key=lambda e: (e.of, e.instance))
             ]
             found["images"] = self._images(project, ref)
         if isinstance(record, Element | Port):
@@ -528,19 +533,19 @@ class Session:
         return self._ref(context.model, owner, record_type, key).object()
 
     def _images(self, project: ProjectResult, ref: Ref) -> list[Json]:
-        """What follows this record: for a template record, its images; for an instance
-        root, every image in its instance."""
+        """What follows this record: for a template record, its images; for an instance,
+        every image in it."""
         reference = f"{ref.context}:{ref.id}"
         images: list[Json] = []
         for space in self._spaces(project):
             for record_type in ("element", "port", "connection", "invariant"):
                 for key, record in sorted(_table(space.model, record_type).items()):
-                    for entry in sorted(record.templates, key=lambda e: (e.of, e.root or "")):
+                    for entry in sorted(record.templates, key=lambda e: (e.of, e.instance)):
                         follows = ref.context != "model" and entry.of == reference
                         inside = (
-                            ref.context == "model"
-                            and space.context == "model"
-                            and (entry.root == ref.id)
+                            ref.record_type == "instance"
+                            and space.context == ref.context
+                            and entry.instance == ref.id
                         )
                         if follows or inside:
                             images.append(
@@ -549,7 +554,7 @@ class Session:
                                         space.model, space.context, record_type, key
                                     ).object(),
                                     "of": entry.of,
-                                    "root": entry.root,
+                                    "instance": entry.instance,
                                 }
                             )
         return images
@@ -648,45 +653,11 @@ class Session:
         context: str = "model",
         actor: Actor | None = None,
         view: str | None = None,
-        at: tuple[int, int] | None = None,
     ) -> WriteResult:
-        """Add a record; pernocta assigns its ID. An element is placed in `view`, at `at`
-        in that view's scene, or else in its parent's primary view (ADR 0021 §5)."""
+        """Add a record; pernocta assigns its ID. An element is added to `view`, or else to
+        its parent's primary view, if the view wouldn't draw it anyway (ADR 0021 §5)."""
         del actor  # for the change journal (api.md §7)
-        return writes.create(self, record_type, fields, context, view, at)
-
-    # ---- views and scenes (api.md §4.15)
-
-    def scene(self, view: str, mode: Mode | None = None, reveal: Iterable[str] = ()) -> SceneResult:
-        """A view computed into positioned shapes (ADR 0021 §7)."""
-        return viewing.scene(self, view, mode, reveal)
-
-    def enter(self, ref: str | None = None, actor: Actor | None = None) -> EnterResult:
-        """An element's primary view, or the root view; created and laid out if missing."""
-        del actor  # for the change journal (api.md §7)
-        return viewing.enter(self, ref)
-
-    def place(
-        self,
-        view: str,
-        moves: Mapping[str, tuple[int, int]],
-        mode: Mode | None = None,
-        actor: Actor | None = None,
-    ) -> WriteResult:
-        """Move boxes to new top-left corners in the scene; clusters move whole."""
-        del actor  # for the change journal (api.md §7)
-        return viewing.place(self, view, moves, mode)
-
-    def follow(self, view: str, refs: Iterable[str]) -> FollowResult:
-        """Where to go from `view` to see `refs` (ADR 0021 §6). Reads only."""
-        return viewing.follow(self, view, refs)
-
-    def layout(
-        self, view: str, scope: Iterable[str] | None = None, actor: Actor | None = None
-    ) -> WriteResult:
-        """Lay a view, or a selection of it, out again, and write it."""
-        del actor  # for the change journal (api.md §7)
-        return viewing.layout(self, view, None if scope is None else list(scope))
+        return writes.create(self, record_type, fields, context, view)
 
     def update(
         self,
@@ -707,16 +678,16 @@ class Session:
     def use_template(
         self,
         template: str,
-        name: str,
-        parents: Iterable[str] = (),
+        parent: str | None = None,
         assign: Mapping[str, str] | None = None,
         copy: bool = False,
         context: str = "model",
         actor: Actor | None = None,
     ) -> WriteResult:
-        """Write an instance of a template, around existing records if `assign` names them."""
+        """Write an instance of the template `<owner>:<name>`: an instance record, and an
+        image of each of its records, around existing records where `assign` names them."""
         del actor  # for the change journal (api.md §7)
-        return writes.use_template(self, template, name, parents, assign or {}, copy, context)
+        return writes.use_template(self, template, parent, assign or {}, copy, context)
 
     # ---- requirements (api.md §4.8)
 
@@ -868,7 +839,9 @@ class Session:
         if uri == "pernocta://findings":
             text = json.dumps(self.check().to_json(), ensure_ascii=False)
             return ResourceResult(uri, "application/json", text)
-        match = re.fullmatch(r"pernocta://(element|port|connection|invariant|view)/(\S+)", uri)
+        match = re.fullmatch(
+            r"pernocta://(element|port|connection|invariant|instance|view)/(\S+)", uri
+        )
         template = re.fullmatch(r"pernocta://template/([a-z0-9_]+)/(\S+)", uri)
         if match:
             ref = match.group(2)
@@ -905,6 +878,7 @@ def _table(model: Model, record_type: str) -> dict[str, Any]:
         "port": dict(model.ports),
         "connection": dict(model.connections),
         "invariant": dict(model.invariants),
+        "instance": dict(model.instances),
         "view": dict(model.views),
     }[record_type]
 

@@ -1,5 +1,6 @@
 """The model store: the `pernocta/model/` files as the source of truth (ADR 0001, ADR 0002),
-and the project's own templates in `pernocta/templates/` (ADR 0017 §1)."""
+and the project's own templates in `pernocta/templates/`, one directory per template
+(ADR 0017 §1, ADR 0026 §2)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from pernocta import files
 from pernocta.model.model import Model
+from pernocta.store import templates as template_files
 
 if TYPE_CHECKING:
     from pernocta.requirements import Requirement
@@ -32,7 +34,6 @@ from pernocta.store.specs import (
     MODEL_SPECS,
     RETIRED_STEMS,
     SPECS_BY_STEM,
-    TEMPLATE_SPECS,
     RecordSpec,
 )
 
@@ -46,8 +47,8 @@ class LoadResult:
     findings: tuple[Finding, ...]
     config: Config
     locations: Mapping[tuple[str, str], Location]  # (record type, key) → location
-    # The project's template context (ADR 0017 §1): elements, ports, connections and
-    # invariants in `templates/`, referenced from the model as `custom:<ID>`.
+    # The project's template context (ADR 0017 §1, ADR 0026 §2): one directory per template
+    # in `templates/`, referenced from the model as `custom:<name>` and `custom:<ID>`.
     templates: Model = field(default_factory=Model)
     template_locations: Mapping[tuple[str, str], Location] = field(
         default_factory=dict[tuple[str, str], Location]
@@ -77,7 +78,7 @@ class StaleFiles(Exception):
 
 @dataclass(frozen=True)
 class _Directory:
-    """One directory of record files: `model/` or `templates/`."""
+    """One directory of record files: `model/`."""
 
     path: Path  # relative to `pernocta/`
     specs: tuple[RecordSpec, ...]
@@ -88,7 +89,6 @@ class _Directory:
 
 
 MODEL = _Directory(MODEL_DIR, MODEL_SPECS)
-TEMPLATES = _Directory(TEMPLATE_DIR, TEMPLATE_SPECS)
 
 
 class ModelStore:
@@ -110,9 +110,10 @@ class ModelStore:
         config = load_config(self.dir)
         problems: list[Problem] = []
         texts = self._read_files(MODEL, problems, overrides)
-        template_texts = self._read_files(TEMPLATES, problems, overrides)
+        template_texts = self._read_templates(problems, overrides)
         indexed = self._index(MODEL, texts, problems)
-        template_indexed = self._index(TEMPLATES, template_texts, problems)
+        template_indexed = template_files.index_texts(template_texts, problems)
+        templates = template_files.context(template_indexed, problems)
         self._shared_ids(indexed.locations, template_indexed.locations, problems)
         requirements = load_requirements(self.dir, config.root, overrides)
         problems += requirements.problems
@@ -120,7 +121,6 @@ class ModelStore:
             raise LoadError(problems)
 
         model = Model(**indexed.collections)  # pyright: ignore[reportArgumentType] (record stems only)
-        templates = Model(**template_indexed.collections)  # pyright: ignore[reportArgumentType] (record stems only)
         findings = integrity_findings(model, _by_id(indexed.locations))
         # Templates are general on purpose: only definite errors are reported (ADR 0017 §1).
         findings += [
@@ -173,6 +173,20 @@ class ModelStore:
             if clash is not None:
                 problems.append(Problem(location, f"ID {key} is also used at {clash}"))
 
+    def _read_templates(
+        self, problems: list[Problem], overrides: Changes | None = None
+    ) -> dict[Path, str]:
+        """Every template's record files, keyed by path relative to `pernocta/`."""
+        texts = template_files.read_texts(self.dir / TEMPLATE_DIR, TEMPLATE_DIR, problems)
+        for relative, text in (overrides or {}).items():
+            if relative.parts[0] != TEMPLATE_DIR.name:
+                continue
+            if text is None:
+                texts.pop(relative, None)
+            else:
+                texts[relative] = text
+        return dict(sorted(texts.items()))
+
     def _read_files(
         self, directory: _Directory, problems: list[Problem], overrides: Changes | None = None
     ) -> dict[Path, str]:
@@ -200,8 +214,9 @@ class ModelStore:
                 problems.append(Problem(Location(file=relative), RETIRED_STEMS[stem]))
             elif stem in SPECS_BY_STEM and stem not in stems:
                 what = SPECS_BY_STEM[stem].type
-                where = "in packs (ADR 0014)" if directory is MODEL else "in the model"
-                problems.append(Problem(Location(file=relative), f"{what} records belong {where}"))
+                problems.append(
+                    Problem(Location(file=relative), f"{what} records belong in packs (ADR 0014)")
+                )
             elif files.is_file(entry) and entry.suffix == ".toml" and stem not in stems:
                 problems.append(Problem(Location(file=relative), "unknown record file"))
             elif files.is_dir(entry) and stem not in stems:
@@ -260,22 +275,21 @@ class ModelStore:
         relative to `pernocta/`."""
         config = config or load_config(self.dir)
         files: dict[Path, str] = {}
-        for directory, content in ((MODEL, model), (TEMPLATES, templates)):
-            if content is None:
+        for spec in MODEL.specs:
+            records: list[Any] = list(getattr(model, spec.stem).values())
+            if not records:
                 continue
-            for spec in directory.specs:
-                records: list[Any] = list(getattr(content, spec.stem).values())
-                if not records:
-                    continue
-                length = config.shards.get(spec.type, 0) if directory is MODEL else 0
-                if length == 0:
-                    files[directory.path / f"{spec.stem}.toml"] = emit_file(spec, records)
-                    continue
-                groups: dict[str, list[Any]] = defaultdict(list)
-                for record in records:
-                    groups[record_key(spec, record)[2 : 2 + length]].append(record)
-                for shard, members in groups.items():
-                    files[directory.path / spec.stem / f"{shard}.toml"] = emit_file(spec, members)
+            length = config.shards.get(spec.type, 0)
+            if length == 0:
+                files[MODEL_DIR / f"{spec.stem}.toml"] = emit_file(spec, records)
+                continue
+            groups: dict[str, list[Any]] = defaultdict(list)
+            for record in records:
+                groups[record_key(spec, record)[2 : 2 + length]].append(record)
+            for shard, members in groups.items():
+                files[MODEL_DIR / spec.stem / f"{shard}.toml"] = emit_file(spec, members)
+        if templates is not None:
+            files |= template_files.render(templates, TEMPLATE_DIR)
         return files
 
     def placement(
@@ -318,12 +332,12 @@ class ModelStore:
         text differs from the disk, and None for each file it would remove. Requirement
         files are included when their generated block would change (structure-format RL2)."""
         desired = self.render(model, templates=templates)
-        directories = (MODEL,) if templates is None else (MODEL, TEMPLATES)
         found: dict[Path, str | None] = {}
         for relative, text in desired.items():
             if self._current(relative) != text:
                 found[relative] = text
-        for relative in self._existing_files(directories) - desired.keys():
+        existing = self._existing_files(with_templates=templates is not None)
+        for relative in existing - desired.keys():
             found[relative] = None
         for relative, text in self.requirement_texts(model).items():
             if self._current(relative) != text:
@@ -346,11 +360,15 @@ class ModelStore:
                     changed.append(relative)
                 continue
             changed += self.write_texts({relative: text})
-        for directory in (MODEL, TEMPLATES):
-            for spec in directory.specs:
-                shard_dir = self.dir / directory.path / spec.stem
-                if shard_dir.is_dir() and not any(shard_dir.iterdir()):
-                    shard_dir.rmdir()
+        for spec in MODEL.specs:
+            shard_dir = self.dir / MODEL_DIR / spec.stem
+            if shard_dir.is_dir() and not any(shard_dir.iterdir()):
+                shard_dir.rmdir()
+        template_root = self.dir / TEMPLATE_DIR
+        if template_root.is_dir():
+            for template_dir in template_root.iterdir():
+                if template_dir.is_dir() and not any(template_dir.iterdir()):
+                    template_dir.rmdir()
         return changed
 
     def _current(self, relative: Path) -> str | None:
@@ -377,17 +395,20 @@ class ModelStore:
             changed.append(relative)
         return changed
 
-    def _existing_files(self, directories: tuple[_Directory, ...]) -> set[Path]:
+    def _existing_files(self, with_templates: bool) -> set[Path]:
         found: set[Path] = set()
-        for directory in directories:
-            root = self.dir / directory.path
-            for spec in directory.specs:
-                single = root / f"{spec.stem}.toml"
-                if single.is_file():
-                    found.add(single.relative_to(self.dir))
-                shard_dir = root / spec.stem
-                if shard_dir.is_dir():
-                    found.update(path.relative_to(self.dir) for path in shard_dir.glob("*.toml"))
+        root = self.dir / MODEL_DIR
+        for spec in MODEL.specs:
+            single = root / f"{spec.stem}.toml"
+            if single.is_file():
+                found.add(single.relative_to(self.dir))
+            shard_dir = root / spec.stem
+            if shard_dir.is_dir():
+                found.update(path.relative_to(self.dir) for path in shard_dir.glob("*.toml"))
+        if with_templates:
+            for path in (self.dir / TEMPLATE_DIR).glob("*/*.toml"):
+                if path.stem in template_files.TEMPLATE_FILES:
+                    found.add(path.relative_to(self.dir))
         return found
 
 

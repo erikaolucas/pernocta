@@ -5,7 +5,6 @@ description = "Work on a codebase through linked requirements, structure and cod
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "aiohttp>=3.12",
     "click>=8.5.0",
     "defusedxml>=0.7.1",
     "markdown-it-py>=4.2.0",
@@ -22,7 +21,6 @@ pernocta = "pernocta.cli:main"
 
 [dependency-groups]
 dev = [
-    "fonttools[woff]>=4.50",
     "hypothesis>=6.100",
     "jsonschema>=4.22",
     "pyright>=1.1.380",
@@ -39,19 +37,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/pernocta"]
 
-# The web app (ADR 0024 §8): built by hatch_build.py into wheels, from sources in the sdist.
-[tool.hatch.build.hooks.custom]
-
 [tool.hatch.build.targets.sdist]
 include = [
   "src/",
-  "web/",
   "docs/spec/schemas/api/",
-  "tests/fixtures/scene-differences/",
-  "hatch_build.py",
   "README.md",
 ]
-exclude = ["web/node_modules/", "web/dist/", "web/test-results/", "web/playwright-report/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

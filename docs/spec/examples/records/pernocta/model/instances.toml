@@ -1,0 +1,18 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[instance]]
+id = "T-3MCS7Q1A"
+template = "custom:call"
+
+[[instance]]
+id = "T-3MCS7Q1B"
+template = "custom:call"
+
+[[instance]]
+id = "T-3MCS7Q1C"
+template = "custom:call"
+
+[[instance]]
+id = "T-5WQX2E9N"
+template = "custom:usgs_fdsn_event"

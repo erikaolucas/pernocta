@@ -1,11 +1,12 @@
-"""Writing an instance of a template (ADR 0017 §2, structure-format §3.2), in one step.
+"""Writing an instance of a template (ADR 0026 §2, structure-format §3.2), in one step.
 
-An instance is an instance root, following the template root, and an image of each record
-of the template: its elements, their ports, the connections between those ports, and the
-invariants over them. Existing records can be assigned as images, so an instance can be
-written around elements that exist already; the rest are created, copied from the
-template. With `copy`, nothing gets a `templates` entry: the result is a starting point
-that keeps no link to the template.
+An instance is an `instance` record naming the template, and an image of each record of
+the template: its elements, their ports, the connections between those ports, and the
+invariants over them, each with a `templates` entry naming the template record and the
+instance. Existing records can be assigned as images, so an instance can be written around
+elements that exist already; the rest are created, copied from the template. With `copy`,
+there is no instance record and nothing gets a `templates` entry: the result is a starting
+point that keeps no link to the template.
 """
 
 from __future__ import annotations
@@ -15,9 +16,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from pernocta.authoring import put
+from pernocta.authoring import in_template, put
 from pernocta.model.model import Model
-from pernocta.model.records import Connection, Element, Invariant, Port, TemplateEntry
+from pernocta.model.records import Connection, Element, Instance, Invariant, Port, TemplateEntry
 from pernocta.vocabulary import UNMODELLED
 
 
@@ -27,35 +28,30 @@ class InstanceError(ValueError):
 
 @dataclass(frozen=True)
 class Parts:
-    """A template's records, from its root (as the template checks find them)."""
+    """A template's records (as the template checks find them)."""
 
-    elements: tuple[str, ...]  # the root's descendants, without the root
+    elements: tuple[str, ...]
     ports: tuple[str, ...]
     connections: tuple[str, ...]
     invariants: tuple[str, ...]
 
 
-def parts(template: Model, root: str) -> Parts:
-    elements = {root, *template.descendants(root)}
-    ports = {p for e in elements for p in template.ports_of(e)}
+def parts(template: Model, name: str) -> Parts:
+    """The records of the template `name` in a template context."""
+
+    def of[R: Element | Port | Connection | Invariant](records: Mapping[str, R]) -> tuple[str, ...]:
+        return tuple(k for k in sorted(records) if template.template_name(records[k]) == name)
+
     return Parts(
-        elements=tuple(sorted(elements - {root})),
-        ports=tuple(sorted(ports)),
-        connections=tuple(
-            c.id
-            for c in sorted(template.connections.values(), key=lambda c: c.id)
-            if c.from_port in ports and c.to_port in ports
-        ),
-        invariants=tuple(
-            i.id
-            for i in sorted(template.invariants.values(), key=lambda i: i.id)
-            if (i.from_refs | i.to_refs | i.within | i.unless_through) <= elements | ports
-        ),
+        elements=of(template.elements),
+        ports=of(template.ports),
+        connections=of(template.connections),
+        invariants=of(template.invariants),
     )
 
 
 @dataclass(frozen=True)
-class Instance:
+class Written:
     model: Model
     created: tuple[tuple[str, str], ...]  # (record type, ID), in the order written
     updated: tuple[tuple[str, str], ...]
@@ -65,64 +61,59 @@ def instantiate(
     model: Model,
     template: Model,
     owner: str,
-    root: str,
     name: str,
-    parents: frozenset[str],
+    parent: str | None,
     assign: Mapping[str, str],
     copy: bool,
     new_id: Callable[[str], str],
-) -> Instance:
-    """`model` with an instance of the template rooted at `root` (in `owner`'s context).
+    into: str | None = None,
+) -> Written:
+    """`model` with an instance of the template `name` (in `owner`'s context).
 
-    `assign` maps template record IDs to existing records of `model` that become their
-    images. `new_id(prefix)` gives a fresh ID each time it is called.
+    Created top-level elements go under `parent`, or the top level. `assign` maps template
+    record IDs to existing records of `model` that become their images. `new_id(prefix)`
+    gives a fresh ID each time it is called. `into` is the template written to, when `model`
+    is a template context.
     """
-    root_element = template.elements[root]
-    if root_element.parents:
-        raise InstanceError(f"{owner}:{root} is not a template root: it has parents")
-    found = parts(template, root)
+    if name not in template.templates():
+        raise InstanceError(f"{owner}:{name} isn't a template")
+    found = parts(template, name)
     known = {*found.elements, *found.ports, *found.connections}
     for key in assign:
         if key not in known:
             raise InstanceError(
-                f"{owner}:{key} isn't an element, port or connection of the template {owner}:{root}"
+                f"{owner}:{key} isn't an element, port or connection of the template {owner}:{name}"
             )
     created: list[tuple[str, str]] = []
     updated: list[tuple[str, str]] = []
-    instance_root = new_id("E")
-    image: dict[str, str] = {root: instance_root}
+    image: dict[str, str] = {}
+    instance_id = None if copy else new_id("T")
+    if instance_id is not None:
+        model = put(model, "instance", Instance(instance_id, f"{owner}:{name}"))
+        if into is not None:
+            model = in_template(model, instance_id, into)
+        created.append(("instance", instance_id))
 
     def entry(key: str) -> frozenset[TemplateEntry]:
-        if copy:
+        if instance_id is None:
             return frozenset()
-        return frozenset({TemplateEntry(f"{owner}:{key}", None if key == root else instance_root)})
+        return frozenset({TemplateEntry(f"{owner}:{key}", instance_id)})
 
-    model = put(
-        model,
-        "element",
-        Element(
-            id=instance_root,
-            name=name,
-            kinds=root_element.kinds,
-            parents=parents,
-            templates=entry(root),
-            attrs=root_element.attrs,
-        ),
-    )
-    created.append(("element", instance_root))
+    def followed(record: Any, key: str) -> Any:
+        return dataclasses.replace(record, templates=record.templates | entry(key))
 
-    def followed(record: Any, key: str, **changes: Any) -> Any:
-        return dataclasses.replace(record, templates=record.templates | entry(key), **changes)
-
-    # Elements, from the top down, so that each one's template parents have images.
-    for key in _top_down(template, root, found.elements):
+    # Elements, from the top down, so that each one's template parent has an image.
+    for key in _top_down(template, found.elements):
         source = template.elements[key]
-        wanted = frozenset(image[p] for p in source.parents if p in image)
+        wanted = parent if source.parent is None else image[source.parent]
         if key in assign:
             existing = _existing(model.elements, assign[key], "element", owner, key)
-            model = put(
-                model, "element", followed(existing, key, parents=existing.parents | wanted)
-            )
+            if source.parent is not None and existing.parent != wanted:
+                raise InstanceError(
+                    f"element {existing.id} can't image {owner}:{key}: an image is inside "
+                    f"{wanted}, the image of its template's parent"
+                )
+            model = put(model, "element", followed(existing, key))
             image[key] = existing.id
             updated.append(("element", existing.id))
             continue
@@ -134,11 +125,13 @@ def instantiate(
                 id=image[key],
                 name=source.name,
                 kinds=source.kinds,
-                parents=wanted,
+                parent=wanted,
                 templates=entry(key),
                 attrs=source.attrs,
             ),
         )
+        if wanted is None and into is not None:
+            model = in_template(model, image[key], into)
         created.append(("element", image[key]))
 
     for key in found.ports:
@@ -223,20 +216,20 @@ def instantiate(
         )
         model = put(model, "invariant", invariant)
         created.append(("invariant", invariant.id))
-    return Instance(model, tuple(created), tuple(updated))
+    return Written(model, tuple(created), tuple(updated))
 
 
-def _top_down(template: Model, root: str, elements: tuple[str, ...]) -> list[str]:
-    """The elements ordered so that each comes after its parents within the template."""
-    inside = set(elements) | {root}
-    placed: set[str] = {root}
+def _top_down(template: Model, elements: tuple[str, ...]) -> list[str]:
+    """The elements ordered so that each comes after its parent within the template."""
+    inside = set(elements)
+    placed: set[str] = set()
     ordered: list[str] = []
     remaining = list(elements)
     while remaining:
         ready = [
             e
             for e in remaining
-            if all(p in placed for p in template.elements[e].parents if p in inside)
+            if (p := template.elements[e].parent) is None or p not in inside or p in placed
         ]
         if not ready:  # a cycle (S2): place the rest by ID
             ready = remaining

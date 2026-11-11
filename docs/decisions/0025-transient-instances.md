@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-10-29, project owner: declared on the template, called
 "transient").
+**Superseded** by [ADR 0026](0026-tree-model-and-instance-records.md) (2026-11-10): instances are records, never drawn as boxes, so `transient` is removed. Kept as history.
 **Amends:** [ADR 0021](0021-views-and-scenes.md) §1 (which instance roots a view draws), as
 revised in phase 3, step 4b.1. **Builds on:** [ADR 0017](0017-templates.md) (templates,
 instance roots, several parents). **Format:** record-format revision 12.

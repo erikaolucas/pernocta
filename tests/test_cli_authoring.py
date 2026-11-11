@@ -129,11 +129,11 @@ def test_refusals_exit_2(repo: Path) -> None:
 
 
 def test_templates_context(repo: Path) -> None:
-    added = _ok(repo, "element", "add", "worker", "--context", "custom", "--format", "json")
+    added = _ok(repo, "element", "add", "worker", "--context", "custom:workers", "--format", "json")
     worker = _created(added)
     assert json.loads(added.stdout)["created"][0]["context"] == "custom"
     _ok(repo, "port", "add", worker, "jobs", "--consumes", "--context", "custom")
-    assert (repo / "pernocta" / "templates" / "ports.toml").is_file()
+    assert (repo / "pernocta" / "templates" / "workers" / "ports.toml").is_file()
 
 
 def test_template_use(repo: Path) -> None:
@@ -144,17 +144,15 @@ def test_template_use(repo: Path) -> None:
         repo,
         "template",
         "use",
-        "custom:E-6Q2CA7KW",
-        "report_call",
+        "custom:call",
         "--parent",
         "quakelog",
         "--as",
         f"caller={reporter}",
     )
-    assert used.stdout.startswith("created element quakelog.report_call (E-")
+    assert used.stdout.startswith("created instance T-")
+    assert "created element quakelog.callee (E-" in used.stdout
     assert f"updated element quakelog.reporter ({reporter})" in used.stdout
-    copied = _ok(
-        repo, "template", "use", "custom:E-6Q2CA7KW", "draft", "--copy", "--format", "json"
-    )
-    assert len(json.loads(copied.stdout)["created"]) == 6
-    assert _run(repo, "template", "use", "custom:E-6Q2CA7KW", "x", "--as", "caller").exit_code == 2
+    copied = _ok(repo, "template", "use", "custom:call", "--copy", "--format", "json")
+    assert len(json.loads(copied.stdout)["created"]) == 5  # two elements, ports, a connection
+    assert _run(repo, "template", "use", "custom:call", "--as", "caller").exit_code == 2

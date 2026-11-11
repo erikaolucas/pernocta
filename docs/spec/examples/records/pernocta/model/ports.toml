@@ -8,7 +8,7 @@ name = "run"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-6Q2CA7KX", root = "E-3MCS7Q1A" },
+  { of = "custom:P-6Q2CA7KX", instance = "T-3MCS7Q1A" },
 ]
 affected_by.data = [
   "P-1NZVXZE8",
@@ -31,7 +31,7 @@ name = "query"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-6Q2CA7KY", root = "E-3MCS7Q1B" },
+  { of = "custom:P-6Q2CA7KY", instance = "T-3MCS7Q1B" },
 ]
 
 [[port]]
@@ -49,7 +49,7 @@ direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { may = "python.type:quakelog.decoder:Event", basis = "open" }
 templates = [
-  { of = "custom:P-6Q2CA7KY", root = "E-3MCS7Q1C" },
+  { of = "custom:P-6Q2CA7KY", instance = "T-3MCS7Q1C" },
 ]
 
 [[port]]
@@ -60,7 +60,7 @@ direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.usgs_events_documented" }
 templates = [
-  { of = "custom:P-9T4FD3RF", root = "E-5WQX2E9N" },
+  { of = "custom:P-9T4FD3RF", instance = "T-5WQX2E9N" },
 ]
 
 [[port]]
@@ -86,7 +86,7 @@ name = "fetch"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-6Q2CA7KX", root = "E-3MCS7Q1B" },
+  { of = "custom:P-6Q2CA7KX", instance = "T-3MCS7Q1B" },
 ]
 affected_by.data = [
   "P-RWHRNVST",
@@ -112,7 +112,7 @@ name = "query"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-9T4FD3RD", root = "E-5WQX2E9N" },
+  { of = "custom:P-9T4FD3RD", instance = "T-5WQX2E9N" },
 ]
 
 [[port]]
@@ -129,7 +129,7 @@ name = "run_fetch"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-6Q2CA7KY", root = "E-3MCS7Q1A" },
+  { of = "custom:P-6Q2CA7KY", instance = "T-3MCS7Q1A" },
 ]
 
 [[port]]
@@ -139,7 +139,7 @@ name = "api"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-9T4FD3RC", root = "E-5WQX2E9N" },
+  { of = "custom:P-9T4FD3RC", instance = "T-5WQX2E9N" },
 ]
 affected_by.data = [
   "P-4XWX1WD3",
@@ -156,7 +156,7 @@ direction = "produces"
 kinds = { exact = ["data"] }
 type = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
 templates = [
-  { of = "custom:P-9T4FD3RE", root = "E-5WQX2E9N" },
+  { of = "custom:P-9T4FD3RE", instance = "T-5WQX2E9N" },
 ]
 affected_by.data = [
   "P-QK3RZN04",
@@ -170,5 +170,5 @@ name = "write"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 templates = [
-  { of = "custom:P-6Q2CA7KX", root = "E-3MCS7Q1C" },
+  { of = "custom:P-6Q2CA7KX", instance = "T-3MCS7Q1C" },
 ]

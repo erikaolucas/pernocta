@@ -155,15 +155,16 @@
                 "description": "a template reference `<owner>:P-…`",
                 "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:P-[0-9A-HJKMNP-TV-Z]{8})$"
               },
-              "root": {
+              "instance": {
                 "type": "string",
                 "minLength": 1,
-                "description": "a E- ID",
-                "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+                "description": "a T- ID",
+                "pattern": "^(?:T-[0-9A-HJKMNP-TV-Z]{8})$"
               }
             },
             "required": [
-              "of"
+              "of",
+              "instance"
             ],
             "additionalProperties": false
           },

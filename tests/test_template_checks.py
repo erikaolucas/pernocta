@@ -1,4 +1,4 @@
-"""Template checks (slice 1 step 4e, ADR 0017): the mapping, conformance and flows.
+"""Template checks (slice 1 step 4e, ADR 0017, ADR 0026): the mapping, conformance, flows.
 
 Instances of testkit's call template (a caller asks, a callee answers, and the callee never
 triggers the caller), written by the store and loaded with the pack installed.
@@ -16,6 +16,7 @@ from conftest import REPO
 from pernocta.model import (
     Connection,
     Element,
+    Instance,
     Interval,
     Invariant,
     Model,
@@ -26,7 +27,8 @@ from pernocta.model import (
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import ModelStore
 
-ROOT, CALLER, CALLEE = "E-RRRRRRR0", "E-AAAAAAAA", "E-BBBBBBBB"
+INSTANCE, CALLER, CALLEE = "T-RRRRRRR0", "E-AAAAAAAA", "E-BBBBBBBB"
+SYSTEM = "E-SSSSSSS9"
 ASK, TAKE, ANSWER, HEAR = "P-AAAAAAA1", "P-BBBBBBB1", "P-BBBBBBB2", "P-AAAAAAA2"
 CALL, RESULT, NEVER = "C-AAAAAAA1", "C-AAAAAAA2", "I-AAAAAAA1"
 REQUEST = NameSet.exactly("data", "trigger")
@@ -34,20 +36,16 @@ DATA = NameSet.exactly("data")
 COMPONENT = NameSet.exactly("testkit.component")
 
 
-def _of(key: str, root: str | None = ROOT) -> frozenset[TemplateEntry]:
-    return frozenset({TemplateEntry(f"testkit:{key}", root)})
+def _of(key: str, instance: str = INSTANCE) -> frozenset[TemplateEntry]:
+    return frozenset({TemplateEntry(f"testkit:{key}", instance)})
 
 
 def _instance() -> Model:
-    """A complete, conforming instance of testkit:E-TKC00000."""
+    """A complete, conforming instance of testkit:call, between two parts of a system."""
     elements = [
-        Element(ROOT, "a_calls_b", templates=_of("E-TKC00000", None)),
-        Element(
-            CALLER, "a", kinds=COMPONENT, parents=frozenset({ROOT}), templates=_of("E-TKC00001")
-        ),
-        Element(
-            CALLEE, "b", kinds=COMPONENT, parents=frozenset({ROOT}), templates=_of("E-TKC00002")
-        ),
+        Element(SYSTEM, "system"),
+        Element(CALLER, "a", kinds=COMPONENT, parent=SYSTEM, templates=_of("E-TKC00001")),
+        Element(CALLEE, "b", kinds=COMPONENT, parent=SYSTEM, templates=_of("E-TKC00002")),
     ]
     request, response = Interval.exactly("testkit.request"), Interval.exactly("testkit.response")
     ports = [
@@ -96,6 +94,7 @@ def _instance() -> Model:
         ports={p.id: p for p in ports},
         connections={c.id: c for c in connections},
         invariants={i.id: i for i in invariants},
+        instances={INSTANCE: Instance(INSTANCE, "testkit:call")},
     )
 
 
@@ -124,13 +123,14 @@ def _found(result: ProjectResult, *codes: str) -> list[tuple[str, str, str, str]
     ]
 
 
-Record = Element | Port | Connection | Invariant
+Record = Element | Port | Connection | Invariant | Instance
 
 
 def _replace(model: Model, *records: Record, remove: tuple[str, ...] = ()) -> Model:
     """The model with some records added or replaced, and some removed."""
     elements, ports = dict(model.elements), dict(model.ports)
     connections, invariants = dict(model.connections), dict(model.invariants)
+    instances = dict(model.instances)
     for record in records:
         match record:
             case Element():
@@ -141,10 +141,18 @@ def _replace(model: Model, *records: Record, remove: tuple[str, ...] = ()) -> Mo
                 connections[record.id] = record
             case Invariant():
                 invariants[record.id] = record
+            case Instance():
+                instances[record.id] = record
     for key in remove:
-        for table in (elements, ports, connections, invariants):
+        for table in (elements, ports, connections, invariants, instances):
             table.pop(key, None)
-    return Model(elements=elements, ports=ports, connections=connections, invariants=invariants)
+    return Model(
+        elements=elements,
+        ports=ports,
+        connections=connections,
+        invariants=invariants,
+        instances=instances,
+    )
 
 
 def _with(model: Model, key: str, **fields: object) -> Record:
@@ -179,49 +187,49 @@ def test_missing_and_duplicate_images(empty_project: Path, packs: Path) -> None:
         (
             "M2",
             "warning",
-            "model/elements.toml:26 [E-RRRRRRR0].templates",
-            "instance of element call (testkit:E-TKC00000) is incomplete: no image of "
-            "connection testkit:C-TKC00002, invariant testkit:I-TKC00001",
+            "model/instances.toml:4 [T-RRRRRRR0].template",
+            "instance of template testkit:call is incomplete: no image of connection "
+            "testkit:C-TKC00002, invariant testkit:I-TKC00001",
         ),
         (
             "M1",
             "error",
             "model/ports.toml:26 [P-AAAAAAA3].templates",
-            "is a second image of port call (testkit:P-TKC00001) in instance E-RRRRRRR0, "
+            "is a second image of port call (testkit:P-TKC00001) in instance T-RRRRRRR0, "
             "after P-AAAAAAA1",
         ),
     ]
 
 
-def test_entries_and_roots(empty_project: Path, packs: Path) -> None:
+def test_entries_and_instances(empty_project: Path, packs: Path) -> None:
     model = _instance()
-    other = Element("E-RRRRRRR1", "unrelated")
+    feed = Instance("T-RRRRRRR1", "testkit:feed")
     model = _replace(
         model,
-        other,
-        _with(model, CALLER, templates=_of("E-TKC00001", None)),  # a part, without a root
-        _with(model, ASK, templates=_of("P-TKC00001", "E-RRRRRRR1")),  # a root that isn't one
-        _with(model, CALLEE, templates=frozenset({TemplateEntry("nowhere:E-TKC00002", ROOT)})),
+        feed,
+        Instance("T-RRRRRRR2", "testkit:nothing"),
+        # Part of testkit:call, but its instance follows testkit:feed.
+        _with(model, ASK, templates=_of("P-TKC00001", feed.id)),
+        _with(model, CALLEE, templates=frozenset({TemplateEntry("nowhere:E-TKC00002", INSTANCE)})),
     )
     messages = [
         (c, loc, m) for c, _, loc, m in _found(_load(empty_project, packs, model), "D7", "M1")
     ]
     assert (
         "D7",
-        "model/elements.toml:15 [E-BBBBBBBB].templates",
+        "model/elements.toml:13 [E-BBBBBBBB].templates",
         "template nowhere:E-TKC00002 is unknown: no pack 'nowhere' is listed in `[packs]`",
     ) in messages
     assert (
-        "M1",
-        "model/elements.toml:4 [E-AAAAAAAA].templates",
-        "follows testkit:E-TKC00001, a part of a template, so its entry names its instance's "
-        "`root`",
+        "D7",
+        "model/instances.toml:12 [T-RRRRRRR2].template",
+        "pack testkit has no template nothing",
     ) in messages
     assert (
         "M1",
         "model/ports.toml:4 [P-AAAAAAA1].templates",
-        "names E-RRRRRRR1 as the root of its instance of testkit:P-TKC00001, but E-RRRRRRR1 "
-        "is no instance of that template",
+        "follows testkit:P-TKC00001, which is part of template testkit:call, but its instance "
+        "T-RRRRRRR1 follows testkit:feed",
     ) in messages
 
 
@@ -229,16 +237,13 @@ def test_images_in_their_place(empty_project: Path, packs: Path) -> None:
     model = _instance()
     model = _replace(
         model,
-        _with(model, CALLEE, parents=frozenset[str]()),  # not inside the instance
+        _with(model, CALLEE, parent=None),  # top level: fine, a participant goes anywhere
         _with(model, HEAR, element=CALLEE),  # on the wrong element
         _with(model, RESULT, to_port=HEAR, from_port=ANSWER),
     )
     model = _replace(model, _with(model, TAKE, direction="produces"))
     found = [m for _, _, _, m in _found(_load(empty_project, packs, model), "M1")]
-    assert (
-        "as the image of element callee (testkit:E-TKC00002), isn't inside E-RRRRRRR0, the "
-        "image of its template's parent"
-    ) in found
+    assert not any("callee" in m for m in found)
     assert (
         "as the image of port result (testkit:P-TKC00004), belongs to E-BBBBBBBB, not to "
         "E-AAAAAAAA, the image of its template's element"
@@ -265,7 +270,7 @@ def test_kinds_and_types_within_their_templates(empty_project: Path, packs: Path
         (
             "G5",
             "warning",
-            "model/elements.toml:15 [E-BBBBBBBB].kinds",
+            "model/elements.toml:13 [E-BBBBBBBB].kinds",
             "may not lie within the kinds of element callee (testkit:E-TKC00002): it may lack "
             "kind 'testkit.component'",
         ),
@@ -298,10 +303,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
     )
     assert _found(_load(empty_project, packs, model), "G7") == []
     project_template = Model(
-        elements={
-            "E-TTTTTTT0": Element("E-TTTTTTT0", "pipe"),
-            "E-TTTTTTT1": Element("E-TTTTTTT1", "stage", parents=frozenset({"E-TTTTTTT0"})),
-        },
+        elements={"E-TTTTTTT1": Element("E-TTTTTTT1", "stage")},
         ports={
             "P-TTTTTTT1": Port("P-TTTTTTT1", "E-TTTTTTT1", "in", "consumes"),
             "P-TTTTTTT3": Port("P-TTTTTTT3", "E-TTTTTTT1", "control", "consumes"),
@@ -313,42 +315,26 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
                 affected_by={"data": frozenset({"P-TTTTTTT1"})},
             ),
         },
+        template_of={"E-TTTTTTT1": "pipe"},
     )
+
+    def piped_of(key: str) -> frozenset[TemplateEntry]:
+        return frozenset({TemplateEntry(f"custom:{key}", "T-SSSSSSS0")})
+
     piped = Model(
-        elements={
-            "E-SSSSSSS0": Element(
-                "E-SSSSSSS0", "pipe", templates=frozenset({TemplateEntry("custom:E-TTTTTTT0")})
-            ),
-            "E-SSSSSSS1": Element(
-                "E-SSSSSSS1",
-                "stage",
-                parents=frozenset({"E-SSSSSSS0"}),
-                templates=frozenset({TemplateEntry("custom:E-TTTTTTT1", "E-SSSSSSS0")}),
-            ),
-        },
+        elements={"E-SSSSSSS1": Element("E-SSSSSSS1", "stage", templates=piped_of("E-TTTTTTT1"))},
         ports={
             "P-SSSSSSS1": Port(
-                "P-SSSSSSS1",
-                "E-SSSSSSS1",
-                "in",
-                "consumes",
-                templates=frozenset({TemplateEntry("custom:P-TTTTTTT1", "E-SSSSSSS0")}),
+                "P-SSSSSSS1", "E-SSSSSSS1", "in", "consumes", templates=piped_of("P-TTTTTTT1")
             ),
-            "P-SSSSSSS2": Port(
-                "P-SSSSSSS3",
-                "E-SSSSSSS1",
-                "out",
-                "produces",
-                templates=frozenset({TemplateEntry("custom:P-TTTTTTT2", "E-SSSSSSS0")}),
+            "P-SSSSSSS3": Port(
+                "P-SSSSSSS3", "E-SSSSSSS1", "out", "produces", templates=piped_of("P-TTTTTTT2")
             ),
         },
+        instances={"T-SSSSSSS0": Instance("T-SSSSSSS0", "custom:pipe")},
     )
     control = Port(
-        "P-SSSSSSS4",
-        "E-SSSSSSS1",
-        "control",
-        "consumes",
-        templates=frozenset({TemplateEntry("custom:P-TTTTTTT3", "E-SSSSSSS0")}),
+        "P-SSSSSSS4", "E-SSSSSSS1", "control", "consumes", templates=piped_of("P-TTTTTTT3")
     )
     piped = dataclasses.replace(piped, ports={p.id: p for p in (*piped.ports.values(), control)})
     # No list: the output may depend on anything, which the template rules out: possible.
@@ -358,7 +344,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
             "warning",
             "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
             "may be affected along kind 'data' by P-SSSSSSS4, unmodelled, which port out "
-            "(custom:P-TTTTTTT2) doesn't allow (instance E-SSSSSSS0)",
+            "(custom:P-TTTTTTT2) doesn't allow (instance T-SSSSSSS0)",
         )
     ]
     # A written list is exact (ADR 0018): depending on the image of the template's control
@@ -372,7 +358,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
             "error",
             "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
             "is affected along kind 'data' by P-SSSSSSS4, which port out (custom:P-TTTTTTT2) "
-            "doesn't allow (instance E-SSSSSSS0)",
+            "doesn't allow (instance T-SSSSSSS0)",
         )
     ]
 
@@ -385,36 +371,42 @@ def test_invariant_copies_are_at_least_as_strong(empty_project: Path, packs: Pat
         "covers kind 'data', which is not invariant testkit:I-TKC00001's kind 'trigger' or broader",
         "is weaker than invariant testkit:I-TKC00001: its `to` lacks E-AAAAAAAA",
     ]
-    stronger = _with(model, NEVER, to_refs=frozenset({CALLER, ROOT}))
+    stronger = _with(model, NEVER, to_refs=frozenset({CALLER, SYSTEM}))
     assert _found(_load(empty_project, packs, _replace(model, stronger)), "G8") == []
 
 
 def test_template_contexts_report_errors_only(empty_project: Path, packs: Path) -> None:
-    # A project template that follows testkit's call, incompletely (a warning, not reported)
-    # and with a part outside its instance (an error, reported); one of its parts follows
-    # the template it is in (a cycle).
+    # A project template, rpc, that follows testkit's call incompletely (a warning, not
+    # reported) and with an entry for a part of another template (an error, reported); one of
+    # its parts follows rpc itself (a cycle).
     templates = Model(
         elements={
-            "E-TTTTTTT0": Element("E-TTTTTTT0", "rpc", templates=_of("E-TKC00000", None)),
             "E-TTTTTTT1": Element(
-                "E-TTTTTTT1", "client", templates=_of("E-TKC00001", "E-TTTTTTT0")
+                "E-TTTTTTT1", "client", templates=_of("E-TKF00001", "T-TTTTTTT0")
             ),
             "E-TTTTTTT2": Element(
                 "E-TTTTTTT2",
                 "server",
-                parents=frozenset({"E-TTTTTTT0"}),
-                templates=frozenset({TemplateEntry("custom:E-TTTTTTT0")}),
+                templates=frozenset({TemplateEntry("custom:E-TTTTTTT1", "T-TTTTTTT1")}),
             ),
-        }
+        },
+        instances={
+            "T-TTTTTTT0": Instance("T-TTTTTTT0", "testkit:call"),
+            "T-TTTTTTT1": Instance("T-TTTTTTT1", "custom:rpc"),
+        },
+        template_of={
+            "E-TTTTTTT1": "rpc",
+            "E-TTTTTTT2": "rpc",
+            "T-TTTTTTT0": "rpc",
+            "T-TTTTTTT1": "rpc",
+        },
     )
     found = _found(_load(empty_project, packs, Model(), templates))
     assert [(c, s, loc) for c, s, loc, _ in found] == [
-        ("M1", "error", "templates/elements.toml:11 [E-TTTTTTT1].templates"),
-        ("M3", "error", "templates/elements.toml:18 [E-TTTTTTT2].templates"),
+        ("M1", "error", "templates/rpc/elements.toml:4 [E-TTTTTTT1].templates"),
+        ("M3", "error", "templates/rpc/elements.toml:11 [E-TTTTTTT2].templates"),
     ]
-    assert found[1][3] == (
-        "template cycle custom:E-TTTTTTT0 → custom:E-TTTTTTT0: a template can't follow itself"
-    )
+    assert found[1][3] == "template cycle custom:rpc → custom:rpc: a template can't follow itself"
 
 
 def test_flows_between_ports(empty_project: Path, packs: Path) -> None:
@@ -433,11 +425,11 @@ def test_flows_between_ports(empty_project: Path, packs: Path) -> None:
         (
             "warning",
             "model/connections.toml:4 [C-AAAAAAA1].type",
-            "carries values port a_calls_b.a:ask doesn't produce (for example testkit.response)",
+            "carries values port system.a:ask doesn't produce (for example testkit.response)",
         ),
         (
             "warning",
             "model/connections.toml:4 [C-AAAAAAA1].type",
-            "carries values port a_calls_b.b:take doesn't accept (for example testkit.response)",
+            "carries values port system.b:take doesn't accept (for example testkit.response)",
         ),
     ]

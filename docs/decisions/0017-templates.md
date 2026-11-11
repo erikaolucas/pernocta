@@ -5,6 +5,7 @@ implementing it: kinds within a bound use the same closed-world inclusion as eve
 else, rather than a separate rule that admitted specialisations. Amended by
 [ADR 0018](0018-affected-by-lists-are-exact.md): an image's written
 `affected_by` list naming an input its template doesn't allow is an error (§5).
+Partly superseded by [ADR 0026](0026-tree-model-and-instance-records.md): §2 (instance roots, `root` in entries) and §7 (several parents). An instance is a `T-` record that entries name, and containment is a tree. The rest stands.
 **Supersedes:**
 - [ADR 0016](0016-connections-describe-themselves.md) §2 and §3 (protocols constrain
   connections), and the protocol fields of its §1. Its central point stands: a connection

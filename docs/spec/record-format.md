@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 12 (2026-10-29).** This is the concrete format that ADRs
+> **Status: draft v1, revision 14 (2026-11-10).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -10,8 +10,10 @@
 > [0016](../decisions/0016-connections-describe-themselves.md),
 > [0017](../decisions/0017-templates.md),
 > [0018](../decisions/0018-affected-by-lists-are-exact.md),
-> [0019](../decisions/0019-lifecycle-status.md) and
-> [0020](../decisions/0020-reading-code.md) decided, revised by the 2026-10-14 review
+> [0019](../decisions/0019-lifecycle-status.md),
+> [0020](../decisions/0020-reading-code.md),
+> [0026](../decisions/0026-tree-model-and-instance-records.md) and
+> [0027](../decisions/0027-exported-diagrams-gui-paused.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -26,7 +28,22 @@
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
 
-**Revision 12 changes** ([ADR 0025](../decisions/0025-transient-instances.md)):
+**Revision 14 changes** ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)):
+- Views lose `boxes` and `instances` (§3.4): views keep no positions, and exporters draw
+  them. A file that still has them is refused at load, naming the revision.
+
+**Revision 13 changes** ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)):
+- Containment is a tree: `parent`, one `E-` ID, replaces `parents` (§3.1).
+- A template is a directory of its context, `templates/<name>/`, referenced as
+  `<owner>:<name>`; it has no root (§1, §3.5).
+- An instance is an `instance` record, `T-`, in `instances.toml` (§3.5). `templates`
+  entries are `{ of, instance }`; `root` is gone, and so are instance roots.
+- `transient` (revision 12) is removed.
+- Files that still use `parents`, `root` or `transient`, or flat template files, are refused
+  at load, naming the revision. `tools/migrate_r13.py` migrated the repository's fixtures.
+
+**Revision 12 changes** ([ADR 0025](../decisions/0025-transient-instances.md), removed by
+revision 13):
 - Elements gain `transient` (§3.1): on a template's root, whether its instances are drawn;
   on an instance root, overriding that.
 
@@ -138,10 +155,11 @@ pernocta/
   .gitignore                       # ".cache/"
   requirements/R-XXXXXXXX-slug.md  # §7, hand-editable
   model/                           # §2–§5, written by pernocta only
-    elements.toml  ports.toml  connections.toml  views.toml  invariants.toml
-    kinds.toml  types.toml
+    elements.toml  ports.toml  connections.toml  instances.toml  views.toml
+    invariants.toml  kinds.toml  types.toml
   templates/                       # the project's templates (§3.5), written by pernocta only
-    elements.toml  ports.toml  connections.toml  invariants.toml
+    <name>/                        # one directory per template
+      elements.toml  ports.toml  connections.toml  instances.toml  invariants.toml
   types/                           # type sources pernocta writes (ADR 0011)
   icons/                           # SVG icons for the project's kinds (§3.6)
   packs.lock                       # pins the packs in use, written by pernocta (§9.5)
@@ -153,14 +171,16 @@ pernocta/
 | `elements.toml` | `element` | `id` (`E-`) |
 | `ports.toml` | `port` | `id` (`P-`) |
 | `connections.toml` | `connection` | `id` (`C-`) |
+| `instances.toml` | `instance` | `id` (`T-`) |
 | `views.toml` | `view` | `id` (`V-`) |
 | `invariants.toml` | `invariant` | `id` (`I-`) |
 | `kinds.toml` | `kind` (project-local definitions) | `name` |
 | `types.toml` | `type` (project-local named types) | `name` |
 
-`domains.toml` (`domain` records, §3.10) exists only in packs. `templates/` holds the
-element, port, connection and invariant files of the project's template context (§3.5),
-in the same form; views, kinds and types stay in `model/`.
+`domains.toml` (`domain` records, §3.10) exists only in packs. `templates/` holds one
+directory per template of the project's template context (§3.5), named after it in
+snake_case, with its element, port, connection, instance and invariant files in the same
+form; views, kinds and types stay in `model/`.
 
 - **Missing files** mean "no records of that type".
 - **Shards.** A record type may instead be stored as several files in a directory named
@@ -170,7 +190,7 @@ in the same form; views, kinds and types stay in `model/`.
     k = 2), with *k* set in `pernocta.toml` (§8). Name-keyed types are never sharded.
   - The loader reads every shard. The writer places each record in the shard its key
     determines.
-- **Shards** apply to `model/` only; template files are always single files.
+- **Shards** apply to `model/` only; a template's files are always single files.
 - **Each model file contains records of its one type only**, as a TOML array of tables
   named after the type (`[[element]]`), plus the fixed header comment (§5).
 
@@ -180,10 +200,11 @@ in the same form; views, kinds and types stay in `model/`.
 
 | Value | Grammar |
 |---|---|
-| ID | `^[EPCRVI]-[0-9A-HJKMNP-TV-Z]{8}$`. The prefix must match the record type ([ADR 0003](../decisions/0003-ids.md)) |
+| ID | `^[EPCRVIT]-[0-9A-HJKMNP-TV-Z]{8}$`. The prefix must match the record type ([ADR 0003](../decisions/0003-ids.md); `T-` is an instance, ADR 0026) |
 | Record name (`element`, `port`, `view`) | snake_case: `^[a-z][a-z0-9]*(_[a-z0-9]+)*$` |
 | Registry name (kinds, types, domains) | Dot-separated snake_case segments: `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$` |
-| Template reference | `<owner>:<ID>`: a pack ID, or `custom` for the project, then the ID of a record in that owner's template context (§3.5), such as `custom:E-9T4FD3RB` |
+| Template record reference | `<owner>:<ID>`: a pack ID, or `custom` for the project, then the ID of a record in that owner's template context (§3.5), such as `custom:E-9T4FD3RD` |
+| Template reference | `<owner>:<name>`: a template, a directory of that owner's template context (§3.5), such as `custom:usgs_fdsn_event` |
 | Pack ID | One snake_case segment, not reserved (below) |
 | Requirement reference | `R-XXXXXXXX` or `R-XXXXXXXX#<slug>`. The slug names a heading in that requirement (§7.3) |
 
@@ -211,17 +232,15 @@ ID never names two things. A pack's template IDs belong to the pack and are alwa
 qualified with its ID.
 
 **Uniqueness:**
-- element names are unique among each parent's children, and among top-level elements
+- element names are unique among each parent's children, and among top-level elements; in
+  a template context, among each template's top-level elements
 - port names are unique within their element
 - view names are unique
 
-Together these give every element a path of names through each of its parents, and every
-port the paths of its element. The CLI and MCP can address `quakelog.event_store` (an
-element) and `quakelog.event_store:upsert` (a port), as well as IDs. Each path names
-exactly one element, but an element with several parents has several paths, so paths are
-resolved to IDs before anything is compared. Where output shows an element by path, it
-shows the shortest; among paths of equal length, the one whose IDs, compared from the top
-down, are earliest ([ADR 0017](../decisions/0017-templates.md) §7).
+Together these give every element one path of names, from the top down, and every port the
+path of its element. The CLI and MCP can address `quakelog.event_store` (an element) and
+`quakelog.event_store:upsert` (a port), as well as IDs. In a template context a path starts
+with the template's name: `custom:E-6Q2CA7KX` is `call.caller`.
 
 IDs are written in canonical upper case. Readers accept lower case and the Crockford
 aliases on input (CLI and MCP arguments), but **files** must hold canonical IDs.
@@ -311,7 +330,7 @@ Columns:
 | `id` | `E-` ID | yes | |
 | `kinds` | interval of element kinds | | What the element is: `kind`s whose `applies_to` includes `element` (from packs or `kinds.toml`), as an interval of sets (§2.3). Default `[∅, ⊤]`. Every element is a `unit`, whatever its kinds say |
 | `name` | name | yes | Unique among each parent's children |
-| `parents` | set of `E-` ids | | Containing elements: several are allowed, and they need not nest ([ADR 0017](../decisions/0017-templates.md) §7). Absent means top level. Must not form a cycle |
+| `parent` | `E-` id | | The containing element: containment is a tree ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md) §1). Absent means top level. Must not form a cycle |
 | `lifecycle_status` | `proposed`, `planning`, `requirements_analysis`, `design`, `implementation`, `testing`, `deployment`, `maintenance`, `deprecated` or `decommissioned` | | The stage the element is at ([ADR 0019](../decisions/0019-lifecycle-status.md)), set like any field. Absent: not stated |
 | `language` | registry name | | Implementation language: a domain that a pack declares with the `binding` capability (§3.10), normally the language pack's ID |
 | `language_version` | interval of versions | | Versions of `language` the element works with |
@@ -319,8 +338,7 @@ Columns:
 | `phases` | set of `build`, `load`, `run` | | When the element exists or runs. Absent means all |
 | `binds` | set of bindings | | Code the element is bound to (§2.5). **Leaf elements only**: a parent's code is its children's ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) |
 | `satisfies` | set of requirement references | | Requirements, or sections of them, this element satisfies |
-| `templates` | set of `{ of, root }` | | What the element is an image of (§3.5). `root` is omitted exactly when `of` is a template root: the element is then that instance's root |
-| `transient` | boolean | | On a template's root: its instances are transient, so views don't draw their roots ([ADR 0025](../decisions/0025-transient-instances.md)). On an instance root: overrides its template's. Absent: not transient, or as the template says. Elsewhere it means nothing |
+| `templates` | set of `{ of, instance }` | | What the element is an image of (§3.5): the template record, and the instance (`T-`) the image belongs to |
 | `attrs.<key>` | per kind | | Kind-defined attributes, written as dotted keys |
 
 Dependencies are not an element field. They are ports and connections: a `data` connection
@@ -340,7 +358,7 @@ one type. Its `kinds` bound the connections it can take part in.
 | `direction` | `produces` or `consumes` | yes | |
 | `kinds` | interval of connection kinds | | The kinds of connection this port can take part in (§2.3). Default `[∅, ⊤]` |
 | `type` | interval of types | | What the port can produce or consume. Default `[⊥, ⊤]`: nothing known (types.md T-11); a port that accepts anything says `{ exact = "any" }`. A pure trigger has type `nothing` |
-| `templates` | set of `{ of, root }` | | What the port is an image of (§3.5). Every entry names its `root` |
+| `templates` | set of `{ of, instance }` | | What the port is an image of (§3.5) |
 | `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind continue to this output, and `unmodelled` for anything the model doesn't show. **A written list is exact** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md)): the output is affected by exactly the inputs it lists, and `[]` means none, a constant. **For each kind, an absent list says nothing**: the output is affected by some of the element's inputs and `unmodelled`, perhaps all. In a template, a list is an upper bound on its images' lists (§3.5). A dotted kind name is quoted: `affected_by."concurrency.wait"` |
 | `attrs.<key>` | per kind | | Attributes the port's kinds give meaning to |
 
@@ -354,7 +372,7 @@ one type. Its `kinds` bound the connections it can take part in.
 | `kinds` | interval of connection kinds | | Which kinds' graphs the connection is an edge of (§2.3). Must lie within both ports' kinds. Default `[∅, ⊤]` |
 | `type` | interval of types | | What *actually* crosses the connection (types.md §1). Must lie within the producing port's type, and is graded against the consuming port's. Default `[⊥, ⊤]` |
 | `phase` | `build`, `load` or `run` | | When the connection is used. Absent means any |
-| `templates` | set of `{ of, root }` | | What the connection is an image of (§3.5). Every entry names its `root`. A connection without one is a custom connection that no template constrains |
+| `templates` | set of `{ of, instance }` | | What the connection is an image of (§3.5). A connection without one is a custom connection that no template constrains |
 | `attrs.<key>` | per kind | | Attributes the connection's kinds give meaning to |
 
 Connections always join two ports, from a producing one to a consuming one. There is no
@@ -375,71 +393,63 @@ Which response answers which request is not recorded in v1.
 | `elements` | set of `E-` ids | | Elements drawn, besides those `depth` draws: the curated base |
 | `expanded` | set of `E-` ids | | Drawn elements whose children are drawn too, below the depth |
 | `hidden` | set of `E-` ids | | Elements not drawn, with everything below them, unless `elements` lists them |
-| `instances` | set of `E-` ids | | Instance roots drawn as outlines around their members; other instance roots aren't drawn unless `elements` lists them |
-| `boxes` | set of `{ element, x, y, width, height }` | | Each drawn element's rectangle, in grid units (8 pixels at 100%): `x` and `y` (≥ 0) relative to its container, `width` and `height` (≥ 1) chosen by the layout ([ADR 0022](../decisions/0022-layout.md) §1). One per element. An element without one is placed provisionally |
 
 What a view draws, in order: what `elements` lists; the descendants of `of` (or of the top
 of the model) down to `depth` levels; the children of `expanded` elements, also of those
-expansion draws; then without `hidden` elements and what is below them, and without
-instance roots, except what `elements` lists. `of` itself isn't among them. ADR 0021 says
-how they are drawn.
+expansion draws; then without `hidden` elements and what is below them, except what
+`elements` lists. `of` itself isn't among them. Views keep no positions: exporters draw
+them ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)).
 
-### 3.5 Templates
+### 3.5 Templates and `instance`
 
-A template is ordinary structure that other structure follows ([ADR 0017](../decisions/0017-templates.md)): an element with
-its descendants, their ports, the connections between them, and invariants over them.
+A template is ordinary structure that other structure follows ([ADR 0017](../decisions/0017-templates.md),
+[ADR 0026](../decisions/0026-tree-model-and-instance-records.md)): elements, their ports, the
+connections between them, and invariants over them.
 
 **Template contexts.** Templates live apart from the model, in a context of their own:
-- the project's `pernocta/templates/`, referenced as `custom:<ID>`
-- a pack's `templates/` (§9.1), referenced as `<pack>:<ID>`
+- the project's `pernocta/templates/`, referenced as `custom:<name>`
+- a pack's `templates/` (§9.1), referenced as `<pack>:<name>`
 
-A context holds `element`, `port`, `connection` and `invariant` files, with the same
-fields and canonical form as the model's. Its top-level elements are **template roots**.
+A context holds one directory per template, named after it in snake_case, with `element`,
+`port`, `connection`, `instance` and `invariant` files in the same fields and canonical
+form as the model's. A template has no root: its top-level elements are its
+**participants**, and their images may be anywhere in the model. A template's records stay
+within it: an element's parent, a port's element, a connection's ports and an invariant's
+references are records of the same template (an error otherwise, at load). Records are
+referenced as `<owner>:<ID>`, and IDs are unique across an owner's templates.
+
 Template elements have no `binds`, are never planned, orphaned or unmapped, and form graphs
 of their own: the model's invariants never see them. Inside a context only definite
-errors are reported (§6), since templates are general on purpose. A template's `version`
-is its own; it says nothing about its instances' versions. Its `transient` says whether
-views draw its instances' roots ([ADR 0025](../decisions/0025-transient-instances.md)):
-templates that only pair two parties, such as the example's `call` and `usgs_fdsn_event`,
-set it.
-
-**Instances.** An element whose `templates` names a template root is an **instance root**.
-Every record that follows a template inside that instance says so in its own `templates`,
-with an entry `{ of, root }`: the template record it is an image of, and the instance
-root. For example, the project's template of the USGS service, a client and a server:
+errors are reported (§6), since templates are general on purpose. For example, the
+project's template of the USGS service, `templates/usgs_fdsn_event/elements.toml`, a client
+and a server:
 
 ```toml
 [[element]]
-id = "E-9T4FD3RB"
-name = "usgs_fdsn_event"
-version = { exact = "semver:2.0.0" }
-transient = true
-
-[[element]]
 id = "E-9T4FD3RC"
 name = "client"
-parents = [
-  "E-9T4FD3RB",
-]
 
 [[element]]
 id = "E-9T4FD3RD"
 kinds = { must = ["c4.software_system"] }
 name = "server"
-parents = [
-  "E-9T4FD3RB",
-]
 ```
 
-Its instance root, and the USGS service as its server:
+**Instances.** One use of a template is an `instance` record:
+
+| Field | Kind | Req. | Meaning |
+|---|---|---|---|
+| `id` | `T-` ID | yes | |
+| `template` | template reference | yes | The template, `<owner>:<name>` (§2.1) |
+
+Every record that follows a template in that instance says so in its own `templates`, with
+an entry `{ of, instance }`: the template record it is an image of, and the instance. The
+example's instance of the USGS template, and the USGS service as its server:
 
 ```toml
-[[element]]
-id = "E-5WQX2E9N"
-name = "usgs_exchange"
-templates = [
-  { of = "custom:E-9T4FD3RB" },
-]
+[[instance]]
+id = "T-5WQX2E9N"
+template = "custom:usgs_fdsn_event"
 ```
 
 ```toml
@@ -447,29 +457,22 @@ templates = [
 id = "E-85SYEMAH"
 kinds = { exact = ["c4.software_system"] }
 name = "usgs_event_service"
-parents = [
-  "E-5WQX2E9N",
-]
 version = { must = "semver:2.8.1", may = "semver:>=2.0.0 <3.0.0", basis = "external" }
 templates = [
-  { of = "custom:E-9T4FD3RD", root = "E-5WQX2E9N" },
+  { of = "custom:E-9T4FD3RD", instance = "T-5WQX2E9N" },
 ]
 ```
 
-An element may follow several templates, and the same one several times. Here `sync` is
-the callee in one call instance and the caller in two:
+An element may follow several templates, and the same one several times, through different
+instances. Here `sync` is the callee in one call instance and the caller in two, and stays
+where it is, in `quakelog`:
 
 ```toml
 [[element]]
 id = "E-4V92381F"
 kinds = { exact = ["c4.component"] }
 name = "sync"
-parents = [
-  "E-3MCS7Q1A",
-  "E-3MCS7Q1B",
-  "E-3MCS7Q1C",
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.sync",
 ]
@@ -477,24 +480,23 @@ satisfies = [
   "R-EY9YGQ5V",
 ]
 templates = [
-  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1B" },
-  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1C" },
-  { of = "custom:E-6Q2CA7KY", root = "E-3MCS7Q1A" },
+  { of = "custom:E-6Q2CA7KX", instance = "T-3MCS7Q1B" },
+  { of = "custom:E-6Q2CA7KX", instance = "T-3MCS7Q1C" },
+  { of = "custom:E-6Q2CA7KY", instance = "T-3MCS7Q1A" },
 ]
 ```
 
-**Rules of the mapping** (ADR 0017 §2), checked entry by entry (findings M1–M3, §6):
-- `of` names a record of the same type; only elements may name a template root, so every
-  port, connection and invariant entry has a `root` (an error otherwise, at load).
+**Rules of the mapping** (ADR 0026 §2), checked entry by entry (findings M1–M3, §6):
+- `of` names a record of the same type, which must be part of the template the instance
+  follows (an error otherwise).
 - Within an instance, each template record has exactly one image: none is a warning (the
   instance is incomplete, P9), two or more an error.
-- An image is in its template's place: the image of a template element's child has the
-  image of that element among its `parents`; a port is owned by the image of its
-  template's element, in the same `direction`; a connection joins the images of its
-  template's ports.
+- An image is in its template's place: the image of a template element with a parent is a
+  child of that parent's image; a port is owned by the image of its template's element, in
+  the same `direction`; a connection joins the images of its template's ports. The images
+  of participants may be anywhere.
 - Extra children, ports and connections are allowed.
-- A record may not follow a template whose subtree contains it, directly or through other
-  templates.
+- A template may not follow itself, directly or through other templates.
 
 **Conformance** (ADR 0017 §3–§6; findings G5–G8, §6): every interval of an image lies
 within its template's (kinds as in §2.3, types by containment); an output's `affected_by`
@@ -504,9 +506,9 @@ the template's kind or a broader one, at least the images of its `from`, `to` an
 `within`, and at most the images of its `unless_through`. Graded as in partial-knowledge
 §5.
 
-**Using a template** writes the instance in full, with `templates` entries to conform to
-it, or without them as a starting point. Sequences of a template's connections are
-deferred (§11).
+**Using a template** writes an instance record and an image of each template record, with
+`templates` entries to conform to it, or a copy without either as a starting point.
+Sequences of a template's connections are deferred (§11).
 
 ### 3.6 `kind`
 
@@ -575,7 +577,7 @@ are never filtered by type.
 | `within` | set of `E-` and `P-` ids | for `no_cycle` | No path among these may return to where it started |
 | `unless_through` | set of `E-` and `P-` ids | | Paths through one of these are allowed |
 | `satisfies` | set of requirement references | | Requirements the invariant formalises |
-| `templates` | set of `{ of, root }` | | The template invariant this one is a copy of (§3.5). Every entry names its `root` |
+| `templates` | set of `{ of, instance }` | | The template invariant this one is a copy of (§3.5) |
 
 - `no_path` is isolation: over `trigger` "A does not cause B", over `data` "B is
   independent of A". With `unless_through` it is `only-via`.
@@ -603,10 +605,9 @@ reported (§3.5).
 A port is stored once, with one owning `element`. Which other elements expose it is derived,
 never stored:
 
-- **For a connection between ports owned by A and B,** the port on A is exposed by every
-  element that contains A but contains neither B nor an element containing B. Likewise for
-  B. In a tree, these are the ancestors of A strictly below the lowest common ancestor of A
-  and B ([ADR 0017](../decisions/0017-templates.md) §7).
+- **For a connection between ports owned by A and B,** the port on A is exposed by the
+  ancestors of A strictly below the lowest common ancestor of A and B
+  ([ADR 0013](../decisions/0013-ports-parents-isolation.md) §4). Likewise for B.
 - **A child's unconnected ports are exposed by no parent.**
 - **A port a parent owns directly is always exposed by that parent,** even when
   unconnected. It is reported as not yet delegated to a child (S7).
@@ -667,7 +668,7 @@ direction = "produces"
 kinds = { exact = ["data"] }
 type = { must = "custom.usgs_events_observed", may = "custom.usgs_events_documented", basis = "external" }
 templates = [
-  { of = "custom:P-9T4FD3RE", root = "E-5WQX2E9N" },
+  { of = "custom:P-9T4FD3RE", instance = "T-5WQX2E9N" },
 ]
 affected_by.data = [
   "P-QK3RZN04",
@@ -738,23 +739,26 @@ Two outcomes are distinguished:
 | Condition | Outcome |
 |---|---|
 | Not UTF-8, invalid TOML, unknown record type or top-level key | error |
-| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a port, connection or invariant `templates` entry without a `root`, a template element with `binds`, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
+| Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a `templates` entry without an `instance`, a template element with `binds`, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
 | Duplicate ID or registry name (across all shards), or a type stored as both file and shard directory | error |
 | A name defined outside its owner's namespace (§2.1); a `domain` record in a project; a file a pack may not hold (§9.1); a malformed `pack.toml` (§9.2) | error |
 | A `protocols.toml`, in a project or a pack: protocols were replaced by templates | error |
+| A field earlier revisions had: `parents`, `root` or `transient` (revision 13), a view's `boxes` or `instances` (revision 14); the message names the revision | error |
+| A record file directly in `templates/`, rather than in a template's directory (revision 13); a template directory whose name isn't snake_case | error |
+| A template record that refers to a record of another template: a parent, element, port, `affected_by` entry or invariant reference (§3.5) | error |
 | An ID used in both the project's model and its templates (§2.1) | error |
 | Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
 | A requirement file without front matter, with front matter that isn't YAML, without `id`, `title` or a valid `kind`, with a malformed `parent` or `references`, or with an ID another requirement file has (§7) | error |
-| A cycle through `parents` | finding **S2** (error severity), once per group of elements that contain each other |
-| Duplicate names among one parent's children (or among top-level elements), within one element's ports, or among views | finding **S3** (warning) |
-| A view's `boxes` or `expanded` entry for an element it doesn't draw, a `hidden` entry for one it wouldn't draw anyway, or an `instances` entry that isn't an instance root | finding **S4** (warning) |
+| A cycle through `parent` | finding **S2** (error severity), once per group of elements that contain each other |
+| Duplicate names among one parent's children (or among top-level elements, or a template's top-level elements), within one element's ports, or among views | finding **S3** (warning) |
+| A view's `expanded` entry for an element it doesn't draw, or a `hidden` entry for one it wouldn't draw anyway | finding **S4** (warning) |
 | Two primary views of one element, or a primary view of no element | finding **S10** (warning); entering opens the one with the lowest ID |
 | A connection whose `from` doesn't produce or whose `to` doesn't consume | finding **S5** (error severity) |
 | An element with both children and bindings | finding **S6** (error severity) |
 | A port owned by an element that has children: not yet delegated to a child | finding **S7** (info) |
 | `affected_by` on a consuming port, a list naming anything but `unmodelled` and consuming ports of the same element (or of elements inside it), or a list for a kind the port can't carry | finding **S8** (warning) |
 | `affected_by` on a port owned by an element that has children: a claim no code backs until the port is delegated | finding **S9** (warning) |
-| Reference to a missing record, requirement, requirement section (in `satisfies`, structure-format RL3), parent requirement, type-source definition or icon file, to a name that nothing defines, or to an instance root that doesn't exist | finding **D7** broken reference (error severity) |
+| Reference to a missing record, requirement, requirement section (in `satisfies`, structure-format RL3), parent requirement, type-source definition or icon file, to a name that nothing defines, or to an instance that doesn't exist | finding **D7** broken reference (error severity) |
 | A requirement's front matter with a key §7.1 doesn't define | finding **RQ1** (warning) |
 | A requirement file whose name isn't `<its ID>-<slug>.md` | finding **RQ2** (warning): the ID in the front matter is the one that counts |
 | Requirements whose `parent`s form a cycle | finding **RQ3** (error severity) |
@@ -783,9 +787,9 @@ Two outcomes are distinguished:
 | A domain's `grammar` that pernocta doesn't have, or that isn't fetched ([ADR 0020](../decisions/0020-reading-code.md) §1) | finding **K15**: error severity for a grammar pernocta doesn't have, warning for one not fetched (`pernocta pack fetch`). What the pack reads with it is *unknown* |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
-| A `templates` entry naming a template record nothing defines, or a pack not listed in `[packs]` | finding **D7** (error severity). A pack that is listed but unavailable makes the entry *unknown* instead |
-| A broken mapping (§3.5): an entry with a `root` where it names a template root, or without one where it names a part; a `root` that is no instance of that template; two images of one template record in one instance; an image not in its template's place (an element outside the image of its template's parent, a port on another element or with another `direction`, a connection between other ports) | finding **M1** (error severity) |
-| An instance with no image of some of its template's records | finding **M2** (warning), once per instance, listing them |
+| A `templates` entry naming a template record nothing defines, an instance naming a template nothing defines, or either naming a pack not listed in `[packs]` | finding **D7** (error severity). A pack that is listed but unavailable makes the entry *unknown* instead |
+| A broken mapping (§3.5): an entry whose `of` isn't part of the template its instance follows; two images of one template record in one instance; an image not in its template's place (a child element outside the image of its template's parent, a port on another element or with another `direction`, a connection between other ports) | finding **M1** (error severity) |
+| An instance with no image of some of its template's records | finding **M2** (warning), once per instance, located at the instance record, listing them |
 | A template that follows itself, directly or through other templates | finding **M3** (error severity) |
 | An image's kinds that don't lie within its template's (§2.3) | finding **G5** |
 | An image's type that doesn't lie within its template's | finding **G6** |
@@ -925,7 +929,7 @@ domains, with icons, type-source files, integration manifests and optional code
 <user data dir>/pernocta/packs/<id>/<version>/
   pack.toml          # the manifest (§9.2)
   kinds.toml  types.toml  domains.toml
-  templates/         # the pack's template context (§3.5)
+  templates/         # the pack's template context (§3.5): one directory per template
     elements.toml  ports.toml  connections.toml  invariants.toml
   types/…            # type-source files
   icons/*.svg        # §9.3
@@ -957,7 +961,7 @@ domains, with icons, type-source files, integration manifests and optional code
 - **Names** in a pack's files are in the pack's namespace (§2.1).
 - **Paths** (`icon`, `@<path>` in type sources) resolve against the pack's directory.
 - **A pack may not hold** elements, ports, connections or invariants except as templates in
-  `templates/`, views at all, or any other `.toml` file at its root or in `templates/`. A `code/` directory without `[code]`, or `[code]` without a
+  `templates/<name>/`, views at all, or any other `.toml` file at its root or in a template's directory. A `code/` directory without `[code]`, or `[code]` without a
   `code/` directory, is an error.
 
 ### 9.2 `pack.toml`
@@ -1080,7 +1084,7 @@ These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
 - pairing a response with the request it answers
 - sequences: the allowed orders of a template's connections (ADR 0017 §8)
 
-v1 covers containment (`parents`), typed connections with kinds (including dependencies),
+v1 covers containment (`parent`, a tree), typed connections with kinds (including dependencies),
 templates and their instances, named types, kinds and invariants.
 
 ## 12. Open questions

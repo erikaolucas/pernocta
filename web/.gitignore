@@ -1,6 +1,0 @@
-node_modules/
-dist/
-test-results/
-playwright-report/
-# Generated from docs/spec/schemas/api/v0/ by `npm run types` (ADR 0024 §4)
-src/core/types.ts

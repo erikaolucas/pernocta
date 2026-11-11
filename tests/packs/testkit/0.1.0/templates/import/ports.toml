@@ -1,0 +1,17 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[port]]
+id = "P-TKM00001"
+element = "E-TKM00001"
+name = "provide"
+direction = "produces"
+kinds = { must = ["data"] }
+type = { may = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }
+
+[[port]]
+id = "P-TKM00002"
+element = "E-TKM00002"
+name = "uses"
+direction = "consumes"
+kinds = { must = ["data"] }
+type = { may = "(testkit.class | testkit.function | testkit.module | testkit.variable)*" }

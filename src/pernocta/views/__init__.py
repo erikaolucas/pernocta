@@ -1,9 +1,10 @@
-"""Views (ADR 0021, ADR 0022): what a view draws, as pure functions of the model.
+"""Views (ADR 0021 §1, ADR 0027): what a view draws, as pure functions of the model.
+Exporters draw views; the core keeps no positions.
 
 | Code | Finding |
 |---|---|
-| S4 | A view's `boxes`, `expanded` or `hidden` entry for an element it doesn't draw (or |
-|    | wouldn't draw anyway), or an `instances` entry that isn't an instance root (warning) |
+| S4 | A view's `expanded` or `hidden` entry for an element it doesn't draw (or wouldn't |
+|    | draw anyway) (warning) |
 | S10 | Two primary views of one element, or a primary view of no element (warning) |
 """
 
@@ -14,15 +15,10 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 
 from pernocta.model.model import Model
-from pernocta.model.records import Element, View
+from pernocta.model.records import View
 from pernocta.store.problems import Finding, Location, Severity
 
 type Locate = Callable[[str], Location]
-
-
-def is_instance_root(element: Element) -> bool:
-    """An element whose `templates` names a template root (ADR 0017 §2)."""
-    return any(entry.root is None for entry in element.templates)
 
 
 def drawn(model: Model, view: View) -> frozenset[str]:
@@ -34,44 +30,14 @@ def _drawn(model: Model, view: View, hide: bool) -> frozenset[str]:
     elements = model.elements
     found = {e for e in view.elements if e in elements}
     listed = view.elements & elements.keys()
-
-    def hidden_root(key: str) -> bool:
-        """An instance root the view doesn't draw as a box: a transient one (ADR 0025), or
-        one it draws as an outline instead."""
-        return (
-            (key in view.instances or key in model.transient)
-            and key in elements
-            and is_instance_root(elements[key])
-            and key not in listed
-        )
-
-    def through_roots(level: Iterable[str]) -> list[str]:
-        """A level with each instance root it doesn't draw as a box (transient, or
-        outlined) replaced by the members that belong nowhere else: such a root doesn't use
-        up a level of depth (ADR 0021 §1, revised in 4b.1; ADR 0025). Members with another
-        parent are drawn through it."""
-        result: set[str] = set()
-        stack = list(level)
-        while stack:
-            element = stack.pop()
-            if not hidden_root(element):
-                result.add(element)
-                continue
-            stack.extend(
-                child
-                for child in model.children(element)
-                if all(hidden_root(p) for p in elements[child].parents)
-            )
-        return sorted(result)
-
     # Levels below `of`, or below the top of the model: depth 1 is the children.
     if view.of is None:
-        level = through_roots(model.children(None))
+        level: list[str] = list(model.children(None))
     else:
-        level = through_roots(model.children(view.of)) if view.of in elements else []
+        level = list(model.children(view.of)) if view.of in elements else []
     for _ in range(view.depth):
         found.update(level)
-        level = through_roots({c for e in level for c in model.children(e)})
+        level = [c for e in level for c in model.children(e)]
     # Expanded elements show their children, also when expansion drew them.
     changed = True
     while changed:
@@ -85,9 +51,6 @@ def _drawn(model: Model, view: View, hide: bool) -> frozenset[str]:
         removed = {h for h in view.hidden if h in elements}
         removed |= {d for h in removed for d in model.descendants(h)}
         found -= removed - listed
-    # Instance roots are drawn like any element (revised in 4b.1), unless they are
-    # transient (ADR 0025) or the view draws them as outlines.
-    found -= {e for e in found if hidden_root(e)}
     found.discard(view.of or "")
     return frozenset(found)
 
@@ -98,18 +61,8 @@ def view_findings(model: Model, locate: Locate) -> Iterator[Finding]:
         where = locate(view.id)
         shown = drawn(model, view)
         unhidden = _drawn(model, view, hide=False)
-        yield from _s4(view.id, where, "boxes", (b.element for b in view.boxes), shown)
         yield from _s4(view.id, where, "expanded", view.expanded, shown)
         yield from _s4(view.id, where, "hidden", view.hidden, unhidden)
-        for key in sorted(view.instances):
-            element = model.elements.get(key)
-            if element is not None and not is_instance_root(element):
-                yield Finding(
-                    "S4",
-                    Severity.WARNING,
-                    f"{key} isn't an instance root, so it can't be drawn as an outline",
-                    replace(where, field="instances"),
-                )
         if view.primary:
             if view.of is None:
                 yield Finding(

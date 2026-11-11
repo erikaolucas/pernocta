@@ -2,45 +2,10 @@
 # Format: docs/spec/record-format.md, version 1.
 
 [[element]]
-id = "E-3MCS7Q1A"
-name = "cli_sync"
-parents = [
-  "E-8JRH24SB",
-]
-templates = [
-  { of = "custom:E-6Q2CA7KW" },
-]
-
-[[element]]
-id = "E-3MCS7Q1B"
-name = "sync_fetcher"
-parents = [
-  "E-8JRH24SB",
-]
-templates = [
-  { of = "custom:E-6Q2CA7KW" },
-]
-
-[[element]]
-id = "E-3MCS7Q1C"
-name = "sync_event_store"
-parents = [
-  "E-8JRH24SB",
-]
-templates = [
-  { of = "custom:E-6Q2CA7KW" },
-]
-
-[[element]]
 id = "E-4V92381F"
 kinds = { exact = ["c4.component"] }
 name = "sync"
-parents = [
-  "E-3MCS7Q1A",
-  "E-3MCS7Q1B",
-  "E-3MCS7Q1C",
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.sync",
 ]
@@ -48,30 +13,21 @@ satisfies = [
   "R-EY9YGQ5V",
 ]
 templates = [
-  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1B" },
-  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1C" },
-  { of = "custom:E-6Q2CA7KY", root = "E-3MCS7Q1A" },
+  { of = "custom:E-6Q2CA7KX", instance = "T-3MCS7Q1B" },
+  { of = "custom:E-6Q2CA7KX", instance = "T-3MCS7Q1C" },
+  { of = "custom:E-6Q2CA7KY", instance = "T-3MCS7Q1A" },
 ]
 
 [[element]]
 id = "E-5F97P994"
 kinds = { exact = ["c4.component"] }
 name = "decoder"
-parents = [
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.decoder",
 ]
 satisfies = [
   "R-38JSYHRG",
-]
-
-[[element]]
-id = "E-5WQX2E9N"
-name = "usgs_exchange"
-templates = [
-  { of = "custom:E-9T4FD3RB" },
 ]
 
 [[element]]
@@ -83,12 +39,9 @@ name = "operator"
 id = "E-85SYEMAH"
 kinds = { exact = ["c4.software_system"] }
 name = "usgs_event_service"
-parents = [
-  "E-5WQX2E9N",
-]
 version = { must = "semver:2.8.1", may = "semver:>=2.0.0 <3.0.0", basis = "external" }
 templates = [
-  { of = "custom:E-9T4FD3RD", root = "E-5WQX2E9N" },
+  { of = "custom:E-9T4FD3RD", instance = "T-5WQX2E9N" },
 ]
 
 [[element]]
@@ -105,25 +58,19 @@ phases = [
 id = "E-C1T3GKQ2"
 kinds = { exact = ["c4.component"] }
 name = "cli"
-parents = [
-  "E-3MCS7Q1A",
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.cli",
 ]
 templates = [
-  { of = "custom:E-6Q2CA7KX", root = "E-3MCS7Q1A" },
+  { of = "custom:E-6Q2CA7KX", instance = "T-3MCS7Q1A" },
 ]
 
 [[element]]
 id = "E-D70BVZM8"
 kinds = { exact = ["custom.repository"] }
 name = "event_store"
-parents = [
-  "E-3MCS7Q1C",
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.store:EventStore",
 ]
@@ -132,7 +79,7 @@ satisfies = [
   "R-SXTTFEN4",
 ]
 templates = [
-  { of = "custom:E-6Q2CA7KY", root = "E-3MCS7Q1C" },
+  { of = "custom:E-6Q2CA7KY", instance = "T-3MCS7Q1C" },
 ]
 
 [[element]]
@@ -146,19 +93,13 @@ version = { may = "pep440:>=2.7", basis = "external" }
 id = "E-X83MCHW3"
 kinds = { exact = ["sql.database"] }
 name = "database"
-parents = [
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 
 [[element]]
 id = "E-Z8H0AMQJ"
 kinds = { exact = ["c4.component"] }
 name = "fetcher"
-parents = [
-  "E-3MCS7Q1B",
-  "E-5WQX2E9N",
-  "E-8JRH24SB",
-]
+parent = "E-8JRH24SB"
 binds = [
   "python:quakelog.fetcher",
 ]
@@ -166,6 +107,6 @@ satisfies = [
   "R-EY9YGQ5V",
 ]
 templates = [
-  { of = "custom:E-6Q2CA7KY", root = "E-3MCS7Q1B" },
-  { of = "custom:E-9T4FD3RC", root = "E-5WQX2E9N" },
+  { of = "custom:E-6Q2CA7KY", instance = "T-3MCS7Q1B" },
+  { of = "custom:E-9T4FD3RC", instance = "T-5WQX2E9N" },
 ]

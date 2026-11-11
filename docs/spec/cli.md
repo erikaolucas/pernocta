@@ -31,16 +31,16 @@ Wherever a command takes a record, any of these name it:
 
 | Form | Example | Names |
 |---|---|---|
-| ID | `E-4V92381F`, `e-4v92381f`, `E-4V9238IF` | A record of the model. Case and the Crockford aliases (`I`, `L` → `1`, `O` → `0`) are accepted (record-format §2.1) |
-| Element path | `quakelog.sync`, `usgs_exchange.usgs_event_service` | An element, by names along any of its paths |
+| ID | `E-4V92381F`, `e-4v92381f`, `E-4V9238IF`, `T-5WQX2E9N` | A record of the model; `T-` is an instance. Case and the Crockford aliases (`I`, `L` → `1`, `O` → `0`) are accepted (record-format §2.1) |
+| Element path | `quakelog.sync`, `usgs_event_service` | An element, by the names along its path |
 | Port path | `quakelog.sync:fetch` | A port of the element the path names |
-| Template reference | `custom:E-6Q2CA7KW`, `testkit:P-TKC00001` | A record of a template context |
+| Template record reference | `custom:E-6Q2CA7KX`, `testkit:P-TKC00001` | A record of a template context |
+| Template | `custom:call`, `testkit:feed` | A template, for `template use` (record-format §3.5) |
 | Requirement ID | `R-EY9YGQ5V` | A requirement (record-format §7) |
 | Registry name | `kind:c4.component`, `type:custom.event`, `domain:python` | A kind, type or domain, from the project, a pack or the core (api.md §4.14) |
 | View name | `view:root`, `view:quakelog` | A view, by its name (api.md §4.15) |
 
-A path is resolved to an ID before anything else happens, so two paths to one element
-are the same reference. A reference that names nothing is a usage error (exit 2) that
+A path is resolved to an ID before anything else happens. A reference that names nothing is a usage error (exit 2) that
 says what was looked for.
 
 ## 3. Output and exit codes
@@ -127,7 +127,8 @@ One record, with its neighbourhood and its findings.
 
 | Record | Shown with it |
 |---|---|
-| Element | its path (the shortest, record-format §2.1), kinds, parents and children; its ports, each with its connections and the port at the other end; its `templates` entries (what it is an image of, in which instance), and for an instance root, every image in the instance; the invariants that name it |
+| Element | its path (record-format §2.1), kinds, parent and children; its ports, each with its connections and the port at the other end; its `templates` entries (what it is an image of, in which instance); the invariants that name it |
+| Instance | its template, and every image in the instance |
 | Port | its element; its connections; its `affected_by` lists, and for an output its composed relation, definite and possible (ADR 0018); its `templates` entries |
 | Connection | both ports, by path; its kinds, type and phase; its `templates` entries |
 | Invariant | its shape, kind and references, by path; its `templates` entries |
@@ -183,14 +184,14 @@ headings. JSON: the result of `new_requirement`
 Each command is one `create`, `update` or `remove` ([api.md §4.9](api.md#49-create-update-and-remove)):
 the change is checked in memory and written only if the project still loads, and never
 over files changed meanwhile. Wherever a command takes a record, any reference (§2) names
-it; `--context custom` on an `add` writes into the project's templates
+it; `--context custom` on an `add` writes into the project's templates (`--context custom:<template>` for a new top-level element, ADR 0026)
 (`pernocta/templates/`), where references are template IDs.
 
 | Command | Does |
 |---|---|
-| `pernocta element add <name> [--parent <ref>]… [--kind <kind>]… [--lifecycle-status <status>] [--bind <binding>]… [--satisfies <req>]…` | Create an element: top-level unless given parents; `--kind` gives its kinds exactly |
+| `pernocta element add <name> [--parent <ref>] [--kind <kind>]… [--lifecycle-status <status>] [--bind <binding>]… [--satisfies <req>]…` | Create an element: top-level unless given a parent; `--kind` gives its kinds exactly |
 | `pernocta element edit <ref> [--name <name>] [--kind <kind>]… [--lifecycle-status <status>] [--satisfies <req>]… [--unset <field>]…` | Change an element's fields; a repeated option replaces that field's list |
-| `pernocta element move <ref> (--parent <ref>… \| --top-level)` | Replace an element's parents |
+| `pernocta element move <ref> (--parent <ref> \| --top-level)` | Move an element into another parent, or to the top level |
 | `pernocta element bind <ref> <binding>… [--remove]` | Add bindings to an element's `binds`, or remove them |
 | `pernocta element remove <ref>` | Remove an element with its ports and their connections |
 | `pernocta port add <element> <name> (--produces \| --consumes) [--kind <kind>]… [--type <type>]` | Create a port |
@@ -200,7 +201,7 @@ it; `--context custom` on an `add` writes into the project's templates
 | `pernocta unlink (<connection> \| <from-port> <to-port>)` | Remove a connection, or every connection from one port to the other |
 | `pernocta invariant add <kind> --shape no_path\|no_cycle [--from <ref>]… [--to <ref>]… [--within <ref>]… [--unless-through <ref>]… [--satisfies <req>]…` | Create an invariant |
 | `pernocta invariant remove <ref>` | Remove an invariant |
-| `pernocta template use <template> <name> [--parent <ref>]… [--as <part>=<ref>]… [--copy]` | Write an instance of a template (api.md §4.10) |
+| `pernocta template use <template> [--parent <ref>] [--as <part>=<ref>]… [--copy]` | Write an instance of a template, `<owner>:<name>`: an instance record and its images; created participants go under `--parent` (api.md §4.10) |
 
 - **`--fields <json>`**, on every `add` and `edit`, gives fields as a JSON object in the
   record's shape (api.md §4.3), for what the options don't cover: `kinds` as `must` and
@@ -215,24 +216,14 @@ it; `--context custom` on an `add` writes into the project's templates
 | Command | Does |
 |---|---|
 | `pernocta view add <name> [--of <ref>] [--depth <n>] [--primary] [--element <ref>]…` | Create a view |
-| `pernocta view edit <ref> [--name <name>] [--depth <n>] [--element <ref>]… [--expanded <ref>]… [--hidden <ref>]… [--instance <ref>]… [--unset <field>]…` | Change a view's fields; a repeated option replaces that field's list |
+| `pernocta view edit <ref> [--name <name>] [--depth <n>] [--element <ref>]… [--expanded <ref>]… [--hidden <ref>]… [--unset <field>]…` | Change a view's fields; a repeated option replaces that field's list |
 | `pernocta view remove <ref>` | Remove a view |
-| `pernocta view show <ref> [--mode centered\|focused] [--reveal <ref>]…` | Print the view's scene, as JSON (api.md §4.15) |
-| `pernocta view enter [<ref>]` | The element's primary view, or the root view, created and laid out if there is none |
-| `pernocta view place <view> <element> <x> <y> [--mode centered\|focused]` | Move a box to a point of the scene, in grid units |
-| `pernocta view layout <ref> [--element <ref>]…` | Lay the view out again, or only these elements |
 
-`pernocta element add` takes `--view <ref>` and `--at <x> <y>` to place the new element in
-a view; without them, it is placed in its parent's primary view, if there is one
-([ADR 0021](../decisions/0021-views-and-scenes.md) §5).
-
-### 5.9 `pernocta serve [--port <n>] [--open]`
-
-Serves the web app and the API to it ([ADR 0023](../decisions/0023-ui-server.md), api.md
-§9) on `127.0.0.1`, port 8081 unless `--port` says otherwise, until interrupted (Ctrl-C) or
-terminated. `--open` opens the page in the default browser. It prints the URL to stderr.
-A port that is taken exits 2, saying so; writes made through it are the person's who runs
-it (§4).
+`pernocta element add` takes `--view <ref>` to add the new element to a view; without it,
+it is added to its parent's primary view, if there is one
+([ADR 0021](../decisions/0021-views-and-scenes.md) §5). Views are drawn by `pernocta export`
+([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)); `view show`, `view enter`,
+`view place`, `view layout` and `pernocta serve` were removed with the GUI on 2026-11-10.
 
 ## 6. Later commands
 

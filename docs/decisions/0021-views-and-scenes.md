@@ -4,6 +4,7 @@
 revision 11 follows with the implementation (phase 3, 3e). Amended by
 [ADR 0022](0022-layout.md): views store each box's rectangle, not only its
 position (§1, §5).
+Partly superseded by [ADR 0026](0026-tree-model-and-instance-records.md) and [ADR 0027](0027-exported-diagrams-gui-paused.md) (2026-11-10): §2–§5 (containment, drawing modes, ports in scenes, positions) and scenes. §1, the view record, stands without `boxes` and `instances`; exporters read it.
 **Amends:** record-format §3.4 (`view`), as revision 11. **Builds on:**
 [ADR 0007](0007-browser-first-frontend.md) (the core computes what is drawn),
 [ADR 0013](0013-ports-parents-isolation.md) (parents expose their children's ports),

@@ -15,6 +15,7 @@ from typing import Literal
 from pernocta.model.records import (
     Connection,
     Element,
+    Instance,
     Invariant,
     Kind,
     Port,
@@ -38,10 +39,12 @@ class Relation:
 class Model:
     """All records, keyed by ID or name.
 
-    Files store only each element's `parents`; the children index is derived here so
-    that both directions can be navigated. Containment is meant to be a directed acyclic
-    graph (ADR 0017 §7): an element may have several parents, and every walk here stops
-    at cycles and missing parents.
+    Files store only each element's `parent`; the children index is derived here so that
+    both directions can be navigated. Containment is meant to be a tree (ADR 0026 §1), and
+    every walk here stops at cycles and missing parents.
+
+    In a template context, `template_of` says which template each record belongs to
+    (ADR 0026 §2).
     """
 
     elements: Mapping[str, Element] = field(default_factory=dict[str, Element])
@@ -51,9 +54,11 @@ class Model:
     kinds: Mapping[str, Kind] = field(default_factory=dict[str, Kind])
     types: Mapping[str, TypeDef] = field(default_factory=dict[str, TypeDef])
     invariants: Mapping[str, Invariant] = field(default_factory=dict[str, Invariant])
-    # Instance roots that are transient (ADR 0025): set when the project is loaded with its
-    # templates, since whether a root is transient is its template's to say.
-    transient: frozenset[str] = frozenset()
+    instances: Mapping[str, Instance] = field(default_factory=dict[str, Instance])
+    # Template contexts only: record ID → the template it belongs to (ADR 0026 §2), as
+    # loaded from the directories. A new record's comes from its top-level element
+    # (`template_name`), so only new top-level elements and instances are added here.
+    template_of: Mapping[str, str] = field(default_factory=dict[str, str])
 
     # ---- containment
 
@@ -61,8 +66,7 @@ class Model:
     def _children(self) -> Mapping[str | None, tuple[str, ...]]:
         children: defaultdict[str | None, list[str]] = defaultdict(list)
         for element in self.elements.values():
-            for parent in element.parents or (None,):
-                children[parent].append(element.id)
+            children[element.parent].append(element.id)
         return {parent: tuple(sorted(ids)) for parent, ids in children.items()}
 
     def children(self, element_id: str | None) -> tuple[str, ...]:
@@ -71,7 +75,9 @@ class Model:
 
     def _parents(self, element_id: str) -> list[str]:
         element = self.elements.get(element_id)
-        return [] if element is None else [p for p in element.parents if p in self.elements]
+        if element is None or element.parent is None or element.parent not in self.elements:
+            return []
+        return [element.parent]
 
     def ancestors(self, element_id: str) -> tuple[str, ...]:
         """Every element containing this one, nearest first, then by ID. Excludes the element
@@ -86,12 +92,11 @@ class Model:
         return tuple(found)
 
     def in_cycle(self, element_id: str) -> bool:
-        """Whether this element contains itself, through one or more `parents` steps."""
+        """Whether this element contains itself, through one or more `parent` steps."""
         return self.cycle(element_id) is not None
 
     def cycle(self, element_id: str) -> tuple[str, ...] | None:
-        """A shortest `parents` cycle through this element, starting and ending with it
-        (earliest IDs first among equals), or None."""
+        """The `parent` cycle through this element, starting and ending with it, or None."""
         routes: dict[str, tuple[str, ...]] = {element_id: (element_id,)}
         layer = [element_id]
         while layer:
@@ -109,8 +114,7 @@ class Model:
 
     @cached_property
     def _paths(self) -> Mapping[str, tuple[str, ...]]:
-        """Each reachable element's shortest path of IDs from the top, earliest IDs first
-        among paths of equal length, compared from the top down."""
+        """Each reachable element's path of IDs from the top."""
         best: dict[str, tuple[str, ...]] = {}
         layer = {e: (e,) for e in self.children(None)}
         while layer:
@@ -127,13 +131,52 @@ class Model:
         return best
 
     def path(self, element_id: str) -> str | None:
-        """Dotted name path, e.g. `quakelog.event_store`: the shortest, and among paths of
-        equal length the one with the earliest IDs from the top down (ADR 0017 §7).
+        """Dotted name path, e.g. `quakelog.event_store`. In a template context, the
+        template's name comes first: `call.caller` (ADR 0026 §2).
 
         None if the element is missing, or no chain of existing parents reaches the top.
         """
         route = self._paths.get(element_id)
-        return None if route is None else ".".join(self.elements[e].name for e in route)
+        if route is None:
+            return None
+        names = [self.elements[e].name for e in route]
+        template = self.template_of.get(route[0])
+        return ".".join([template, *names] if template is not None else names)
+
+    def top(self, element_id: str) -> str | None:
+        """The top-level element containing this one (itself at the top level), or None
+        when no chain of existing parents reaches the top."""
+        route = self._paths.get(element_id)
+        return None if route is None else route[0]
+
+    def template_name(self, record: Element | Port | Connection | Invariant) -> str | None:
+        """In a template context, the template a record belongs to (ADR 0026 §2): its
+        top-level element's. A port goes with its element, a connection with the element of
+        its `from` port, and an invariant with the earliest element or port it names."""
+        match record:
+            case Element():
+                owner: str | None = record.id
+            case Port():
+                owner = record.element
+            case Connection():
+                port = self.ports.get(record.from_port)
+                owner = None if port is None else port.element
+            case Invariant():
+                refs = record.from_refs | record.to_refs | record.within | record.unless_through
+                owners = sorted(
+                    r if r in self.elements else self.ports[r].element
+                    for r in refs
+                    if r in self.elements or r in self.ports
+                )
+                owner = owners[0] if owners else None
+        top = None if owner is None else self.top(owner)
+        if top is not None and top in self.template_of:
+            return self.template_of[top]
+        return self.template_of.get(record.id)
+
+    def templates(self) -> tuple[str, ...]:
+        """In a template context, the templates it holds, sorted."""
+        return tuple(sorted(set(self.template_of.values())))
 
     # ---- ports and connections
 
@@ -199,9 +242,8 @@ class Model:
     def exposed_by(self, port_id: str) -> tuple[str, ...]:
         """The elements that expose a port, nearest its owner first.
 
-        A connection exposes the port at each end in every element that contains the port's
-        owner but not the other end (ADR 0017 §7). In a tree, those are the owner's ancestors
-        strictly below the two ends' lowest common ancestor. Unconnected ports, and
+        A connection exposes the port at each end in the owner's ancestors strictly below
+        the two ends' lowest common ancestor (ADR 0013 §4). Unconnected ports, and
         connections inside an element, expose nothing.
         """
         port = self.ports.get(port_id)

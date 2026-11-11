@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pernocta:schema:v1:instances",
+  "title": "pernocta model file instances.toml (format 1)",
+  "type": "object",
+  "properties": {
+    "instance": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a T- ID",
+          "pattern": "^(?:T-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a template `<owner>:<name>`",
+          "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+        }
+      },
+      "required": [
+        "id",
+        "template"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

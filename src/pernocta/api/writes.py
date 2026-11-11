@@ -19,7 +19,7 @@ from pernocta.api.results import Ref, WriteResult
 from pernocta.authoring import instances
 from pernocta.model.ids import new_id
 from pernocta.model.model import Model
-from pernocta.model.names import owner_of
+from pernocta.model.names import is_snake_name, owner_of
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.problems import Finding, Location, Problem
@@ -34,7 +34,7 @@ type Json = dict[str, Any]
 
 # Fields that refer to other records, and what they must refer to (None: element or port).
 _REFERENCES: dict[str, dict[str, str | None]] = {
-    "element": {"parents": "element"},
+    "element": {"parent": "element"},
     "port": {"element": "element"},
     "connection": {"from": "port", "to": "port"},
     "invariant": {"from": None, "to": None, "within": None, "unless_through": None},
@@ -43,11 +43,23 @@ _REFERENCES: dict[str, dict[str, str | None]] = {
         "elements": "element",
         "expanded": "element",
         "hidden": "element",
-        "instances": "element",
     },
 }
-_PREFIX = {"element": "E", "port": "P", "connection": "C", "invariant": "I", "view": "V"}
+_PREFIX = {
+    "element": "E",
+    "port": "P",
+    "connection": "C",
+    "invariant": "I",
+    "instance": "T",
+    "view": "V",
+}
 _CONTEXTS = ("model", PROJECT)
+
+
+def split_context(context: str) -> tuple[str, str | None]:
+    """`model`, `custom`, or `custom:<template>`: a context, and the template written to."""
+    base, _, template = context.partition(":")
+    return base, template or None
 
 
 def create(
@@ -56,9 +68,9 @@ def create(
     fields: Mapping[str, object],
     context: str,
     view: str | None = None,
-    at: tuple[int, int] | None = None,
 ) -> WriteResult:
-    spec = _spec(session, record_type, context)
+    context, into = split_context(context)
+    spec = _spec(session, record_type, context, into)
     if "id" in fields:
         raise UsageError("a new record's `id` is assigned by pernocta: leave it out")
     project = session._load()  # pyright: ignore[reportPrivateUsage]
@@ -83,16 +95,35 @@ def create(
     key = new_id(_PREFIX[record_type], taken)  # pyright: ignore[reportArgumentType]
     record = _build(spec, {"id": key, **table})
     space = authoring.put(resolver.space, record_type, record)
+    if context != "model":
+        space = _placed_in_template(space, record_type, record, into)
     if record_type != "element" or context != "model":
-        if view is not None or at is not None:
-            raise UsageError("only elements of the model are placed in views")
+        if view is not None:
+            raise UsageError("only elements of the model are added to views")
         return _commit(session, project, context, space, created=[(record_type, key)])
-    # Placed in a view in the same write, whoever creates it (ADR 0021 §5).
+    # Added to a view in the same write, whoever creates it (ADR 0021 §5).
     from pernocta.api import viewing
 
-    space, placed_in = viewing.placed(session, project, space, key, view, at)
+    space, placed_in = viewing.placed(session, project, space, key, view)
     updated = [("view", placed_in)] if placed_in is not None else []
     return _commit(session, project, context, space, created=[(record_type, key)], updated=updated)
+
+
+def _placed_in_template(space: Model, record_type: str, record: Any, into: str | None) -> Model:
+    """A new record of the project's templates, in its template (ADR 0026 §2): a top-level
+    element or an instance in the one the context names, anything else in its top-level
+    element's."""
+    if record_type == "instance" or (record_type == "element" and record.parent is None):
+        if into is None:
+            raise UsageError(
+                f"a new top-level element or instance of the project's templates goes in a "
+                f"template: give the context as `{PROJECT}:<template>`"
+            )
+        return authoring.in_template(space, record.id, into)
+    found = space.template_name(record)
+    if into is not None and found != into:
+        raise UsageError(f"this {record_type} belongs to template {found}, not {into}")
+    return space
 
 
 def update(
@@ -179,25 +210,25 @@ def remove(session: Session, ref: str) -> WriteResult:
 def use_template(
     session: Session,
     template: str,
-    name: str,
-    parents: Iterable[str],
+    parent: str | None,
     assign: Mapping[str, str],
     copy: bool,
     context: str,
 ) -> WriteResult:
-    _spec(session, "element", context)
+    context, into = split_context(context)
+    _spec(session, "element", context, into)
+    if context != "model" and into is None:
+        raise UsageError(f"an instance in the project's templates goes in one: `{PROJECT}:<name>`")
     project = session._load()  # pyright: ignore[reportPrivateUsage]
-    root = session._resolve(project, template)  # pyright: ignore[reportPrivateUsage]
-    if root.context == "model" or root.record_type != "element":
-        raise UsageError(f"{template!r} isn't a template root: an element of a template context")
-    template_model = project.registry.templates[root.context].model
+    owner, name = _template_name(project, template)
+    template_model = project.registry.templates[owner].model
     resolver = _Resolver(session, project, context)
     assigned: dict[str, str] = {}
     for key, value in assign.items():
-        template_key = _template_part(session, project, template_model, root, key)
+        template_key = _template_part(session, project, template_model, owner, name, key)
         part = _record_type(template_key)
         assigned[template_key] = resolver.one(value, part, "assign")
-    parent_ids = frozenset(resolver.one(p, "element", "parents") for p in parents)
+    parent_id = None if parent is None else resolver.one(parent, "element", "parent")
     taken = _ids(project.project.model) | _ids(project.project.templates)
 
     def fresh(prefix: str) -> str:
@@ -206,33 +237,45 @@ def use_template(
         return key
 
     try:
-        instance = instances.instantiate(
+        written = instances.instantiate(
             resolver.space,
             template_model,
-            root.context,
-            root.id,
+            owner,
             name,
-            parent_ids,
+            parent_id,
             assigned,
             copy,
             fresh,
+            into,
         )
     except instances.InstanceError as error:
         raise UsageError(str(error)) from error
     # The new records' fields are checked as any created record's are.
     from pernocta.api.session import record_json
 
-    for record_type, key in instance.created:
-        record = _record(instance.model, Ref(key, record_type, context, None))
+    for record_type, key in written.created:
+        record = _record(written.model, Ref(key, record_type, context, None))
         _build(_spec(session, record_type, context), record_json(record_type, record))
     return _commit(
         session,
         project,
         context,
-        instance.model,
-        created=instance.created,
-        updated=instance.updated,
+        written.model,
+        created=written.created,
+        updated=written.updated,
     )
+
+
+def _template_name(project: ProjectResult, text: str) -> tuple[str, str]:
+    """A template, `<owner>:<name>` (ADR 0026 §2)."""
+    owner, separator, name = text.strip().partition(":")
+    context = project.registry.templates.get(owner) if separator else None
+    if context is None:
+        raise UnknownReference(text, "a template `<owner>:<name>`, from the project or a pack")
+    if name not in context.model.templates():
+        known = ", ".join(context.model.templates()) or "none"
+        raise UnknownReference(text, f"one of {owner}'s templates: {known}")
+    return owner, name
 
 
 def _record_type(key: str) -> str:
@@ -240,28 +283,36 @@ def _record_type(key: str) -> str:
 
 
 def _template_part(
-    session: Session, project: ProjectResult, template: Model, root: Ref, key: str
+    session: Session, project: ProjectResult, template: Model, owner: str, name: str, key: str
 ) -> str:
-    """A template record named by a template reference, a bare ID, or a path from the
-    template root: `caller`, `caller.part`, `caller:out` for a port."""
+    """A template record named by a template reference, a bare ID, or a path within the
+    template: `caller`, `caller.part`, `caller:out` for a port."""
     text = key.strip()
-    if ":" in text and _TEMPLATE_OF.fullmatch(text) and text.split(":")[0] == root.context:
-        return session._resolve(project, text).id  # pyright: ignore[reportPrivateUsage]
-    if re.fullmatch(r"[EPCepc]-[0-9A-Za-z]{8}", text):
-        return session._resolve(project, f"{root.context}:{text}").id  # pyright: ignore[reportPrivateUsage]
-    path, _, port_name = text.partition(":")
-    current = root.id
-    for step in path.split("."):
-        matches = [c for c in template.children(current) if template.elements[c].name == step]
-        if len(matches) != 1:
-            raise UnknownReference(key, f"one element {step!r} in the template {root.id}")
-        current = matches[0]
-    if not port_name:
-        return current
-    for port_id in template.ports_of(current):
-        if template.ports[port_id].name == port_name:
-            return port_id
-    raise UnknownReference(key, f"a port {port_name!r} in the template {root.id}")
+    if ":" in text and _TEMPLATE_OF.fullmatch(text) and text.split(":")[0] == owner:
+        found = session._resolve(project, text).id  # pyright: ignore[reportPrivateUsage]
+    elif re.fullmatch(r"[EPCepc]-[0-9A-Za-z]{8}", text):
+        found = session._resolve(project, f"{owner}:{text}").id  # pyright: ignore[reportPrivateUsage]
+    else:
+        path, _, port_name = text.partition(":")
+        current: str | None = None
+        for step in path.split("."):
+            matches = [
+                c
+                for c in template.children(current)
+                if template.elements[c].name == step
+                and template.template_name(template.elements[c]) == name
+            ]
+            if len(matches) != 1:
+                raise UnknownReference(key, f"one element {step!r} in the template {owner}:{name}")
+            current = matches[0]
+        assert current is not None
+        if not port_name:
+            return current
+        for port_id in template.ports_of(current):
+            if template.ports[port_id].name == port_name:
+                return port_id
+        raise UnknownReference(key, f"a port {port_name!r} in the template {owner}:{name}")
+    return found
 
 
 def _own(project: ProjectResult, target: Ref) -> None:
@@ -382,7 +433,7 @@ def _take(
 # ---- helpers
 
 
-def _spec(session: Session, record_type: str, context: str) -> RecordSpec:
+def _spec(session: Session, record_type: str, context: str, into: str | None = None) -> RecordSpec:
     from pernocta.api.session import SPECS
 
     if record_type in authoring.NAMED:
@@ -397,8 +448,15 @@ def _spec(session: Session, record_type: str, context: str) -> RecordSpec:
             f"records are written to the model or the project's templates ({PROJECT}), "
             f"not {context!r}: pernocta never writes pack files"
         )
+    if into is not None and context != PROJECT:
+        raise UsageError(f"only the project's templates have templates: {context}:{into}")
+    if into is not None and not is_snake_name(into):
+        raise UsageError(f"a template's name is snake_case, not {into!r}")
     if context == PROJECT:
-        return next(s for s in TEMPLATE_SPECS if s.type == record_type)
+        spec = next((s for s in TEMPLATE_SPECS if s.type == record_type), None)
+        if spec is None:
+            raise UsageError(f"{record_type}s belong to the model, not a template context")
+        return spec
     return SPECS[record_type]
 
 
@@ -415,6 +473,7 @@ def _ids(model: Model) -> set[str]:
         *model.ports,
         *model.connections,
         *model.invariants,
+        *model.instances,
         *model.views,
     }
 
@@ -463,11 +522,6 @@ class _Resolver:
                     self.one(v, wanted, name) if isinstance(v, str) else v
                     for v in cast(list[object], value)
                 ]
-        boxes = table.get("boxes")
-        if record_type == "view" and isinstance(boxes, list):
-            table["boxes"] = [
-                self._entry(b, "element", "element") for b in cast(list[object], boxes)
-            ]
         entries = table.get("templates")
         if isinstance(entries, list):
             table["templates"] = [self._template_entry(e) for e in cast(list[object], entries)]
@@ -499,7 +553,7 @@ class _Resolver:
         return value
 
     def _template_entry(self, value: object) -> object:
-        entry = self._entry(value, "root", "element")
+        entry = self._entry(value, "instance", "instance")
         if isinstance(entry, dict):
             entry = cast(dict[str, object], entry)
             of = entry.get("of")

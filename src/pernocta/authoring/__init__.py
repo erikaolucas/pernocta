@@ -21,6 +21,7 @@ STEMS = {
     "port": "ports",
     "connection": "connections",
     "invariant": "invariants",
+    "instance": "instances",
     "view": "views",
     "kind": "kinds",  # keyed by name: the project's own kinds and types
     "type": "types",
@@ -59,6 +60,12 @@ def put(model: Model, record_type: str, record: Any) -> Model:
     return replace(model, **{stem: records})
 
 
+def in_template(model: Model, key: str, template: str) -> Model:
+    """A template context with `key`, a new top-level element or instance, in `template`
+    (ADR 0026 §2). Every other record belongs to its top-level element's template."""
+    return replace(model, template_of={**model.template_of, key: template})
+
+
 def drop(model: Model, records: Iterable[tuple[str, str]]) -> Model:
     """The model without the given (record type, ID) records."""
     changed: dict[str, dict[str, Any]] = {}
@@ -91,8 +98,7 @@ def owned(model: Model, record_type: str, key: str) -> list[tuple[str, str]]:
 
 
 def out_of_views(model: Model, removed: set[str]) -> tuple[Model, list[str]]:
-    """The model with removed elements taken out of every view that names them: their
-    boxes and list entries. Their space stays empty (ADR 0022 §6, rule 3)."""
+    """The model with removed elements taken out of every view that names them."""
     changed: dict[str, View] = {}
     for view in sorted(model.views.values(), key=lambda v: v.id):
         if view.of in removed:
@@ -102,8 +108,6 @@ def out_of_views(model: Model, removed: set[str]) -> tuple[Model, list[str]]:
             elements=view.elements - removed,
             expanded=view.expanded - removed,
             hidden=view.hidden - removed,
-            instances=view.instances - removed,
-            boxes=frozenset(b for b in view.boxes if b.element not in removed),
         )
         if kept != view:
             changed[view.id] = kept
@@ -130,13 +134,13 @@ def referrers(model: Model, targets: set[str], owner: str | None = None) -> list
             found.append(Referrer(record_type, key, field, value))
 
     def entries(record_type: str, key: str, templates: frozenset[TemplateEntry]) -> None:
-        check(record_type, key, "templates", (e.root for e in templates if e.root is not None))
+        check(record_type, key, "templates", (e.instance for e in templates))
         if owner is not None:
             named = (e.of.partition(":")[2] for e in templates if e.of.startswith(f"{owner}:"))
             check(record_type, key, "templates", named)
 
     for e in model.elements.values():
-        check("element", e.id, "parents", e.parents)
+        check("element", e.id, "parent", [e.parent] if e.parent else [])
         entries("element", e.id, e.templates)
     for p in model.ports.values():
         check("port", p.id, "element", [p.element])
@@ -156,6 +160,4 @@ def referrers(model: Model, targets: set[str], owner: str | None = None) -> list
         check("view", v.id, "of", [v.of] if v.of else [])
         check("view", v.id, "expanded", v.expanded)
         check("view", v.id, "hidden", v.hidden)
-        check("view", v.id, "instances", v.instances)
-        check("view", v.id, "boxes", (b.element for b in v.boxes))
     return sorted(found, key=lambda r: (r.key, r.field, r.target))

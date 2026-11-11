@@ -20,7 +20,7 @@ from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.store import ModelStore, Severity
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
-SYNC, STORE_CALL = "E-4V92381F", "E-3MCS7Q1C"
+SYNC, STORE_CALL = "E-4V92381F", "T-3MCS7Q1C"
 DATABASE, CLI, USGS = "E-X83MCHW3", "E-C1T3GKQ2", "E-85SYEMAH"
 
 
@@ -85,17 +85,16 @@ def test_the_service_must_be_a_software_system(example: Path) -> None:
 def test_an_instance_missing_its_caller(example: Path) -> None:
     def forget(model: Model) -> Model:
         sync = model.elements[SYNC]
-        entries = frozenset(e for e in sync.templates if e.root != STORE_CALL)
-        parents = sync.parents - {STORE_CALL}
-        sync = dataclasses.replace(sync, templates=entries, parents=parents)
+        entries = frozenset(e for e in sync.templates if e.instance != STORE_CALL)
+        sync = dataclasses.replace(sync, templates=entries)
         return dataclasses.replace(model, elements={**model.elements, SYNC: sync})
 
     result = _load(example, forget)
     [missing] = [f for f in result.findings if f.code == "M2"]
     assert missing.severity is Severity.WARNING
     assert missing.message == (
-        "instance of element call (custom:E-6Q2CA7KW) is incomplete: no image of element "
-        "caller (custom:E-6Q2CA7KX)"
+        "instance of template custom:call is incomplete: no image of element caller "
+        "(custom:E-6Q2CA7KX)"
     )
 
 

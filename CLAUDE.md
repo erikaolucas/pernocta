@@ -5,8 +5,10 @@
 **pernocta** (working name) is an LLM-assisted development tool that lets developers and
 agents work on a codebase through three linked layers: **requirements** (intent),
 **structure** (architecture elements and relations), and **code**. The primary
-interface is an MCP server; a CLI and a local web app (the GUI, [ADR 0007](docs/decisions/0007-browser-first-frontend.md))
-are clients of the same core API, and editors such as VS Code embed the web app.
+interface is an MCP server; the CLI is a client of the same core API. Diagrams are exported
+to LikeC4 and Mermaid ([ADR 0027](docs/decisions/0027-exported-diagrams-gui-paused.md)); a
+local web app embedded by editors ([ADR 0007](docs/decisions/0007-browser-first-frontend.md))
+is paused until the agent-facing work has usage behind it.
 
 Status: core implementation, slice 1 done: the data model and TOML store; type expressions
 and set domains; packs, registry and core vocabulary; kinds, templates, graded checks and
@@ -18,8 +20,15 @@ Slice 2 is in progress: quakelog modelled forward with pernocta. Done: `lifecycl
 §4.9–§4.10: `element`, `port`, `link`, `unlink`, `invariant`, `template use`), reading
 code with Tree-sitter (ADR 0020, `pernocta pack fetch`), and the Python pack
 (`packs/python/`) with drift findings D1, D4, D8, D9, and `pernocta pack install`.
-Next: phase 3, the GUI ([docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md)): slice 3
-(views, layout, caching, change notifications, the UI server), then slice 4 (the web app).
+Phase 3's caching, change notifications and kinds in the API are done and kept; its GUI
+(layout, scenes, UI server, web app) was built, then paused and deleted on 2026-11-10
+(ADR 0027; last in commit `5f0910e`). Record-format revisions 13 and 14 are done: containment
+is a tree, template instances are `T-` records, and views keep no positions (ADRs 0026,
+0027). Next, in order (ADRs 0026–0031, accepted 2026-11-10): the MCP server and pernocta
+modelling itself (ADR 0028); structural diffs (ADR 0029); Python and TypeScript with import
+edges, D2, D3, the `requires` kind, the CI gate and guided onboarding (ADR 0030); the LikeC4
+and Mermaid exporters (ADR 0027); and, throughout, the friction log and measurement
+([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
@@ -28,9 +37,8 @@ and `uv run ruff format`; `uv run pernocta` runs the CLI. After changing record
 specifications, regenerate the schemas with
 `uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`. After changing API results,
 regenerate theirs with `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
-The web app (`web/`, ADR 0024): `npm ci`, then `npm run check`, `npm test` and `npm run e2e`
-(Playwright, against `pernocta serve`); `npm run dev` proxies the API to `pernocta serve`
-on port 8081.
+At the end of every slice step or modelling session, add an entry to
+[docs/friction-log.md](docs/friction-log.md) (ADR 0031).
 
 ## Read first
 
@@ -45,7 +53,8 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - [docs/FOUNDING.md](docs/FOUNDING.md): purpose, the three layers, principles, non-goals
 - [docs/phases/phase-1-format-design.md](docs/phases/phase-1-format-design.md): file formats, ADRs, hand modelling
 - [docs/phases/phase-2-engine-cli-mcp.md](docs/phases/phase-2-engine-cli-mcp.md): core engine, CLI, MCP server, guided integration
-- [docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md): the GUI: views, layout, the UI server (slice 3) and the web app (slice 4)
+- [docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md): the GUI, paused by ADR 0027 and kept as history
+- [docs/friction-log.md](docs/friction-log.md): dated entries on what using pernocta was like; the input to every new ADR (ADR 0031)
 - [docs/test-repos.md](docs/test-repos.md): how test repositories are chosen and used
 - `docs/decisions/`: ADRs, named `NNNN-short-title.md`
 - `docs/spec/`: format specification and JSON Schemas (Phase 1 output):
@@ -84,7 +93,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
 - Files in the repo are the source of truth; SQLite is a disposable working store, and
   provenance lives in git commit trailers ([ADR 0001](docs/decisions/0001-source-of-truth.md)).
-- IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` (invariant) plus 8 Crockford base32 characters
+- IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` (invariant)/`T-` (template instance) plus 8 Crockford base32 characters
   ([ADR 0003](docs/decisions/0003-ids.md)). Bindings are `path:<glob>` or
   `<domain>:<symbol>`, with a pack domain that declares the `binding` capability ([ADR 0004](docs/decisions/0004-bindings.md)). Everything
   lives under `pernocta/` ([ADR 0005](docs/decisions/0005-directory-layout.md)).
@@ -92,8 +101,8 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   elements ([ADR 0011](docs/decisions/0011-type-sources.md)). Registry names put the owner
   first (`python.call`).
 - Ports are one-way and single-typed; parents wrap their children, expose their ports and
-  don't bind to code ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)). An
-  element may have several parents ([ADR 0017](docs/decisions/0017-templates.md)).
+  don't bind to code ([ADR 0013](docs/decisions/0013-ports-parents-isolation.md)).
+  Containment is a tree: one `parent` per element ([ADR 0026](docs/decisions/0026-tree-model-and-instance-records.md)).
 - Kinds form one restricted type system: names in hierarchies (`refines`, `includes`),
   values as intervals of sets. Elements, ports and connections have `kinds`, each connection kind a
   graph; an output's `affected_by.<kind>` lists exactly the inputs a path of that kind comes
@@ -103,10 +112,18 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   ([ADR 0016](docs/decisions/0016-connections-describe-themselves.md)).
 - Templates replace protocols ([ADR 0017](docs/decisions/0017-templates.md)): ordinary
   elements, ports, connections and invariants in a template context (a pack's
-  `templates/`, or `pernocta/templates/`). A record follows a template through
-  `templates = [{ of = "<owner>:<ID>", root = "E-…" }]`, and conforms when each of its
+  `templates/`, or `pernocta/templates/`), one directory per template. An instance is a
+  `T-` record, not an element; a record follows a template through
+  `templates = [{ of = "<owner>:<ID>", instance = "T-…" }]`, the instance naming its
+  template as `<owner>:<name>` ([ADR 0026](docs/decisions/0026-tree-model-and-instance-records.md)), and conforms when each of its
   intervals lies within its template's. Kinds within a bound use closed-world inclusion:
-  `must` is the meaning a thing has at least, `may` at most. A template's root may mark its instances
-  `transient`, so views don't draw their roots ([ADR 0025](docs/decisions/0025-transient-instances.md)).
-- Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, Mermaid,
+  `must` is the meaning a thing has at least, `may` at most.
+- The core connection kinds are `trigger`, `data` and, once ADR 0030 is implemented,
+  `requires` (a static dependency, for which imports are the evidence; [ADR 0030](docs/decisions/0030-two-languages-import-edges-ci-gate.md)).
+- Pernocta focuses on two languages, Python and TypeScript, while the core stays
+  language-agnostic (ADR 0030).
+- Measure before adding: every feature ADR says what it measures, and no new semantics
+  without a friction-log entry that asks for it; a model's ceremony budget is 3 to 15
+  records per thousand lines of bound code ([ADR 0031](docs/decisions/0031-measurement-before-features.md)).
+- Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, LikeC4, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.

@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-10-27, project owner). The GUI is planned in
 [phase 3](../phases/phase-3-gui.md), which also settles the items "to evaluate" below.
+**Paused** by [ADR 0027](0027-exported-diagrams-gui-paused.md) (2026-11-10): diagrams are exported to LikeC4 and Mermaid, and the GUI's code is deleted. This ADR remains the intended direction when a GUI resumes; layout will then be adopted, not built.
 **Amends:** [FOUNDING.md §4](../FOUNDING.md#4-non-goals) ("Not an editor.
 The GUI ships as a VS Code extension, not as a fork or a new IDE"), and the VS Code
 extension mention in [CLAUDE.md](../../CLAUDE.md).

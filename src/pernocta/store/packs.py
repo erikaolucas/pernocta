@@ -2,8 +2,8 @@
 
 A pack's record files sit at its root (`kinds.toml`, `types.toml`, `domains.toml`). They
 are parsed with the pack's ID as owner, so every name they define must be in the pack's
-namespace. Its templates, if any, are a template context in `templates/` (ADR 0017 §1):
-element, port, connection and invariant files, referenced as `<pack>:<ID>`.
+namespace. Its templates, if any, are a template context in `templates/`, one directory per
+template (ADR 0017 §1, ADR 0026 §2), referenced as `<pack>:<name>` and `<pack>:<ID>`.
 
 Which packs a project uses, and where they are found, is resolution's job (slice 1 step
 3f); this module loads one directory it is given.
@@ -20,16 +20,17 @@ from typing import Any, cast
 from pernocta import files
 from pernocta.model.model import Model
 from pernocta.model.records import DomainDef, Kind, TypeDef
+from pernocta.store import templates as template_files
 from pernocta.store.files import PACK_HEADER, ParsedRecord, emit_file, index_records, parse_file
 from pernocta.store.icons import icon_findings
 from pernocta.store.integrity import integrity_findings
 from pernocta.store.manifest import MANIFEST, PackManifest, load_manifest
 from pernocta.store.problems import Finding, LoadError, Location, Problem, Severity
-from pernocta.store.specs import KIND, MODEL_SPECS, PACK_SPECS, RETIRED_STEMS, TEMPLATE_SPECS
+from pernocta.store.specs import KIND, MODEL_SPECS, PACK_SPECS, RETIRED_STEMS
 
 PACK_FILES = {spec.stem: spec for spec in PACK_SPECS}
 MODEL_ONLY = {spec.stem: spec for spec in MODEL_SPECS if spec.stem not in PACK_FILES}
-TEMPLATE_FILES = {spec.stem: spec for spec in TEMPLATE_SPECS}
+TEMPLATE_FILES = template_files.TEMPLATE_FILES
 CODE_DIR = "code"
 TEMPLATE_DIR = "templates"
 
@@ -63,7 +64,9 @@ def load_pack(root: Path) -> PackLoadResult:
     display = Path(manifest.id, manifest.version)
     problems: list[Problem] = []
     texts = _read_pack_files(root, display, manifest, problems)
-    template_texts = _read_template_files(root, display, problems)
+    template_texts = template_files.read_texts(
+        root / TEMPLATE_DIR, display / TEMPLATE_DIR, problems
+    )
 
     parsed: dict[str, list[ParsedRecord]] = defaultdict(list)
     for stem, text in texts.items():
@@ -72,14 +75,8 @@ def load_pack(root: Path) -> PackLoadResult:
         parsed[spec.type].extend(records)
         problems.extend(file_problems)
     indexed = index_records(PACK_SPECS, parsed, problems)
-    template_parsed: dict[str, list[ParsedRecord]] = defaultdict(list)
-    for stem, text in template_texts.items():
-        spec = TEMPLATE_FILES[stem]
-        where = display / TEMPLATE_DIR / f"{stem}.toml"
-        records, file_problems = parse_file(spec, text, where, manifest.id)
-        template_parsed[spec.type].extend(records)
-        problems.extend(file_problems)
-    template_indexed = index_records(TEMPLATE_SPECS, template_parsed, problems)
+    template_indexed = template_files.index_texts(template_texts, problems, manifest.id)
+    templates = template_files.context(template_indexed, problems)
     if problems:
         raise LoadError(problems)
 
@@ -91,7 +88,7 @@ def load_pack(root: Path) -> PackLoadResult:
         types=collections["types"],
         domains=collections["domains"],
         locations=indexed.locations,
-        templates=Model(**template_indexed.collections),  # pyright: ignore[reportArgumentType] (record stems only)
+        templates=templates,
         template_locations=template_indexed.locations,
     )
     findings = icon_findings(
@@ -143,25 +140,7 @@ def _read_pack_files(
     return texts
 
 
-def _read_template_files(root: Path, display: Path, problems: list[Problem]) -> dict[str, str]:
-    """The pack's template files by stem, from `templates/`."""
-    texts: dict[str, str] = {}
-    directory = root / TEMPLATE_DIR
-    if not files.is_dir(directory):
-        return texts
-    for entry in files.iterdir(directory):
-        where = Location(file=display / TEMPLATE_DIR / entry.name)
-        if not (files.is_file(entry) and entry.suffix == ".toml" and entry.stem in TEMPLATE_FILES):
-            problems.append(Problem(where, "unknown template file"))
-            continue
-        try:
-            texts[entry.stem] = files.read_bytes(entry).decode("utf-8")
-        except UnicodeDecodeError:
-            problems.append(Problem(where, "not UTF-8"))
-    return texts
-
-
-def _template_findings(pack: Pack, texts: Mapping[str, str]) -> list[Finding]:
+def _template_findings(pack: Pack, texts: Mapping[Path, str]) -> list[Finding]:
     """Definite errors inside the pack's templates (ADR 0017 §1), and S1 for template files
     that differ from canonical form."""
     by_id = {key: location for (_, key), location in pack.template_locations.items()}
@@ -172,16 +151,15 @@ def _template_findings(pack: Pack, texts: Mapping[str, str]) -> list[Finding]:
         )
         if finding.severity is Severity.ERROR
     ]
-    for stem, text in sorted(texts.items()):
-        spec = TEMPLATE_FILES[stem]
-        records: list[Any] = list(getattr(pack.templates, stem).values())
-        if text != emit_file(spec, records, PACK_HEADER):
+    rendered = template_files.render(pack.templates, pack.display / TEMPLATE_DIR, PACK_HEADER)
+    for path, text in sorted(texts.items()):
+        if text != rendered.get(path):
             findings.append(
                 Finding(
                     "S1",
                     Severity.INFO,
                     "not in canonical form (pernocta doesn't rewrite pack files)",
-                    Location(file=pack.display / TEMPLATE_DIR / f"{stem}.toml"),
+                    Location(file=path),
                 )
             )
     return findings

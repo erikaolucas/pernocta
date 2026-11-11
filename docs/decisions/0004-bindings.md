@@ -5,6 +5,7 @@
 [ADR 0014](0014-packs.md): a binding scheme is a pack's domain that declares the `binding`
 capability. Amended by [ADR 0020](0020-reading-code.md): the core holds Tree-sitter and SCIP
 support, which language packs use; the binding operations are listed there (§2).
+Amended by [ADR 0030](0030-two-languages-import-edges-ci-gate.md): the TypeScript binding form `typescript:<module path>[#<export>[.<member>]]`.
 
 ## Context
 

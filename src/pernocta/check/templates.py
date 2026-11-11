@@ -2,9 +2,10 @@
 
 | Code | Finding |
 |---|---|
-| D7 | (also) a template reference to a record nothing defines |
-| M1 | A broken mapping (error): an entry naming the wrong `root`, an image in the wrong |
-|    | place, or two images of one template record in one instance |
+| D7 | (also) a template or template record nothing defines |
+| M1 | A broken mapping (error): an entry whose record isn't part of its instance's |
+|    | template, an image in the wrong place, or two images of one template record in one |
+|    | instance |
 | M2 | An incomplete instance: template records with no image (warning) |
 | M3 | A template that follows itself, directly or through other templates (error) |
 | G5 | An image's kinds outside its template's |
@@ -15,8 +16,9 @@
 | G9 | A connection's type against its producing and consuming ports' types |
 
 Every record that follows a template names, in its own `templates` entry, the template
-record it is an image of and its instance's root, so the mapping is checked entry by entry:
-grouped by root and template record, counted, placed, and compared. Nothing is inferred.
+record it is an image of and its instance, a `T-` record naming the template (ADR 0026 §2).
+So the mapping is checked entry by entry: grouped by instance and template record, counted,
+placed, and compared. Nothing is inferred.
 
 Conformance is containment (ADR 0017 §3): everything an image allows, its template allows.
 Graded as in partial-knowledge §5: a definite problem is an error, a possible one a warning,
@@ -34,11 +36,11 @@ from pernocta.model.model import Model
 from pernocta.model.records import (
     Connection,
     Element,
+    Instance,
     Interval,
     Invariant,
     NameSet,
     Port,
-    TemplateEntry,
 )
 from pernocta.registry import Registry
 from pernocta.registry.registry import TemplateContext, TemplateRecord
@@ -85,10 +87,6 @@ def _lookup(model: Model, record_type: str, key: str) -> TemplateRecord | None:
         "invariant": dict(model.invariants),
     }
     return table[record_type].get(key)
-
-
-def _refs(invariant: Invariant) -> frozenset[str]:
-    return invariant.from_refs | invariant.to_refs | invariant.within | invariant.unless_through
 
 
 def _shown(interval: Interval) -> str:
@@ -149,29 +147,19 @@ class _Checker:
             return f"{whose} no {record_type} {key}"
         return context, record_type, record
 
-    def _roots(self, model: Model, record_type: str, record: TemplateRecord) -> frozenset[str]:
-        """The template roots a record belongs to: its elements' top-level ancestors."""
-        match record:
-            case Element():
-                owners = {record.id}
-            case Port():
-                owners = {record.element}
-            case Connection():
-                ports = (model.ports.get(record.from_port), model.ports.get(record.to_port))
-                owners = {p.element for p in ports if p is not None}
-            case Invariant():
-                owners = {
-                    ref if ref.startswith("E-") else model.ports[ref].element
-                    for ref in _refs(record)
-                    if ref in model.elements or ref in model.ports
-                }
-        found: set[str] = set()
-        for owner in owners:
-            for candidate in (owner, *model.ancestors(owner)):
-                element = model.elements.get(candidate)
-                if element is not None and not element.parents:
-                    found.add(candidate)
-        return frozenset(found)
+    def _template(self, reference: str) -> tuple[TemplateContext, str] | str | None:
+        """The template `<owner>:<name>` names, a reason it names none, or None when it can't
+        be known (its pack isn't available)."""
+        owner, _, name = reference.partition(":")
+        context = self.registry.templates.get(owner)
+        if context is None:
+            if owner in self.registry.unavailable:
+                return None
+            return f"template {reference} is unknown: no pack {owner!r} is listed in `[packs]`"
+        if name not in context.model.templates():
+            whose = "the project's templates have" if owner == PROJECT else f"pack {owner} has"
+            return f"{whose} no template {name}"
+        return context, name
 
     def _describe(self, context: TemplateContext, record_type: str, key: str) -> str:
         record = _lookup(context.model, record_type, key)
@@ -190,9 +178,17 @@ class _Checker:
 
     def _mapping(self, space: _Space) -> None:
         images: defaultdict[tuple[str, str], list[tuple[str, TemplateRecord]]] = defaultdict(list)
-        instances: list[tuple[Element, TemplateContext, str]] = []
+        templates: dict[str, tuple[TemplateContext, str]] = {}
+        for key in sorted(space.model.instances):
+            instance = space.model.instances[key]
+            found = self._template(instance.template)
+            if isinstance(found, str):
+                where = self._where(space, "instance", key, "template")
+                self._add(space, "D7", Severity.ERROR, found, where)
+            elif found is not None:
+                templates[key] = found
         for record_type, record in _records(space.model):
-            for entry in sorted(record.templates, key=lambda e: (e.of, e.root or "")):
+            for entry in sorted(record.templates, key=lambda e: (e.of, e.instance)):
                 where = self._where(space, record_type, record.id, "templates")
                 found = self._resolve(entry.of)
                 if found is None:
@@ -200,78 +196,46 @@ class _Checker:
                 if isinstance(found, str):
                     self._add(space, "D7", Severity.ERROR, found, where)
                     continue
+                if entry.instance not in templates:
+                    continue  # a missing instance (D7) or an unknown template, reported above
                 context, _, template = found
-                is_root = isinstance(template, Element) and not template.parents
-                if entry.root is None:
-                    if is_root and isinstance(record, Element):
-                        instances.append((record, context, template.id))
-                    else:
-                        self._add(
-                            space,
-                            "M1",
-                            Severity.ERROR,
-                            f"follows {entry.of}, a part of a template, so its entry names "
-                            "its instance's `root`",
-                            where,
-                        )
-                    continue
-                if is_root:
+                wanted, name = templates[entry.instance]
+                part_of = context.model.template_name(template)
+                if context.owner != wanted.owner or part_of != name:
                     self._add(
                         space,
                         "M1",
                         Severity.ERROR,
-                        f"follows the template root {entry.of}, so it is an instance root: its "
-                        "entry names no `root`",
+                        f"follows {entry.of}, which is part of template "
+                        f"{context.owner}:{part_of}, but its instance {entry.instance} follows "
+                        f"{wanted.owner}:{name}",
                         where,
                     )
                     continue
-                root = space.model.elements.get(entry.root)
-                if root is None:
-                    continue  # a broken reference, reported when loading
-                roots = self._roots(context.model, record_type, template)
-                if not any(TemplateEntry(f"{context.owner}:{r}") in root.templates for r in roots):
-                    self._add(
-                        space,
-                        "M1",
-                        Severity.ERROR,
-                        f"names {entry.root} as the root of its instance of {entry.of}, but "
-                        f"{entry.root} is no instance of that template",
-                        where,
-                    )
-                    continue
-                images[entry.root, entry.of].append((record_type, record))
-        for root, context, template_root in instances:
-            self._instance(space, root, context, template_root, images)
+                images[entry.instance, entry.of].append((record_type, record))
+        for key, (context, name) in sorted(templates.items()):
+            self._instance(space, space.model.instances[key], context, name, images)
 
     def _instance(
         self,
         space: _Space,
-        root: Element,
+        instance: Instance,
         context: TemplateContext,
-        template_root: str,
+        name: str,
         images: dict[tuple[str, str], list[tuple[str, TemplateRecord]]],
     ) -> None:
         """One instance: an image of each template record, in its place, conforming."""
         tm = context.model
-        elements = {template_root, *tm.descendants(template_root)}
-        ports = {p for e in elements for p in tm.ports_of(e)}
-        parts: list[tuple[str, str]] = [("element", e) for e in sorted(elements - {template_root})]
-        parts += [("port", p) for p in sorted(ports)]
-        parts += [
-            ("connection", c.id)
-            for c in sorted(tm.connections.values(), key=lambda c: c.id)
-            if c.from_port in ports and c.to_port in ports
+        parts = [
+            (record_type, record.id)
+            for record_type, record in _records(tm)
+            if tm.template_name(record) == name
         ]
-        parts += [
-            ("invariant", i.id)
-            for i in sorted(tm.invariants.values(), key=lambda i: i.id)
-            if _refs(i) <= elements | ports
-        ]
-        mapped: dict[str, str] = {template_root: root.id}
+        mapped: dict[str, str] = {}
         placed: list[tuple[str, TemplateRecord, TemplateRecord]] = []
         missing: list[str] = []
         for record_type, key in parts:
-            found = images.get((root.id, f"{context.owner}:{key}"), [])
+            found = images.get((instance.id, f"{context.owner}:{key}"), [])
             template = _lookup(tm, record_type, key)
             assert template is not None
             if not found:
@@ -285,7 +249,7 @@ class _Checker:
                         "M1",
                         Severity.ERROR,
                         f"is a second image of {self._describe(context, record_type, key)} in "
-                        f"instance {root.id}, after {first}",
+                        f"instance {instance.id}, after {first}",
                         self._where(space, record_type, other.id, "templates"),
                     )
                 continue
@@ -296,15 +260,15 @@ class _Checker:
                 space,
                 "M2",
                 Severity.WARNING,
-                f"instance of {self._describe(context, 'element', template_root)} is incomplete:"
-                f" no image of {', '.join(missing)}",
-                self._where(space, "element", root.id, "templates"),
+                f"instance of template {instance.template} is incomplete: no image of "
+                f"{', '.join(missing)}",
+                self._where(space, "instance", instance.id, "template"),
             )
         for record_type, template, image in placed:
             where = self._where(space, record_type, image.id, "templates")
             described = self._describe(context, record_type, template.id)
             self._placement(space, context, template, image, mapped, described, where)
-            self._conformance(space, context, template, image, mapped, described, root.id)
+            self._conformance(space, context, template, image, mapped, described, instance.id)
 
     def _placement(
         self,
@@ -320,11 +284,9 @@ class _Checker:
         problems: list[str] = []
         match template, image:
             case Element(), Element():
-                parents = [p for p in template.parents if p in context.model.elements]
-                wanted = {mapped[p] for p in parents if p in mapped}
-                if len(wanted) == len(parents) and not wanted & image.parents:
-                    inside = ", ".join(sorted(wanted))
-                    problems.append(f"isn't inside {inside}, the image of its template's parent")
+                wanted = None if template.parent is None else mapped.get(template.parent)
+                if wanted is not None and image.parent != wanted:
+                    problems.append(f"isn't inside {wanted}, the image of its template's parent")
             case Port(), Port():
                 owner = mapped.get(template.element)
                 if owner is not None and image.element != owner:
@@ -360,7 +322,7 @@ class _Checker:
         image: TemplateRecord,
         mapped: dict[str, str],
         described: str,
-        root: str,
+        instance: str,
     ) -> None:
         match template, image:
             case Element(), Element():
@@ -378,7 +340,7 @@ class _Checker:
                     space, self.connection_kinds, template.kinds, image.kinds, described, where
                 )
                 self._types(space, context, template.type, image.type, described, where)
-                self._affected(space, context, template, image, mapped, described, root)
+                self._affected(space, context, template, image, mapped, described, instance)
             case Connection(), Connection():
                 where = space.locate("connection", image.id)
                 self._kinds(
@@ -468,7 +430,7 @@ class _Checker:
         image: Port,
         mapped: dict[str, str],
         described: str,
-        root: str,
+        instance: str,
     ) -> None:
         """G7: what affects the image's output lies within what may affect its template's,
         the template's `unmodelled` admitting inputs that image nothing here (ADR 0017 §5).
@@ -501,7 +463,7 @@ class _Checker:
                     "G7",
                     Severity.ERROR,
                     f"is affected along kind {kind!r} by {', '.join(sorted(definite))}, which "
-                    f"{described} doesn't allow (instance {root})",
+                    f"{described} doesn't allow (instance {instance})",
                     where,
                 )
             elif possible:
@@ -510,7 +472,7 @@ class _Checker:
                     "G7",
                     Severity.WARNING,
                     f"may be affected along kind {kind!r} by {', '.join(sorted(possible))}, "
-                    f"which {described} doesn't allow (instance {root})",
+                    f"which {described} doesn't allow (instance {instance})",
                     where,
                 )
 
@@ -641,20 +603,21 @@ class _Checker:
             if not space.definite_only:
                 continue  # the model's records are never parts of templates
             for record_type, record in _records(space.model):
-                sources = {(space.owner, r) for r in self._roots(space.model, record_type, record)}
+                source_name = space.model.template_name(record)
+                if source_name is None:
+                    continue
+                source = (space.owner, source_name)
                 for entry in sorted(record.templates, key=lambda e: e.of):
                     found = self._resolve(entry.of)
                     if found is None or isinstance(found, str):
                         continue
-                    context, target_type, template = found
-                    targets = {
-                        (context.owner, r)
-                        for r in self._roots(context.model, target_type, template)
-                    }
-                    for source in sources:
-                        for target in targets:
-                            edges[source].add(target)
-                            first.setdefault((source, target), (space, record_type, record.id))
+                    context, _, template = found
+                    target_name = context.model.template_name(template)
+                    if target_name is None:
+                        continue
+                    target = (context.owner, target_name)
+                    edges[source].add(target)
+                    first.setdefault((source, target), (space, record_type, record.id))
         reported: set[tuple[str, str]] = set()
         for node in sorted(edges):
             if node in reported:

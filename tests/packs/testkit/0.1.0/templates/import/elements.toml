@@ -1,0 +1,11 @@
+# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+
+[[element]]
+id = "E-TKM00001"
+kinds = { must = ["testkit.component"] }
+name = "exporter"
+
+[[element]]
+id = "E-TKM00002"
+kinds = { must = ["testkit.component"] }
+name = "importer"

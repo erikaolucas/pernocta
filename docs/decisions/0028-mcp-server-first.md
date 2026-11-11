@@ -1,0 +1,109 @@
+# ADR 0028: The MCP server is the next deliverable, and pernocta models itself
+
+**Status:** accepted (2026-11-10, project owner, who set the priority on 2026-10-30).
+**Amends:** [phase 2](../phases/phase-2-engine-cli-mcp.md) (its MCP milestone M2.3 moves
+first); [phase 3](../phases/phase-3-gui.md) (the MCP server no longer waits for the GUI);
+core-architecture §6a (the slice order).
+
+## Context
+
+FOUNDING P6: the API is the product and the MCP server is the primary interface. FOUNDING
+§1: the purpose is a developer and an agent seeing, discussing and changing a codebase at
+the level of intent and structure. Three weeks in, the core API (version 0) has sessions,
+`get`, `list`, `check`, `create`, `update`, `remove`, `use_template`, `new_requirement`,
+revisions and watching, and no agent can call any of it. Phase 3 placed the MCP server
+after the GUI; [ADR 0027](0027-exported-diagrams-gui-paused.md) pauses the GUI.
+
+pernocta's own repository, about 19,000 lines of Python written largely by an agent, has
+no `pernocta/` directory. Phase 2 planned dogfooding "from week 6". The project is past
+that, and dogfooding is the cheapest usage data there is.
+
+## Decision
+
+### 1. `pernocta mcp` ships next
+
+- **Transport:** stdio, using the official Python MCP SDK (`mcp`, P4). One long-lived
+  session per server process, with the cache and revisions of phase 3 steps 3b and 3c.
+- **Tool count stays small.** Agents choose worse from long tool lists. Each tool is one API
+  operation, with the API's JSON and an output schema generated from the result types
+  (`pernocta.api.schemas`), so MCP output schemas cannot drift from the API.
+
+| Tool | API operation | Notes |
+|---|---|---|
+| `get` | `get` | Any reference, with neighbourhood depth |
+| `list` | `list` | With a text filter over names, titles and descriptions; a full-text `search` waits for the working store |
+| `check` | `check` | Findings, filtered as the CLI filters |
+| `context_for_change` | new, api.md §4.16 | See §2 |
+| `diff` | [ADR 0029](0029-structural-diffs.md) | Between two states, or for a proposal |
+| `apply` | [ADR 0029](0029-structural-diffs.md) | A batch of `create`, `update`, `remove` and `use_template` |
+| `create`, `update`, `remove`, `use_template`, `new_requirement` | the same | Single writes, for small changes |
+| `export` | [ADR 0027](0027-exported-diagrams-gui-paused.md) | LikeC4 or Mermaid text, for the agent to show or commit |
+
+- **Resources** are api.md §5 as written: `pernocta://element/{id}`, `requirement`, `view`,
+  `kind`, `type`, `icon`. Resource subscriptions are revisions (3c) turned into
+  resource-updated notifications.
+- **Prompts:** `scope_change` (gather context for one element, then edit code within it),
+  `review_drift` (walk the findings, propose fixes for a person to accept) and
+  `propose_structure` (draft a structural change as a proposal for approval, ADR 0029).
+- **Writes carry the actor** the API already takes: `agent:<client>/<model>` from the MCP
+  client's identification where it gives one, else `agent:unknown`. Elements an agent
+  creates default to `lifecycle_status = "proposed"` (ADR 0019). The deferred acceptance
+  procedure stays deferred (decision of 2026-10-27): git records who committed.
+
+### 2. `context_for_change`
+
+The operation phase 2 called the core of the forward workflow. For an element, a
+requirement or a view, in one result bounded in size:
+
+- the record, rendered for reading: name, path, kinds, description, lifecycle;
+- its ports and connections, each with the neighbour at the other end and that
+  neighbour's exposed ports;
+- the requirements it satisfies, with their sections rendered as text, as acceptance
+  criteria; later the tests that verify them ([ADR 0032](0032-tests-verify.md));
+- its bound code as locations with ranges, and the files that code lives in;
+- the invariants whose graphs it takes part in, stated in words ("nothing reaches
+  `vault.secrets` except through `vault.unlock`");
+- the open findings on it and on its connections;
+- for a requirement: the elements that satisfy it and everything above for each.
+
+The result says what was left out when the bound was hit, and how to ask for it.
+
+### 3. Registration
+
+`pernocta init` gains `--mcp`, which writes `.mcp.json` for Claude Code and a short
+snippet for `CLAUDE.md` or `AGENTS.md` saying what the tools are for and when to call
+`check` and `diff`. It follows P5: detect existing files, show what would be written,
+dry run by default in non-interactive use, no source edits. The full integration runner
+stays deferred until a second integration needs it (ADR 0030's workflow is written by the
+same `init`).
+
+### 4. pernocta models itself, from now on
+
+- The first commit after this ADR is accepted adds `pernocta/` to this repository: one
+  element per package under `src/pernocta/`, bound `python:pernocta.<package>`, under a
+  `core` element; the CLI and the MCP server as elements beside it; the packs as elements
+  of their own. Coarse is the point ([ADR 0031](0031-measurement-before-features.md) §2).
+- The rules this codebase already keeps informally become invariants as soon as
+  [ADR 0030](0030-two-languages-import-edges-ci-gate.md)'s import edges exist: `sets` does
+  not import `model`; nothing in the core imports a pack; `check` does not write.
+- FOUNDING principles become requirements as work touches them, not all at once.
+- Every slice from here is developed with the MCP server connected to the agent that
+  writes the code, and the friction log (ADR 0031) records what that was like.
+
+### 5. The agent evaluation follows dogfooding
+
+Phase 2's agent evaluation (a task set per repository, run with and without the server,
+comparing success, out-of-scope files touched and tokens) runs after one month of
+dogfooding, in December 2026, when the tool descriptions have been through real use.
+Running it earlier would measure the first draft of the tool descriptions.
+
+## Consequences
+
+- **Order of work:** this ADR, then ADR 0029 and ADR 0030 interleaved, with ADR 0031's
+  instruments alongside. ADR 0027's exporters come as soon as a proposal needs a picture.
+- **api.md:** §4.16 `context_for_change`; §8 "In MCP" written out: tools, resources,
+  prompts, the actor, and the error mapping.
+- **Dependency:** the `mcp` package.
+- **The long-lived process** that the UI server was going to be is the MCP server.
+- **Phase 2** resumes with M2.3 first; phase 3 is paused (ADR 0027).
+- **CLAUDE.md** status line and the "Next" entry change accordingly.

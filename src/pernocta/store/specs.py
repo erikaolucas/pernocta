@@ -14,10 +14,10 @@ from pernocta.model.records import (
     SHAPES,
     TOP,
     AttrDecl,
-    Box,
     Connection,
     DomainDef,
     Element,
+    Instance,
     Invariant,
     Kind,
     Phase,
@@ -113,22 +113,18 @@ def _template_ref(prefix: str) -> Text:
 def _templates(prefix: str) -> FieldSpec:
     entry = InlineRecord(
         TemplateEntry,
-        (FieldSpec("of", _template_ref(prefix), required=True), FieldSpec("root", _id("E"))),
+        (
+            FieldSpec("of", _template_ref(prefix), required=True),
+            FieldSpec("instance", _id("T"), required=True),
+        ),
         what="a template entry",
     )
     return FieldSpec("templates", SetOf(entry), default=frozenset[TemplateEntry]())
 
 
-BOX = InlineRecord(
-    Box,
-    (
-        FieldSpec("element", _id("E"), required=True),
-        FieldSpec("x", Integer(minimum=0), required=True),
-        FieldSpec("y", Integer(minimum=0), required=True),
-        FieldSpec("width", Integer(minimum=1), required=True),
-        FieldSpec("height", Integer(minimum=1), required=True),
-    ),
-    what="a view box",
+# `<owner>:<template name>`: a template, a directory of a template context (ADR 0026 §2).
+TEMPLATE_NAME = Text(
+    pattern=rf"{names.SNAKE_NAME}:{names.SNAKE_NAME}", what="a template `<owner>:<name>`"
 )
 
 
@@ -145,22 +141,6 @@ class RecordSpec:
     # Definitions in a registry namespace: the key must belong to the file's owner, the
     # project (`custom`) or a pack (ADR 0014 §3).
     owned: bool = False
-
-
-def _one_box_each(record: View) -> str | None:
-    seen: set[str] = set()
-    for box in sorted(record.boxes, key=lambda b: (b.element, b.x, b.y)):
-        if box.element in seen:
-            return f"a view has one box per element; {box.element} has several"
-        seen.add(box.element)
-    return None
-
-
-def _entries_have_roots(record: Port | Connection | Invariant) -> str | None:
-    """Only elements start instances, so every other image names its instance's root."""
-    if any(entry.root is None for entry in record.templates):
-        return "every `templates` entry here names its `root`: only elements are instance roots"
-    return None
 
 
 def _abstract_or_alias(record: TypeDef) -> str | None:
@@ -194,7 +174,7 @@ ELEMENT = RecordSpec(
         FieldSpec("id", _id("E"), required=True),
         FieldSpec("kinds", ELEMENT_KINDS, default=ANY_NAMES),
         FieldSpec("name", SNAKE, required=True),
-        FieldSpec("parents", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("parent", _id("E")),
         FieldSpec("lifecycle_status", Choice(*LIFECYCLE)),
         FieldSpec("language", REGISTRY),
         FieldSpec("language_version", VERSIONS, default=TOP),
@@ -203,7 +183,6 @@ ELEMENT = RecordSpec(
         FieldSpec("binds", SetOf(BINDING), default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
         _templates("E"),
-        FieldSpec("transient", Boolean()),
     ),
     dotted=(ATTRS,),
 )
@@ -229,7 +208,6 @@ PORT = RecordSpec(
         ),
         ATTRS,
     ),
-    validate=_entries_have_roots,
 )
 
 CONNECTION = RecordSpec(
@@ -248,7 +226,18 @@ CONNECTION = RecordSpec(
         _templates("C"),
     ),
     dotted=(ATTRS,),
-    validate=_entries_have_roots,
+)
+
+INSTANCE = RecordSpec(
+    type="instance",
+    stem="instances",
+    cls=Instance,
+    key="id",
+    id_prefix="T",
+    fields=(
+        FieldSpec("id", _id("T"), required=True),
+        FieldSpec("template", TEMPLATE_NAME, required=True),
+    ),
 )
 
 VIEW = RecordSpec(
@@ -266,10 +255,7 @@ VIEW = RecordSpec(
         FieldSpec("elements", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("expanded", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("hidden", SetOf(_id("E")), default=frozenset[str]()),
-        FieldSpec("instances", SetOf(_id("E")), default=frozenset[str]()),
-        FieldSpec("boxes", SetOf(BOX), default=frozenset[Box]()),
     ),
-    validate=_one_box_each,
 )
 
 KIND = RecordSpec(
@@ -332,8 +318,6 @@ DOMAIN = RecordSpec(
 
 
 def _shape_fields(record: Invariant) -> str | None:
-    if (message := _entries_have_roots(record)) is not None:
-        return message
     if record.shape == "no_path" and (not record.from_refs or not record.to_refs or record.within):
         return "a `no_path` invariant has `from` and `to`, and no `within`"
     if record.shape == "no_cycle" and (not record.within or record.from_refs or record.to_refs):
@@ -371,11 +355,21 @@ def _no_binds(record: Element) -> str | None:
 
 # What a project's `model/` holds, what a template context holds (a project's `templates/`
 # or a pack's, ADR 0017 §1), and what a pack holds at its root (ADR 0014 §1).
-MODEL_SPECS: tuple[RecordSpec, ...] = (ELEMENT, PORT, CONNECTION, VIEW, INVARIANT, KIND, TYPE)
+MODEL_SPECS: tuple[RecordSpec, ...] = (
+    ELEMENT,
+    PORT,
+    CONNECTION,
+    INSTANCE,
+    VIEW,
+    INVARIANT,
+    KIND,
+    TYPE,
+)
 TEMPLATE_SPECS: tuple[RecordSpec, ...] = (
     replace(ELEMENT, validate=_no_binds),
     PORT,
     CONNECTION,
+    INSTANCE,
     INVARIANT,
 )
 PACK_SPECS: tuple[RecordSpec, ...] = (KIND, TYPE, DOMAIN)

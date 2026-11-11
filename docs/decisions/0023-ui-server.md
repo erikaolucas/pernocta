@@ -2,6 +2,7 @@
 
 **Status:** accepted (2026-10-28, project owner: Server-Sent Events, scene differences,
 aiohttp).
+**Superseded** by [ADR 0027](0027-exported-diagrams-gui-paused.md) (2026-11-10): the UI server and `pernocta serve` are deleted (last in commit `5f0910e`); the long-lived process is the MCP server ([ADR 0028](0028-mcp-server-first.md)). Kept as history.
 **Builds on:** [ADR 0007](0007-browser-first-frontend.md) (a local web app served by the
 core; one UI protocol), [ADR 0021](0021-views-and-scenes.md) (scenes; a shown view is never
 stale), [ADR 0022](0022-layout.md) (layout in the core), api.md §4.13 (revisions and

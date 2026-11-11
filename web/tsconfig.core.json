@@ -1,9 +1,0 @@
-{
-  "//": "src/core/ is plain TypeScript (ADR 0024 §1): no DOM, so no browser API can creep in.",
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "lib": ["ES2022"],
-    "types": []
-  },
-  "include": ["src/core/**/*.ts"]
-}

@@ -14,12 +14,12 @@ from pernocta.store.files import HEADER
 
 SPEC = REPO / "docs" / "spec" / "structure-format.md"
 SNIPPETS = re.findall(r"```toml\n(.*?)```", SPEC.read_text(encoding="utf-8"), flags=re.DOTALL)
-FILE_COMMENT = re.compile(r"^# ((?:model|templates)/\w+\.toml)\n", flags=re.MULTILINE)
+FILE_COMMENT = re.compile(r"^# ((?:model|templates/\w+)/\w+\.toml)\n", flags=re.MULTILINE)
 
 
 def _files(snippet: str) -> dict[str, str]:
-    """`# model/<file>` and `# templates/<file>` comments split a snippet into the files its
-    records belong in."""
+    """`# model/<file>` and `# templates/<name>/<file>` comments split a snippet into the files
+    its records belong in."""
     parts = FILE_COMMENT.split(snippet)
     assert parts[0] == "", "a snippet starts with a `# model/<file>` or `# templates/` comment"
     pairs = zip(parts[1::2], parts[2::2], strict=True)
@@ -47,7 +47,7 @@ def _requirement_stubs(snippet: str, project: Path) -> None:
 def test_snippet_loads_in_canonical_form(snippet: str, empty_project: Path) -> None:
     for name, body in _files(snippet).items():
         path = empty_project / name
-        path.parent.mkdir(exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(HEADER + "\n" + body, encoding="utf-8")
     _requirement_stubs(snippet, empty_project)
     api.open_project(empty_project).format()  # writes the stubs' generated blocks

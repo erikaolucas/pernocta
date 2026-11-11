@@ -1,0 +1,16 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[connection]]
+id = "C-9T4FD3RG"
+from = "P-9T4FD3RC"
+to = "P-9T4FD3RD"
+kinds = { must = ["data", "trigger"] }
+type = { may = "messaging.request" }
+
+[[connection]]
+id = "C-9T4FD3RH"
+from = "P-9T4FD3RE"
+to = "P-9T4FD3RF"
+kinds = { must = ["data"] }
+type = { may = "custom.usgs_events_documented | messaging.error" }
