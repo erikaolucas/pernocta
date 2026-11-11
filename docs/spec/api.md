@@ -102,7 +102,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
 | `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
 | `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
-| `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
+| `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), `context_for_change`, several
@@ -383,6 +383,8 @@ the images of the template's participants, go under `parent`, or the top level.
   records are a starting point that keeps no link.
 - `context` is where the instance is written: `model`, or `custom:<template>` for a
   template that follows another.
+- `lifecycle_status`, if given, is set on every element it creates (ADR 0019); the MCP
+  server gives `proposed` for an agent's instances in the model.
 
 The result is a `WriteResult` (§4.9): the records created, the assigned records updated,
 and the findings added, including those the template checks find (M2 for an incomplete
@@ -541,10 +543,17 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **One worker thread.** Every session call runs on one thread, a piece at a time (§2);
   the event loop only serves the connection.
 - **Tools** are operations: `get` (§4.3), `list` (§4.4, with `query`) and `check` (§4.2)
-  so far; writes follow (ADR 0028 §1). Each has an input schema, and an output schema that
-  is the operation's result schema from §9 with the definitions it uses. A result carries
-  the API's JSON as structured content and the CLI's text (cli.md §5) as its text content,
-  not the JSON twice. Read-only tools are annotated so; none is open-world.
+  read; `create`, `update`, `remove` (§4.9), `use_template` (§4.10) and `new_requirement`
+  (§4.8) write. Each has an input schema, and an output schema that is the operation's
+  result schema from §9 with the definitions it uses. A result carries the API's JSON as
+  structured content and the CLI's text (cli.md §5) as its text content, not the JSON twice.
+  Read-only tools are annotated so, `remove` as destructive; none is open-world.
+- **Writes are the agent's** (§7): the actor is an agent named by the MCP client's
+  `clientInfo` (`unknown` if it gives none), with the model a write's optional `model`
+  argument names. An element an agent creates in the model, through `create` or
+  `use_template`, starts as `lifecycle_status = "proposed"` unless `create`'s fields give
+  another (ADR 0019, ADR 0028 §1). A write is a revision at once, so followers of what it
+  changed are told before the tool's result returns.
 - **Errors** in a tool call are tool results marked as errors, whose text is the error's
   type and message (§6), then each problem on a line, so an agent can read and correct
   them. An unknown tool is a protocol error.
@@ -559,8 +568,9 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
   on 2026-07-28, or `notifications/resources/updated` after `resources/subscribe` on the
   earlier versions. A revision that adds or removes a requirement or view, or changes
   whether the project loads, also changes the resource list.
-- **Instructions** sent at initialisation say what pernocta holds and when to use `get`,
-  `list` and `check`.
+- **Instructions** sent at initialisation say what pernocta holds, when to use each tool,
+  and that model files change only through the tools while requirement files are edited by
+  hand.
 - **The project** is found as the CLI finds it: from the directory the server starts in,
   or `-C`. The MCP roots capability is deprecated as of 2026-07-28 (SEP-2577) and isn't
   used.

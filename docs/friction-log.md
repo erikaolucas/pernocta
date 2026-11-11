@@ -65,3 +65,15 @@ Each entry records:
   as a terminal.
 - **Agent:** the server exists but no agent has used it yet. The first real use is the
   dogfooding of step 7; until then, nothing is known about which tools agents call.
+
+## 2026-11-11: the MCP server, step 3
+
+- **What:** the write tools `create`, `update`, `remove`, `use_template` and
+  `new_requirement`, with the agent as actor and `proposed` as the default for its elements.
+- **Time:** no modelling.
+- **Records:** none written outside tests.
+- **Couldn't say:** nothing. One gap closed: `use_template` had no way to set the
+  lifecycle of what it creates, so an agent's instances would have been left unstated.
+- **Findings:** none new.
+- **Agent:** still unused by an agent. The tool descriptions carry examples of `fields`,
+  which is where agents are likeliest to stumble; step 7 will show whether they do.

@@ -705,11 +705,15 @@ class Session:
         copy: bool = False,
         context: str = "model",
         actor: Actor | None = None,
+        lifecycle_status: str | None = None,
     ) -> WriteResult:
         """Write an instance of the template `<owner>:<name>`: an instance record, and an
-        image of each of its records, around existing records where `assign` names them."""
+        image of each of its records, around existing records where `assign` names them.
+        The elements it creates get `lifecycle_status`, if given."""
         del actor  # for the change journal (api.md §7)
-        return writes.use_template(self, template, parent, assign or {}, copy, context)
+        return writes.use_template(
+            self, template, parent, assign or {}, copy, context, lifecycle_status
+        )
 
     # ---- requirements (api.md §4.8)
 

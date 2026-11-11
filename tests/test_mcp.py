@@ -26,6 +26,8 @@ from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
 SYNC, DECODER = "pernocta://element/E-4V92381F", "pernocta://element/E-5F97P994"
+NAMES = ["get", "list", "check", "create", "update", "remove", "use_template", "new_requirement"]
+READS = {"get", "list", "check"}
 
 
 @pytest.fixture
@@ -69,12 +71,14 @@ def test_tools_are_listed_with_their_schemas(root: Path) -> None:
     async def test() -> None:
         async with Client(_server(root).server) as client:
             tools = (await client.list_tools()).tools
-            assert [t.name for t in tools] == ["get", "list", "check"]
+            assert [t.name for t in tools] == NAMES
             for tool in tools:
                 assert tool.output_schema is not None
                 jsonschema.Draft202012Validator.check_schema(tool.output_schema)
                 jsonschema.Draft202012Validator.check_schema(tool.input_schema)
-                assert tool.annotations is not None and tool.annotations.read_only_hint
+                hints = tool.annotations
+                assert hints is not None and hints.read_only_hint == (tool.name in READS)
+                assert hints.destructive_hint == (tool.name == "remove")
             assert client.instructions is not None and "`check`" in client.instructions
 
     _run(test)
@@ -148,6 +152,164 @@ def test_errors_are_tool_results_an_agent_can_read(root: Path) -> None:
             lines = _text(broken).splitlines()
             assert lines[0].startswith("ProjectLoadError: ")
             assert lines[1].startswith("  model/elements.toml")
+
+    _run(test)
+
+
+# ---- writes
+
+
+def test_create_update_and_remove(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            created = await _call(
+                client,
+                "create",
+                {
+                    "record_type": "element",
+                    "fields": {"name": "parser", "parent": "quakelog"},
+                    "model": "claude-test",
+                },
+            )
+            assert not created.is_error, _text(created)
+            jsonschema.validate(created.structured_content, TOOLS_BY_NAME["create"].output_schema())
+            (ref,) = created.structured_content["created"]
+            assert ref["path"] == "quakelog.parser"
+            lines = _text(created).splitlines()
+            assert lines[0] == f"created element quakelog.parser ({ref['id']})"
+            assert "wrote model/elements.toml" in lines
+            # An agent's element is proposed, for a person to accept (ADR 0019).
+            got = await _call(client, "get", {"ref": ref["id"], "depth": 0})
+            assert got.structured_content["record"]["lifecycle_status"] == "proposed"
+            chosen = await _call(
+                client,
+                "create",
+                {
+                    "record_type": "element",
+                    "fields": {"name": "lexer", "parent": "quakelog", "lifecycle_status": "design"},
+                },
+            )
+            lexer = chosen.structured_content["created"][0]["id"]
+            port = await _call(
+                client,
+                "create",
+                {
+                    "record_type": "port",
+                    "fields": {
+                        "element": "quakelog.parser",
+                        "name": "text",
+                        "direction": "consumes",
+                    },
+                },
+            )
+            assert port.structured_content["created"][0]["path"] == "quakelog.parser:text"
+            updated = await _call(
+                client,
+                "update",
+                {"ref": "quakelog.parser", "set": {"lifecycle_status": "implementation"}},
+            )
+            assert _text(updated).startswith(f"updated element quakelog.parser ({ref['id']})")
+            got = await _call(client, "get", {"ref": lexer, "depth": 0})
+            assert got.structured_content["record"]["lifecycle_status"] == "design"
+            removed = await _call(client, "remove", {"ref": "quakelog.parser"})
+            kinds = [r["record_type"] for r in removed.structured_content["removed"]]
+            assert kinds == ["element", "port"]
+            # Refusals are tool errors, with each problem on a line.
+            refused = await _call(client, "remove", {"ref": "quakelog"})
+            assert refused.is_error
+            first, *problems = _text(refused).splitlines()
+            assert first.startswith("InvalidChange: ") and problems
+            assert all(p.startswith("  model/") for p in problems)
+            bad = await _call(
+                client, "create", {"record_type": "element", "fields": {"name": "Not Snake"}}
+            )
+            assert bad.is_error and "snake_case" in _text(bad)
+
+    _run(test)
+
+
+def test_templates_and_requirements(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            used = await _call(
+                client,
+                "use_template",
+                {"template": "custom:call", "parent": "quakelog", "assign": {"caller": "decoder"}},
+            )
+            assert used.is_error and "UnknownReference" in _text(used)  # `decoder` isn't a path
+            used = await _call(
+                client,
+                "use_template",
+                {
+                    "template": "custom:call",
+                    "parent": "quakelog",
+                    "assign": {"caller": "quakelog.decoder"},
+                },
+            )
+            assert not used.is_error, _text(used)
+            created = used.structured_content["created"]
+            assert created[0]["record_type"] == "instance"
+            callee = next(r for r in created if r["record_type"] == "element")
+            assert callee["path"] == "quakelog.callee"
+            got = await _call(client, "get", {"ref": callee["id"], "depth": 0})
+            assert got.structured_content["record"]["lifecycle_status"] == "proposed"
+            requirement = await _call(
+                client,
+                "new_requirement",
+                {"title": "Runs are reported", "kind": "functional", "parent": "R-EY9YGQ5V"},
+            )
+            jsonschema.validate(
+                requirement.structured_content,
+                TOOLS_BY_NAME["new_requirement"].output_schema(),
+            )
+            file = requirement.structured_content["file"]
+            assert (root / "pernocta" / file).is_file()
+            assert _text(requirement).startswith("created requirement R-")
+
+    _run(test)
+
+
+def test_writes_are_the_agents() -> None:
+    """The actor is the client's name and the model the agent gives (ADR 0028 §1)."""
+    seen: list[api.Actor] = []
+
+    class Recording:
+        def create(self, *args: Any) -> Any:
+            seen.append(args[3])
+            return None
+
+    tool = TOOLS_BY_NAME["create"]
+    arguments = {"record_type": "view", "fields": {"name": "v"}, "model": "claude-test"}
+    tool.call(Recording(), arguments, "claude-code")  # type: ignore[arg-type]
+    tool.call(Recording(), {"record_type": "view", "fields": {"name": "w"}})  # type: ignore[arg-type]
+    assert seen == [
+        api.Actor("agent", "claude-code", "claude-test"),
+        api.Actor("agent", "unknown", None),
+    ]
+
+
+def test_a_write_tells_followers_at_once(root: Path) -> None:
+    """A write is a revision at once: followers hear of it without waiting for the watcher."""
+    received: list[str] = []
+
+    async def handler(message: types.ServerNotification | Exception) -> None:
+        if isinstance(message, types.ResourceUpdatedNotification):
+            received.append(message.params.uri)
+
+    quakelog = "pernocta://element/E-8JRH24SB"
+
+    async def test() -> None:
+        async with Client(_server(root).server, mode="legacy", message_handler=handler) as client:
+            await _subscribe(client, quakelog)
+            await _call(
+                client,
+                "create",
+                {"record_type": "element", "fields": {"name": "x", "parent": "quakelog"}},
+            )
+            with anyio.fail_after(5):
+                while not received:
+                    await anyio.sleep(0.01)
+        assert received == [quakelog]  # a new child changes its parent's neighbourhood
 
     _run(test)
 
@@ -271,7 +433,7 @@ def test_pernocta_mcp_over_stdio(root: Path) -> None:
 
     async def test() -> None:
         async with Client(parameters, mode="legacy") as client:
-            assert [t.name for t in (await client.list_tools()).tools] == ["get", "list", "check"]
+            assert [t.name for t in (await client.list_tools()).tools] == NAMES
             result = await _call(client, "get", {"ref": "quakelog.sync", "depth": 0})
             assert result.structured_content["ref"]["path"] == "quakelog.sync"
 

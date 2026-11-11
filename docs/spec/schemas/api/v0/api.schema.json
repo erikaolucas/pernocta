@@ -35,6 +35,9 @@
       "$ref": "#/$defs/ListResult"
     },
     {
+      "$ref": "#/$defs/NewRequirementResult"
+    },
+    {
       "$ref": "#/$defs/ResolveResult"
     },
     {
@@ -365,6 +368,26 @@
       "required": [
         "items",
         "next"
+      ],
+      "additionalProperties": false
+    },
+    "NewRequirementResult": {
+      "type": "object",
+      "title": "NewRequirementResult",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "id",
+        "file"
       ],
       "additionalProperties": false
     },

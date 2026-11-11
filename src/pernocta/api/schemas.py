@@ -118,6 +118,7 @@ DEFS: dict[str, Schema] = {
         findings=_array(_ref("Finding")),
     ),
     "ListResult": _result("ListResult", items=_array(_ref("ListItem")), next=_nullable(STRING)),
+    "NewRequirementResult": _result("NewRequirementResult", id=STRING, file=STRING),
     "ResolveResult": _result(
         "ResolveResult",
         ref=_nullable(STRING),

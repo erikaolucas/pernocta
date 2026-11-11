@@ -18,7 +18,15 @@ from typing import Any
 
 from pernocta.authoring import in_template, put
 from pernocta.model.model import Model
-from pernocta.model.records import Connection, Element, Instance, Invariant, Port, TemplateEntry
+from pernocta.model.records import (
+    Connection,
+    Element,
+    Instance,
+    Invariant,
+    LifecycleStatus,
+    Port,
+    TemplateEntry,
+)
 from pernocta.vocabulary import UNMODELLED
 
 
@@ -67,13 +75,14 @@ def instantiate(
     copy: bool,
     new_id: Callable[[str], str],
     into: str | None = None,
+    lifecycle_status: LifecycleStatus | None = None,
 ) -> Written:
     """`model` with an instance of the template `name` (in `owner`'s context).
 
     Created top-level elements go under `parent`, or the top level. `assign` maps template
     record IDs to existing records of `model` that become their images. `new_id(prefix)`
     gives a fresh ID each time it is called. `into` is the template written to, when `model`
-    is a template context.
+    is a template context. Created elements get `lifecycle_status`, if given.
     """
     if name not in template.templates():
         raise InstanceError(f"{owner}:{name} isn't a template")
@@ -126,6 +135,7 @@ def instantiate(
                 name=source.name,
                 kinds=source.kinds,
                 parent=wanted,
+                lifecycle_status=lifecycle_status,
                 templates=entry(key),
                 attrs=source.attrs,
             ),

@@ -9,7 +9,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
-from pernocta.api.results import CheckResult, GetResult, ListResult, counted, counts
+from pernocta.api.results import (
+    CheckResult,
+    GetResult,
+    ListResult,
+    NewRequirementResult,
+    WriteResult,
+    counted,
+    counts,
+)
 from pernocta.store.problems import Finding, Location
 
 type FindingLine = Callable[[Finding], str]
@@ -92,6 +100,35 @@ def check_lines(result: CheckResult, finding: FindingLine) -> list[str]:
     if not result.findings:
         return ["no findings"]
     return [*(finding(f) for f in result.findings), "", counted(counts(result.findings))]
+
+
+def write_lines(result: WriteResult, finding: FindingLine) -> list[str]:
+    """What a write created, updated and removed, then the findings it added and resolved."""
+    lines: list[str] = []
+    for verb, refs in (
+        ("created", result.created),
+        ("updated", result.updated),
+        ("removed", result.removed),
+    ):
+        lines += [f"{verb} {ref.summary()}" for ref in refs]
+    for heading, findings in (
+        ("added", result.findings_added),
+        ("resolved", result.findings_resolved),
+    ):
+        if findings:
+            lines += ["", f"findings {heading}:", *(f"  {finding(f)}" for f in findings)]
+    return lines
+
+
+def file_lines(files: tuple[str, ...], pernocta_dir: Path) -> list[str]:
+    """The files a write wrote or removed, relative to `pernocta/`."""
+    return [
+        f"wrote {path}" if (pernocta_dir / path).exists() else f"removed {path}" for path in files
+    ]
+
+
+def requirement_lines(result: NewRequirementResult) -> list[str]:
+    return [result.summary()]
 
 
 def list_lines(result: ListResult) -> list[str]:

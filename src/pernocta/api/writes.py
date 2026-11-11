@@ -20,6 +20,7 @@ from pernocta.authoring import instances
 from pernocta.model.ids import new_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name, owner_of
+from pernocta.model.records import LIFECYCLE
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.problems import Finding, Location, Problem
@@ -214,9 +215,12 @@ def use_template(
     assign: Mapping[str, str],
     copy: bool,
     context: str,
+    lifecycle_status: str | None = None,
 ) -> WriteResult:
     context, into = split_context(context)
     _spec(session, "element", context, into)
+    if lifecycle_status is not None and lifecycle_status not in LIFECYCLE:
+        raise UsageError(f"`lifecycle_status` is one of {', '.join(LIFECYCLE)}")
     if context != "model" and into is None:
         raise UsageError(f"an instance in the project's templates goes in one: `{PROJECT}:<name>`")
     project = session._load()  # pyright: ignore[reportPrivateUsage]
@@ -247,6 +251,7 @@ def use_template(
             copy,
             fresh,
             into,
+            lifecycle_status,
         )
     except instances.InstanceError as error:
         raise UsageError(str(error)) from error

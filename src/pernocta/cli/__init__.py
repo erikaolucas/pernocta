@@ -334,26 +334,10 @@ def _wrote(
     if output == "json":
         _json(result)
         return
-    for verb, refs in (
-        ("created", result.created),
-        ("updated", result.updated),
-        ("removed", result.removed),
-    ):
-        for ref in refs:
-            _echo(f"{verb} {ref.summary()}")
-    for heading, findings in (
-        ("added", result.findings_added),
-        ("resolved", result.findings_resolved),
-    ):
-        if findings:
-            _echo()
-            _echo(f"findings {heading}:")
-            for finding in findings:
-                _echo(f"  {_finding_line(finding, session.dir, options.here)}")
-    for path in result.files:
-        click.echo(
-            f"wrote {path}" if (session.dir / path).exists() else f"removed {path}", err=True
-        )
+    for line in text.write_lines(result, lambda f: _finding_line(f, session.dir, options.here)):
+        _echo(line)
+    for line in text.file_lines(result.files, session.dir):
+        click.echo(line, err=True)
 
 
 def _fields_option(command: Callable[..., Any]) -> Callable[..., Any]:

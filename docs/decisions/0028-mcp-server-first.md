@@ -136,6 +136,21 @@ Running it earlier would measure the first draft of the tool descriptions.
 - **Tests** go through the SDK's own client: in-process in both protocol eras, and over
   stdio by starting `pernocta mcp` itself (`tests/test_mcp.py`).
 
+**Step 3 (2026-11-11):** the write tools, `create`, `update`, `remove`, `use_template`
+and `new_requirement`, as §1's table lists them.
+
+- **The actor** is an agent named by the client's `clientInfo`, which both protocol eras
+  carry, with the model from an optional `model` argument on every write (decision 4 of
+  the plan). The API takes the actor and, until the change journal exists, discards it.
+- **`proposed` by default** covers `use_template` too: `Session.use_template` gained
+  `lifecycle_status` for the elements it creates (api.md §4.10), and the server gives
+  `proposed` in the model. `create` gives it to an element unless the fields name another.
+- **A write tells followers at once:** the server refreshes after every write, so a
+  resource the write changed is notified before the tool's result returns.
+- **Write results read as the CLI's do:** what was created, updated and removed, the
+  findings added and resolved, and the files written (`pernocta.text`).
+- `apply`, `diff` and `export` wait for ADRs 0029 and 0027.
+
 **For step 4 (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
 bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so
 how requirements are included (whole, the sections an element satisfies, or by reference)

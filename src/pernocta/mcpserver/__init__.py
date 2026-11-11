@@ -4,7 +4,8 @@ session, served over stdio with the official SDK's low-level server.
 - **One worker thread.** A session isn't thread-safe (api.md §2), so all session work runs
   on one thread, a piece at a time, while the event loop serves the connection.
 - **Tools** are `pernocta.mcpserver.tools`: each returns the API's JSON as structured
-  content, and the CLI's text as its text content.
+  content, and the CLI's text as its text content. Writes are the agent's: the client's
+  name, and the model if the agent gives it.
 - **Resources** are api.md §5's URIs: listed for findings, requirements and views, and
   offered as URI templates for every record.
 - **Change notifications.** The server watches the files the session read, as
@@ -59,8 +60,14 @@ Before changing code, `get` the element it belongs to: its requirements are the 
 acceptance criteria, its ports and connections are what the change must keep working, and \
 its invariants are what it must not break. Use `list` with a `query` to find an element \
 or requirement by name. After changing code or structure, run `check` and look at the \
-findings it added. The model files under `pernocta/` are written by pernocta: read them, \
-but change them only through pernocta.
+findings it added.
+
+Change the structure with `create`, `update`, `remove` and `use_template`, and add \
+requirements with `new_requirement`: each change is checked before it is written, and \
+reports the findings it added. Elements you create start as `proposed`, for a person to \
+accept. The model files under `pernocta/model/` and `pernocta/templates/` are written by \
+pernocta: read them, but change them only through these tools. Requirement files are \
+Markdown, yours to edit.
 """
 
 
@@ -247,7 +254,7 @@ class PernoctaServer:
                     annotations=types.ToolAnnotations(
                         title=tool.title,
                         read_only_hint=tool.read_only,
-                        destructive_hint=False,
+                        destructive_hint=tool.destructive,
                         idempotent_hint=tool.read_only,
                         open_world_hint=False,
                     ),
@@ -263,13 +270,15 @@ class PernoctaServer:
         tool = TOOLS_BY_NAME.get(params.name)
         if tool is None:
             raise MCPError(types.INVALID_PARAMS, f"no tool {params.name!r}")
+        client = ctx.session.client_params
+        name = client.client_info.name if client is not None else None
         try:
-            result: Result = await self.work(tool.call, self.session, params.arguments or {})
+            result: Result = await self.work(tool.call, self.session, params.arguments or {}, name)
         except PernoctaError as error:
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=_error_text(error))], is_error=True
             )
-        lines = await self.work(tool.lines, result, self.finding_line)
+        lines = await self.work(tool.lines, result, self.finding_line, self.session.dir)
         if not tool.read_only:
             await self.refresh()  # a write is a revision at once (api.md §4.13)
         return types.CallToolResult(
