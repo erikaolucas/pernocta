@@ -169,6 +169,7 @@ class Cache:
 class _Active:
     cache: Cache
     recording: Recording | None
+    values: dict[str, object] = field(default_factory=dict[str, object])  # this load's
 
 
 _active: ContextVar[_Active | None] = ContextVar("pernocta_files_active", default=None)
@@ -245,11 +246,16 @@ def walk(root: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
 
 
 def value[T](key: str, getter: Callable[[], T]) -> T:
-    """Something besides files that a load depends on, such as the grammars available."""
-    found = getter()
-    recording = _recording()
-    if recording is not None:
-        recording.values[key] = (cast(Callable[[], object], getter), found)
+    """Something besides files that a load depends on, such as the grammars available. One
+    load asks once for each key."""
+    active = _active.get()
+    if active is None:
+        return getter()
+    if key in active.values:
+        return cast(T, active.values[key])
+    found = active.values[key] = getter()
+    if active.recording is not None:
+        active.recording.values[key] = (cast(Callable[[], object], getter), found)
     return found
 
 

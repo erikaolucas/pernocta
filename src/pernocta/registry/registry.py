@@ -26,11 +26,11 @@ from pernocta.model.records import (
     Port,
     TypeDef,
 )
+from pernocta.problems import Location
 from pernocta.sets.domain import Domain
 from pernocta.sets.hierarchy import Hierarchy
 from pernocta.sets.logic import Verdict
 from pernocta.sets.names import NameSets
-from pernocta.store.problems import Location
 from pernocta.types.environment import NamedType, named_from_type_def
 from pernocta.vocabulary import CONNECTION_KINDS, KIND_SORTS, UNIT, KindSort
 

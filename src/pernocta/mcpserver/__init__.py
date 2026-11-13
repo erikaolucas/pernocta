@@ -68,9 +68,10 @@ run `check` and look at the findings it added.
 
 Change the structure with `create`, `update`, `remove` and `use_template`, and add \
 requirements with `new_requirement`: each change is checked before it is written, and \
-reports the findings it added. Elements you create start as `proposed`, for a person to \
-accept. The model files under `pernocta/model/` and `pernocta/templates/` are written by \
-pernocta: read them, but change them only through these tools. Requirement files are \
+reports the findings it added. Give elements you create a `lifecycle_status`: \
+`implementation` for code that exists, `proposed` for an element you suggest. The \
+model files under `pernocta/model/` and `pernocta/templates/` are written by pernocta: \
+read them, but change them only through these tools. Requirement files are \
 Markdown, yours to edit.
 """
 

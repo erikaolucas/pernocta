@@ -10,8 +10,8 @@ definition in the model.
 
 from __future__ import annotations
 
+from pernocta.problems import Finding, Location, Severity
 from pernocta.store import LoadResult
-from pernocta.store.problems import Finding, Location, Severity
 
 
 def requirement_findings(project: LoadResult) -> list[Finding]:

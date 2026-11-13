@@ -54,6 +54,7 @@ from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
 from pernocta.model.records import Connection, Element, Instance, Invariant, Port, View
+from pernocta.problems import Finding
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.registry.directory import default_packs_dir, scan
 from pernocta.registry.lock import read_lock, write_lock
@@ -64,7 +65,6 @@ from pernocta.requirements import file_slug, links, new_file_text, render_html
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.files import emit_record
-from pernocta.store.problems import Finding
 from pernocta.store.specs import CONNECTION, ELEMENT, INSTANCE, INVARIANT, PORT, VIEW, RecordSpec
 from pernocta.vocabulary import PROJECT
 

@@ -38,12 +38,12 @@ from pernocta.code.bindings import (
 )
 from pernocta.code.syntax import Grammar
 from pernocta.model.records import Capability, DomainDef
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry.lock import tree_hash
 from pernocta.sets.domain import Domain, DomainFailure
 from pernocta.sets.logic import Answer
 from pernocta.sets.ranges import KeyScheme, RangeDomain
 from pernocta.store.packs import CODE_DIR, Pack
-from pernocta.store.problems import Finding, Location, Severity
 
 API_VERSIONS = frozenset({1})
 PACKAGE = "pernocta_packs"

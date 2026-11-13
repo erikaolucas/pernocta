@@ -19,8 +19,8 @@ from typing import TYPE_CHECKING, Any
 from pernocta.api.results import ChangesResult, Ref, RevisionResult
 from pernocta.authoring import STEMS
 from pernocta.files import Recording
+from pernocta.problems import Problem
 from pernocta.project import ProjectResult
-from pernocta.store.problems import Problem
 from pernocta.vocabulary import PROJECT
 
 if TYPE_CHECKING:

@@ -334,8 +334,8 @@ before writing anything (§7).
   connections of other ports) makes the removal refused, naming each reference, so
   nothing is left dangling silently.
 - **References in fields** may be given in any form §3 accepts, and are written as IDs:
-  an element's `parent`, a port's `element`, a connection's `from` and `to`, an
-  invariant's `from`, `to`, `within` and `unless_through`, a view's `of`, `elements`,
+  an element's `parent`, a port's `element` and the inputs in its `affected_by` lists
+  (`unmodelled` stays as it is), a connection's `from` and `to`, an invariant's `from`, `to`, `within` and `unless_through`, a view's `of`, `elements`,
   `expanded` and `hidden`, and a `templates` entry's `instance`. A `templates` entry's
   `of` is a template record reference (`custom:E-…`, `<pack>:E-…`), and an instance's
   `template` a template reference (`custom:<name>`, `<pack>:<name>`).
@@ -384,8 +384,8 @@ the images of the template's participants, go under `parent`, or the top level.
   records are a starting point that keeps no link.
 - `context` is where the instance is written: `model`, or `custom:<template>` for a
   template that follows another.
-- `lifecycle_status`, if given, is set on every element it creates (ADR 0019); the MCP
-  server gives `proposed` for an agent's instances in the model.
+- `lifecycle_status`, if given, is set on every element it creates (ADR 0019); without
+  it, their lifecycle is not stated.
 
 The result is a `WriteResult` (§4.9): the records created, the assigned records updated,
 and the findings added, including those the template checks find (M2 for an incomplete
@@ -590,9 +590,9 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
   Read-only tools are annotated so, `remove` as destructive; none is open-world.
 - **Writes are the agent's** (§7): the actor is an agent named by the MCP client's
   `clientInfo` (`unknown` if it gives none), with the model a write's optional `model`
-  argument names. An element an agent creates in the model, through `create` or
-  `use_template`, starts as `lifecycle_status = "proposed"` unless `create`'s fields give
-  another (ADR 0019, ADR 0028 §1). A write is a revision at once, so followers of what it
+  argument names. An element an agent creates has no `lifecycle_status` unless its fields
+  give one: an agent modelling code that exists says `implementation`, one proposing a new
+  element says `proposed` (ADR 0019; ADR 0028 §1 as amended on 2026-11-13). A write is a revision at once, so followers of what it
   changed are told before the tool's result returns.
 - **Errors** in a tool call are tool results marked as errors, whose text is the error's
   type and message (§6), then each problem on a line, so an agent can read and correct

@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from pernocta.api.version import API_VERSION
+from pernocta.problems import Finding, Location, Problem
 from pernocta.registry.lock import Locked
-from pernocta.store.problems import Finding, Location, Problem
 
 type Json = dict[str, Any]
 

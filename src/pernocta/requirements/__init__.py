@@ -23,7 +23,7 @@ from ruamel.yaml.error import YAMLError
 
 from pernocta import files
 from pernocta.model.ids import is_id
-from pernocta.store.problems import Finding, Location, Problem, Severity
+from pernocta.problems import Finding, Location, Problem, Severity
 
 RequirementKind = Literal["functional", "quality", "constraint", "external"]
 KINDS: tuple[RequirementKind, ...] = ("functional", "quality", "constraint", "external")

@@ -13,9 +13,9 @@ from pathlib import Path
 
 from pernocta import files
 from pernocta.model.names import SNAKE_NAME, is_snake_name
+from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import SEMVER, check_range
 from pernocta.store.codecs import DottedSpec, FieldSpec, InlineRecord, Integer, Text, parse_fields
-from pernocta.store.problems import LoadError, Location, Problem
 from pernocta.vocabulary import RESERVED_OWNERS
 
 FORMAT = 1

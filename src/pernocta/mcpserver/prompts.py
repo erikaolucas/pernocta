@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pernocta import text
+from pernocta.api import Finding, Severity
 from pernocta.api.errors import UsageError
 from pernocta.api.results import counted, counts
 from pernocta.api.session import Session
-from pernocta.store.problems import Finding, Severity
 
 type Render = Callable[[Session, Mapping[str, str], text.FindingLine, Path], str]
 
@@ -92,8 +92,8 @@ def _scope_change(
             "change is done.",
             "2. Change the code listed under `code`. If the change needs code outside it, or "
             "a new element, port or connection, stop and propose that structural change to "
-            "the person before making it. Through `create`, `update` or `use_template`, "
-            "elements you add start as `proposed`.",
+            "the person before making it. Elements you add through `create` or "
+            "`use_template` are `proposed`: say so in their `lifecycle_status`.",
             "3. Keep the ports and connections listed working: what the neighbours send, and "
             "what they expect back.",
             "4. Don't break the invariants listed. One that is already violated is the "

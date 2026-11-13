@@ -17,6 +17,7 @@ from pernocta.store import templates as template_files
 
 if TYPE_CHECKING:
     from pernocta.requirements import Requirement
+from pernocta.problems import Finding, LoadError, Location, Problem, Severity
 from pernocta.store.config import Config, load_config
 from pernocta.store.files import (
     Indexed,
@@ -28,7 +29,6 @@ from pernocta.store.files import (
 )
 from pernocta.store.icons import icon_findings
 from pernocta.store.integrity import integrity_findings
-from pernocta.store.problems import Finding, LoadError, Location, Problem, Severity
 from pernocta.store.specs import (
     KIND,
     MODEL_SPECS,

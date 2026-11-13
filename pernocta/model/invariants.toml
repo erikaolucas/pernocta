@@ -1,0 +1,18 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[invariant]]
+id = "I-AAWGPJPV"
+kind = "trigger"
+shape = "no_path"
+from = [
+  "E-E2EZQJ99",
+]
+to = [
+  "E-1FVV8WY4",
+  "E-69E8HRWY",
+  "E-Z12TTRVN",
+]
+unless_through = [
+  "E-654MHA41",
+]

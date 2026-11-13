@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import unquote, urlparse
 
+from pernocta.api import Finding, Location, Severity
 from pernocta.api.results import (
     CheckResult,
     ContextResult,
@@ -20,7 +21,6 @@ from pernocta.api.results import (
     counted,
     counts,
 )
-from pernocta.store.problems import Finding, Location, Severity
 
 type FindingLine = Callable[[Finding], str]
 

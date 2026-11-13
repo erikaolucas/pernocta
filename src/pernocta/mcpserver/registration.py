@@ -47,7 +47,8 @@ satisfies, bound to the code. The `pernocta` MCP server serves it.
 - Change files under `pernocta/model/` and `pernocta/templates/` only through the tools
   (`create`, `update`, `remove`, `use_template`). Requirement files in
   `pernocta/requirements/` are Markdown, edited by hand.
-- Elements you add start as `proposed`, for a person to accept.
+- Give elements you add a `lifecycle_status`: `implementation` for code that exists,
+  `proposed` for an element you suggest, for a person to accept.
 {END}
 """
 VERIFY_SECONDS = 30

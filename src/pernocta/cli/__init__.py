@@ -20,9 +20,9 @@ from typing import TYPE_CHECKING, Any, NoReturn, cast
 import click
 
 from pernocta import api, text
+from pernocta.api import Finding
 from pernocta.api.results import Result
 from pernocta.api.session import PERNOCTA_DIR
-from pernocta.store.problems import Finding
 
 if TYPE_CHECKING:
     from pernocta.mcpserver.registration import Verification

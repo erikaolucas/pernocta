@@ -312,6 +312,12 @@ symbol   = the domain's canonical symbol text, defined by its pack (opaque to th
   pack's ID. It is never `path`.
 - Examples: `path:src/quakelog/**`, `python:quakelog.store:EventStore`,
   `cxx:engine::state::Store`.
+- A glob matches files git doesn't ignore: what git tracks, and untracked files outside
+  its ignore rules (`.gitignore`, `.git/info/exclude`, `core.excludesFile`). `.git` is
+  never matched. The same holds for every glob pernocta matches against the project's
+  files, such as a language pack's `include` (§8). Outside a git work tree, or when the
+  project root is itself ignored, nothing is left out but `.git`. This is a first measure
+  (2026-11-13): which files are source may later come from language packs.
 - Resolution follows [ADR 0004](../decisions/0004-bindings.md).
 
 ## 3. Record types

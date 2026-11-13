@@ -23,8 +23,8 @@ from pernocta import files
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
 from pernocta.model.records import Connection, Element, Invariant, Port
+from pernocta.problems import Location, Problem
 from pernocta.store.files import HEADER, Indexed, ParsedRecord, emit_file, index_records, parse_file
-from pernocta.store.problems import Location, Problem
 from pernocta.store.specs import TEMPLATE_SPECS
 from pernocta.vocabulary import PROJECT
 

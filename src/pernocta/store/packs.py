@@ -20,12 +20,12 @@ from typing import Any, cast
 from pernocta import files
 from pernocta.model.model import Model
 from pernocta.model.records import DomainDef, Kind, TypeDef
+from pernocta.problems import Finding, LoadError, Location, Problem, Severity
 from pernocta.store import templates as template_files
 from pernocta.store.files import PACK_HEADER, ParsedRecord, emit_file, index_records, parse_file
 from pernocta.store.icons import icon_findings
 from pernocta.store.integrity import integrity_findings
 from pernocta.store.manifest import MANIFEST, PackManifest, load_manifest
-from pernocta.store.problems import Finding, LoadError, Location, Problem, Severity
 from pernocta.store.specs import KIND, MODEL_SPECS, PACK_SPECS, RETIRED_STEMS
 
 PACK_FILES = {spec.stem: spec for spec in PACK_SPECS}

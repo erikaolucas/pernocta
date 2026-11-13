@@ -89,3 +89,11 @@ can't be resolved syntactically at all, a `path` binding is the honest fallback.
   ("is A inside B?"), and rename suggestions for dangling bindings.
 - The core needs no SCIP code. SCIP support arrives later as a semantic capability of
   language plugins.
+
+## Added on implementation
+
+- **Path globs leave out what git ignores** (2026-11-13, record-format §2.5). pernocta's
+  own model found `path:src/pernocta/api/**` binding `__pycache__/*.pyc` files. Git's
+  ignore rules, asked of git itself (`git ls-files --others --ignored --exclude-standard
+  --directory`), are the first measure: a tracked file always counts, and an ignored
+  directory isn't walked. Language packs saying which files are source may follow.

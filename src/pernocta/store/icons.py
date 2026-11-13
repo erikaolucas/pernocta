@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pernocta import files
 from pernocta.model.records import Kind
-from pernocta.store.problems import Finding, Location, Severity
+from pernocta.problems import Finding, Location, Severity
 from pernocta.store.svg import svg_problems
 
 

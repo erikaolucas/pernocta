@@ -1,0 +1,11 @@
+# pernocta project configuration. Format: docs/spec/record-format.md, version 1.
+format = 1
+
+[project]
+name = "pernocta"
+
+[packs]
+python = ">=0.1.0 <0.2.0"
+
+[pack.python]
+include = ["src/**/*.py", "packs/**/*.py"]

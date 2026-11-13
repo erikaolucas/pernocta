@@ -26,11 +26,11 @@ from dataclasses import dataclass, replace
 
 from pernocta.model.model import Model
 from pernocta.model.records import Invariant, Port
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry import Registry
 from pernocta.sets.logic import Answer
 from pernocta.sets.names import NameSets
 from pernocta.store import LoadResult
-from pernocta.store.problems import Finding, Location, Severity
 
 
 @dataclass(frozen=True)

@@ -18,8 +18,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from pernocta import files
+from pernocta.problems import Finding, Location, Severity
 from pernocta.requirements import Requirement, headings
-from pernocta.store.problems import Finding, Location, Severity
 
 _SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:|//")
 _MARKDOWN = (".md", ".markdown")

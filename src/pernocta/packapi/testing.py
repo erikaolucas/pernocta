@@ -27,12 +27,12 @@ from functools import reduce
 from pathlib import Path
 from typing import Any
 
+from pernocta.problems import LoadError, Severity
 from pernocta.registry.code import load_code
 from pernocta.sets.domain import Domain
 from pernocta.sets.logic import Answer
 from pernocta.sets.ranges import KeyScheme
 from pernocta.store.packs import load_pack
-from pernocta.store.problems import LoadError, Severity
 
 MAX_VALUES = 12  # triples of at most this many values, plus top and bottom
 

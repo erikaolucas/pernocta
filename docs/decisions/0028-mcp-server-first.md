@@ -46,8 +46,9 @@ that, and dogfooding is the cheapest usage data there is.
   `review_drift` (walk the findings, propose fixes for a person to accept) and
   `propose_structure` (draft a structural change as a proposal for approval, ADR 0029).
 - **Writes carry the actor** the API already takes: `agent:<client>/<model>` from the MCP
-  client's identification where it gives one, else `agent:unknown`. Elements an agent
-  creates default to `lifecycle_status = "proposed"` (ADR 0019). The deferred acceptance
+  client's identification where it gives one, else `agent:unknown`. ~~Elements an agent
+  creates default to `lifecycle_status = "proposed"` (ADR 0019).~~ Amended 2026-11-13:
+  their lifecycle is what the agent gives, and unstated otherwise. The deferred acceptance
   procedure stays deferred (decision of 2026-10-27): git records who committed.
 
 ### 2. `context_for_change`
@@ -209,6 +210,52 @@ the CLI's `pernocta context`, and the tool.
   nothing is written. Writes are atomic per file.
 - **Lives beside the server** (`pernocta.mcpserver.registration`), not in the core API: it
   writes outside `pernocta/`, and verifying needs the SDK's client.
+
+**Step 7 (2026-11-13):** pernocta models itself, in `pernocta/` (project owner's
+decisions of 2026-11-13).
+
+- **The shape is §4's, with C4's levels.** `pernocta` is a software system holding `core`,
+  `cli`, `mcp_server` and `python_pack` as containers and `text` as a component; `core`
+  holds one component per package, `problems` among them. Around it are `person`,
+  `agent_host`, and the four stores of files pernocta reads and writes: `project_files`,
+  `source_code`, `packs_dir` and `grammars`. Following C4 is a goal; until pernocta has C4
+  kinds, the project's own kinds mimic them: `custom.person`, `custom.software_system`,
+  `custom.container` and `custom.component`, each declaring `attrs.description` and, but
+  for the person, `attrs.technology`, typed `any`.
+- **Packages are bound by path** (`path:src/pernocta/api/**/*.py`): a `python:` binding to a
+  package names its `__init__.py` only. Small top-level modules join the package they
+  serve (`vocabulary.py` with `model`, `files.py` with `store`, `semver.py` with
+  `registry`, `project.py` with `check`).
+- **Connections are the boundary only:** fourteen, between the frontends and `api`, the
+  core and its stores, and the registry and the Python pack, with types of the project's
+  own and exact `affected_by` lists. Dependencies between packages wait for ADR 0030's
+  `requires` and import edges.
+- **One invariant:** nothing in `core` causes `cli`, `mcp_server` or `text`, except through
+  `project_files`. Without the exception it was violated at once: the core writes files,
+  and the server's watcher refreshes on them. That is the design, and now it is stated.
+- **`problems` moved to its own module** (`pernocta.problems`), and `api` re-exports
+  `Finding`, `Location`, `Severity` and the requirement kinds, so frontends import nothing
+  of the core but `api`. Whether imports used only for type annotations count as
+  `requires` is ADR 0030's to decide.
+- **Written through the MCP server:** every record went through its tools, driven over
+  stdio by the SDK's client as a host would. Setting up (`init`, `pack install`, `pack
+  lock`, `pack fetch`, `init --mcp`) used the CLI. Two files were edited by hand: the
+  `[packs]` and `[pack.python]` tables of `pernocta.toml`, since no command lists a pack
+  in a project, and `.mcp.json`'s command, `uv run pernocta mcp` here, which `init --mcp`
+  then kept.
+- **Lifecycle:** `implementation` for pernocta's own elements; not stated for the six
+  around it, whose lifecycle isn't pernocta's. `version` and `language_version` are empty:
+  they need a version-scheme pack, and none ships yet.
+- **Ceremony:** 83 records (24 elements, 28 ports, 14 connections, 1 invariant, 3 views, 4
+  kinds, 9 types) for 17,660 bound lines, 4.7 per thousand, within ADR 0031's budget.
+
+**Amended (project owner, 2026-11-13): no `proposed` by default.** From the friction log
+of step 7: an agent modelling code that exists had to unset `proposed` from every element
+it made. `create` and `use_template` now leave `lifecycle_status` unstated unless the
+agent gives one; `use_template` takes it as an argument. The instructions, the
+`scope_change` prompt and the section `init --mcp` writes ask agents to say
+`implementation` for code that exists and `proposed` for what they suggest. §1's default
+is replaced; P8's acceptance procedure stays deferred.
 
 **Step 4, as planned (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
 bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so

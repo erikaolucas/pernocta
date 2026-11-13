@@ -3,7 +3,7 @@ input schema written here, an output schema from the API's generated result sche
 (`pernocta.api.schemas`), and the same text the CLI prints.
 
 Writes are an agent's: the actor is the client's name, with the model if the agent says
-it, and elements it creates start as `proposed` (ADR 0019) unless it says otherwise.
+it. An element's `lifecycle_status` is what the agent gives, and unstated otherwise.
 
 Pure: nothing here knows the SDK, so tools are tested by calling them on a session.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from pernocta import text
-from pernocta.api import schemas
+from pernocta.api import LIFECYCLE, REQUIREMENT_KINDS, schemas
 from pernocta.api.errors import UsageError
 from pernocta.api.names import NAME_TYPES
 from pernocta.api.results import (
@@ -29,7 +29,6 @@ from pernocta.api.results import (
     WriteResult,
 )
 from pernocta.api.session import SPECS, Actor, Session
-from pernocta.requirements import KINDS as REQUIREMENT_KINDS
 
 type Json = dict[str, Any]
 type Arguments = Mapping[str, object]
@@ -207,18 +206,12 @@ def _check(session: Session, a: Json, _: Actor) -> Result:
     return session.check(a.get("refs", ()), a.get("select", ()), a.get("ignore", ()))
 
 
-PROPOSED = "proposed"  # an agent's elements, for a person to accept (ADR 0019, ADR 0028 §1)
-
-
 def _context(session: Session, a: Json, _: Actor) -> Result:
     return session.context_for_change(a["ref"], a["limit"])
 
 
 def _create(session: Session, a: Json, actor: Actor) -> Result:
-    fields = dict(a["fields"])
-    if a["record_type"] == "element" and a["context"] == "model":
-        fields.setdefault("lifecycle_status", PROPOSED)
-    return session.create(a["record_type"], fields, a["context"], actor, a.get("view"))
+    return session.create(a["record_type"], a["fields"], a["context"], actor, a.get("view"))
 
 
 def _update(session: Session, a: Json, actor: Actor) -> Result:
@@ -230,9 +223,14 @@ def _remove(session: Session, a: Json, actor: Actor) -> Result:
 
 
 def _use_template(session: Session, a: Json, actor: Actor) -> Result:
-    status = PROPOSED if a["context"] == "model" else None
     return session.use_template(
-        a["template"], a.get("parent"), a.get("assign", {}), a["copy"], a["context"], actor, status
+        a["template"],
+        a.get("parent"),
+        a.get("assign", {}),
+        a["copy"],
+        a["context"],
+        actor,
+        a.get("lifecycle_status"),
     )
 
 
@@ -388,12 +386,13 @@ TOOLS: tuple[Tool, ...] = (
             "connection, invariant, instance or view, or one of the project's own kinds or "
             "types. `fields` is the record as `get` returns it under `record`, without `id`, "
             "which pernocta assigns. References may be IDs or paths: an element's `parent`, a "
-            "port's `element`, a connection's `from` and `to`. For example "
+            "port's `element` and its `affected_by` inputs, a connection's `from` and `to`, an "
+            "invariant's `from`, `to`, `within` and `unless_through`. For example "
             '`{"record_type": "element", "fields": {"name": "parser", "parent": "quakelog", '
             '"kinds": {"exact": ["c4.component"]}}}`, or a connection `{"record_type": '
             '"connection", "fields": {"from": "quakelog.cli:run", "to": "quakelog.sync:run", '
-            '"kinds": {"exact": ["trigger"]}}}`. An element you create starts with '
-            "`lifecycle_status` `proposed`, for a person to accept, unless you give another. "
+            '"kinds": {"exact": ["trigger"]}}}`. Give an element a `lifecycle_status`: '
+            "`implementation` for code that exists, `proposed` for an element you suggest. "
             "The change is checked before anything is written: one that would leave the "
             "project unable to load is refused, with the problems. The result lists what was "
             "written and the findings the change added and resolved."
@@ -477,7 +476,8 @@ TOOLS: tuple[Tool, ...] = (
             '"quakelog.sync"}`, by a part\'s path within the template), so the instance is '
             "written around what exists; the parts not assigned are created, under `parent`. "
             "`copy` writes a starting point with no instance and no link to the template. "
-            "The result's findings say whether the instance conforms."
+            "`lifecycle_status` is set on every element created. The result's findings say "
+            "whether the instance conforms."
         ),
         params={
             "template": Param(
@@ -499,6 +499,14 @@ TOOLS: tuple[Tool, ...] = (
                 _pairs,
             ),
             "copy": Param({"type": "boolean", "default": False}, _flag),
+            "lifecycle_status": Param(
+                {
+                    "enum": list(LIFECYCLE),
+                    "description": "For the elements created: `implementation` for code that "
+                    "exists, `proposed` for elements you suggest. Default: not stated.",
+                },
+                _choice(LIFECYCLE),
+            ),
             "context": CONTEXT_WRITE,
             "model": MODEL,
         },

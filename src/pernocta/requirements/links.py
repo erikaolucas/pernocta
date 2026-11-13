@@ -19,8 +19,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from pernocta.model.model import Model
+from pernocta.problems import Finding, Location, Severity
 from pernocta.requirements import Requirement, render_block, with_block
-from pernocta.store.problems import Finding, Location, Severity
 
 Locate = Callable[[str, str], Location]
 

@@ -10,9 +10,9 @@ from typing import Any, cast
 
 from pernocta import files
 from pernocta.model.names import is_registry_name
+from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import check_range
 from pernocta.store.manifest import check_pack_id
-from pernocta.store.problems import LoadError, Location, Problem
 from pernocta.store.specs import SPECS_BY_TYPE
 
 FORMAT = 1

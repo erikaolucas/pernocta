@@ -26,10 +26,10 @@ from pathlib import Path
 from typing import Any, cast
 
 from pernocta import files
+from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import SEMVER
 from pernocta.store.codecs import FieldSpec, Text, emit_field_lines, parse_fields
 from pernocta.store.manifest import PACK_ID
-from pernocta.store.problems import LoadError, Location, Problem
 
 LOCK = "packs.lock"
 FORMAT = 1

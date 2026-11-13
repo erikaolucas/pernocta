@@ -10,8 +10,8 @@ from typing import Any, cast
 
 from pernocta import files
 from pernocta.model.names import owner_of
+from pernocta.problems import Location, Problem
 from pernocta.store.codecs import describe, emit_field_lines, parse_fields
-from pernocta.store.problems import Location, Problem
 from pernocta.store.specs import RecordSpec
 from pernocta.vocabulary import PROJECT
 

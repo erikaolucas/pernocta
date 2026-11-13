@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pernocta": {
+      "command": "uv",
+      "args": [
+        "run",
+        "pernocta",
+        "mcp"
+      ]
+    }
+  }
+}

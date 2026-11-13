@@ -23,6 +23,7 @@ from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
 from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
+from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import GuardedBinding, load_code
 from pernocta.registry.directory import Installed, PackIndex, default_packs_dir, scan
@@ -33,7 +34,6 @@ from pernocta.sets.domain import Domain
 from pernocta.store import LoadError, LoadResult, ModelStore
 from pernocta.store.config import load_config
 from pernocta.store.packs import Pack, load_pack
-from pernocta.store.problems import Finding, Location, Severity, finding_order
 from pernocta.store.store import Changes
 
 

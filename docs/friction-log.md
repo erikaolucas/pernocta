@@ -120,3 +120,88 @@ Each entry records:
   isn't on `PATH`, and keeps an entry a person has changed.
 - **Findings:** none new.
 - **Agent:** not yet used by one. Step 7 registers the server in this repository.
+
+## 2026-11-13: pernocta models itself (ADR 0028 step 7)
+
+- **What:** the first model of pernocta in `pernocta/`, written through the MCP server's
+  tools by an agent, and the server registered in this repository.
+- **Time:** one session, with the organization agreed beforehand.
+- **Records:** 83 for 17,660 bound lines (4.7 per thousand): 24 elements, 28 ports, 14
+  connections, 1 invariant, 3 views, 4 kinds and 9 types. Lines per element:
+
+  | Element | Files | Lines | Non-blank |
+  |---|---|---|---|
+  | `core.api` | 12 | 3,332 | 2,851 |
+  | `core.store` | 15 | 3,013 | 2,538 |
+  | `core.registry` | 9 | 1,973 | 1,669 |
+  | `mcp_server` | 4 | 1,516 | 1,314 |
+  | `core.check` | 7 | 1,480 | 1,300 |
+  | `core.types` | 5 | 1,003 | 838 |
+  | `core.sets` | 8 | 941 | 734 |
+  | `cli` | 1 | 915 | 778 |
+  | `core.model` | 6 | 844 | 667 |
+  | `core.code` | 5 | 631 | 490 |
+  | `core.requirements` | 3 | 625 | 529 |
+  | `core.authoring` | 2 | 420 | 358 |
+  | `text` | 1 | 297 | 253 |
+  | `core.packapi` | 2 | 252 | 205 |
+  | `python_pack` | 3 | 237 | 196 |
+  | `core.views` | 1 | 105 | 88 |
+  | `core.problems` | 1 | 76 | 56 |
+
+  `core` holds 14,695 lines, five sixths of the whole. pernocta can't report this itself
+  yet; it was counted from the bindings by a script.
+- **Couldn't say:**
+  - **No description on elements, ports, connections or types,** which C4 asks of every
+    element and relationship. The kinds declare `attrs.description` and `attrs.technology`
+    typed `any` as a stand-in; ports and connections have nothing, so their names carry
+    their meaning.
+  - **No version scheme:** `version` and `language_version` need one from a pack, and
+    none ships.
+  - **No command adds a pack to `pernocta.toml`;** it was edited by hand.
+- **Friction in the tools:**
+  - **`affected_by` takes port IDs only,** where `from`, `to`, `parent` and an invariant's
+    sets take paths. The first try with paths was refused.
+  - **`create` makes an element `proposed` unless told otherwise,** with no way to say
+    "not stated" but unsetting afterwards. The six elements around pernocta were made
+    `proposed` and then unset.
+  - **`path:` globs match build output:** `src/pernocta/store/**` bound the
+    `__pycache__/*.pyc` files, which `context_for_change` then listed as code. The globs
+    were narrowed to `*.py`. Whether path bindings should skip what git ignores is open.
+  - **D4 misses two kinds of file:** the Python pack's own code, whose path
+    (`packs/python/0.1.0/…`) isn't a module name, and an `__init__.py` with no
+    definitions. Neither is reported as unbound.
+- **Findings:** the invariant that the core never causes a frontend was violated at once
+  (G10, definite): the core writes model files, and the MCP server's watcher refreshes on
+  them. True, and intended, so the invariant now allows paths through `project_files`.
+  Before this session, frontends imported findings from `store`. Re-exporting them from
+  `api` made the rule "frontends import only `api`" true, ready for ADR 0030 to check.
+- **Agent:** the records were written by an agent through `create` and `update` over
+  stdio. The tool descriptions' examples were enough to write `fields` right the first
+  time, but for `affected_by`. Claude Code itself loads the server from the next session.
+
+## 2026-11-13: resolving step 7's friction
+
+- **Done:** four of the six points the self-model raised. Under an hour, no records
+  written.
+  - **`affected_by` takes paths:** its inputs are resolved like every other reference
+    (api.md §4.9). `unmodelled` stays as it is, and a non-port is refused by name.
+  - **No `proposed` by default:** `create` and `use_template` leave `lifecycle_status`
+    unstated unless given (ADR 0028, amended). `use_template` gained the argument over
+    MCP.
+  - **Globs skip what git ignores:** this applies to path bindings and to packs'
+    `include` (record-format §2.5, ADR 0004). It asks `git ls-files --others --ignored
+    --exclude-standard --directory`, prunes ignored directories from the walk, and never
+    enters `.git`. It is a first measure: language packs naming their source files may
+    replace it.
+  - **Descriptions:** drafted as ADR 0033, proposed.
+- **Left open:**
+  - D4 missing the Python pack's own code, whose path isn't a module name;
+  - a command to add a pack to `pernocta.toml`;
+  - a version-scheme pack.
+- **Found on the way:**
+  - The write error said "is a element"; it now uses the right article.
+  - `files.value` asked its getter on every call, so a load with 25 path bindings would
+    have run git 25 times. It now asks once per key per load.
+- **Measure:** none yet. This removes friction, not ceremony; the self-model's numbers
+  are unchanged.

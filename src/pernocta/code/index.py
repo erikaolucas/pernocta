@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
@@ -23,11 +24,11 @@ from pernocta import files
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, Resolution, SourceFile
 from pernocta.model.names import owner_of
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry.code import GuardedBinding
 from pernocta.sets.domain import DomainFailure
 from pernocta.sets.logic import Answer
 from pernocta.store.packs import Pack
-from pernocta.store.problems import Finding, Location, Severity
 
 # ---- globs (record-format §2.5)
 
@@ -64,8 +65,10 @@ def specificity(glob: str) -> tuple[int, int]:
 
 
 def matching_files(root: Path, glob: str) -> list[str]:
-    """The files under `root` that `glob` matches, relative and with `/`, sorted."""
+    """The files under `root` that `glob` matches, relative and with `/`, sorted, leaving
+    out what git ignores and `.git` itself (record-format §2.5)."""
     pattern = glob_regex(glob)
+    skipped = ignored(root)
     literal: list[str] = []
     for segment in glob.split("/")[:-1]:
         if any(c in segment for c in "*?"):
@@ -73,14 +76,41 @@ def matching_files(root: Path, glob: str) -> list[str]:
         literal.append(segment)
     start = root.joinpath(*literal)
     found: list[str] = []
-    if not files.is_dir(start):
+    walked = ["/".join(literal[: i + 1]) + "/" for i in range(len(literal))]
+    if not files.is_dir(start) or ".git" in literal or any(d in skipped for d in walked):
         return found
-    for directory, _, names in files.walk(start):
+    for directory, subdirectories, names in files.walk(start):
+        here = Path(directory).relative_to(root).as_posix()
+        prefix = "" if here == "." else here + "/"
+        subdirectories[:] = [
+            d for d in subdirectories if d != ".git" and f"{prefix}{d}/" not in skipped
+        ]
         for name in names:
-            relative = Path(directory, name).relative_to(root).as_posix()
-            if pattern.fullmatch(relative):
+            relative = prefix + name
+            if relative not in skipped and pattern.fullmatch(relative):
                 found.append(relative)
     return sorted(found)
+
+
+def ignored(root: Path) -> frozenset[str]:
+    """What git ignores under `root` and doesn't track: files, and directories ending in
+    `/`, relative to `root`. Nothing outside a git work tree, without git, or when `root`
+    itself is ignored, since then git can't say what the project's own files are."""
+    return files.value(f"ignored:{root}", partial(_git_ignored, root))
+
+
+def _git_ignored(root: Path) -> frozenset[str]:
+    command = ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "--directory"]
+    try:
+        listed = subprocess.run(
+            [*command, "-z"], cwd=root, capture_output=True, check=False, timeout=30
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return frozenset()
+    entries = frozenset(listed.stdout.decode("utf-8", "surrogateescape").split("\0")) - {""}
+    if listed.returncode != 0 or "./" in entries:
+        return frozenset()
+    return entries
 
 
 # ---- the index

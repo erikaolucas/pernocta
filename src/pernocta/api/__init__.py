@@ -1,4 +1,5 @@
-"""The core API, version 0 (docs/spec/api.md): what every frontend uses.
+"""The core API, version 0 (docs/spec/api.md): what every frontend uses, and the only
+part of the core a frontend imports: findings and requirement kinds are re-exported here.
 
 from pernocta import api
 session = api.open_project()
@@ -40,10 +41,13 @@ from pernocta.api.results import (
 from pernocta.api.session import Actor, Session, init, open_project
 from pernocta.api.version import API_VERSION
 from pernocta.model.records import LIFECYCLE
+from pernocta.problems import Finding, Location, Severity
+from pernocta.requirements import KINDS as REQUIREMENT_KINDS
 
 __all__ = [
     "API_VERSION",
     "LIFECYCLE",
+    "REQUIREMENT_KINDS",
     "Actor",
     "AlreadyExists",
     "ChangesResult",
@@ -51,12 +55,14 @@ __all__ = [
     "ContextResult",
     "FetchFailed",
     "FetchResult",
+    "Finding",
     "FormatResult",
     "GetResult",
     "InitResult",
     "InstallResult",
     "InvalidChange",
     "ListResult",
+    "Location",
     "LockResult",
     "NewRequirementResult",
     "PackStatus",
@@ -69,6 +75,7 @@ __all__ = [
     "Result",
     "RevisionResult",
     "Session",
+    "Severity",
     "StaleWrite",
     "UnknownReference",
     "UsageError",

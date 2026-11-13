@@ -16,9 +16,9 @@ from typing import cast
 from resolvelib import AbstractProvider, BaseReporter, Resolver
 from resolvelib.resolvers import RequirementInformation, ResolutionImpossible
 
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry.directory import Installed, PackIndex
 from pernocta.semver import Range
-from pernocta.store.problems import Finding, Location, Severity
 
 CONFIG = Path("pernocta.toml")
 

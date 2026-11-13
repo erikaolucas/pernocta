@@ -1,0 +1,297 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[port]]
+id = "P-00MJ2KY5"
+element = "E-1FVV8WY4"
+name = "changes"
+direction = "consumes"
+kinds = { exact = ["trigger"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-0YZ47EFD"
+element = "E-YP6YCSEM"
+name = "install"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack" }
+affected_by.data = [
+  "P-DTCFSR06",
+  "unmodelled",
+]
+affected_by.trigger = [
+  "P-DTCFSR06",
+]
+
+[[port]]
+id = "P-2CESX9AY"
+element = "E-VYXPTMAK"
+name = "domains"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.domain_call" }
+
+[[port]]
+id = "P-3SYSK1JM"
+element = "E-1FVV8WY4"
+name = "tools"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.tool_call" }
+
+[[port]]
+id = "P-3YPSZZ72"
+element = "E-XA0N89J3"
+name = "helpers"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack_api_call" }
+
+[[port]]
+id = "P-5M3NYAPG"
+element = "E-69E8HRWY"
+name = "commands"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.command" }
+
+[[port]]
+id = "P-9N4DAJR3"
+element = "E-0ENBDJS5"
+name = "packs"
+direction = "consumes"
+kinds = { exact = ["data"] }
+type = { exact = "custom.pack" }
+
+[[port]]
+id = "P-CDGJSFF7"
+element = "E-CZ2ZXHWS"
+name = "grammars"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.grammar" }
+affected_by.data = [
+  "P-P5K92KE5",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-DTCFSR06"
+element = "E-YP6YCSEM"
+name = "operations"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.operation" }
+
+[[port]]
+id = "P-GDHMX9R2"
+element = "E-98JBC8YC"
+name = "tool_calls"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.tool_call" }
+affected_by.data = [
+  "unmodelled",
+]
+affected_by.trigger = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-GENGRV51"
+element = "E-DYVYHJFC"
+name = "sources"
+direction = "consumes"
+kinds = { exact = ["data"] }
+type = { exact = "custom.source" }
+
+[[port]]
+id = "P-HBSP1G1B"
+element = "E-VYXPTMAK"
+name = "helpers"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack_api_call" }
+affected_by.data = [
+  "P-2CESX9AY",
+]
+affected_by.trigger = [
+  "P-2CESX9AY",
+]
+
+[[port]]
+id = "P-HWM4J795"
+element = "E-0ENBDJS5"
+name = "pack_code"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.domain_call" }
+affected_by.data = [
+  "P-9N4DAJR3",
+  "unmodelled",
+]
+affected_by.trigger = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-JE15EJ5W"
+element = "E-XXD8J5Q2"
+name = "files"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.source" }
+affected_by.data = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-KM46P3ND"
+element = "E-27ZBV7S5"
+name = "packs"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.pack" }
+affected_by.data = [
+  "P-RJ2WN86R",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-P5K92KE5"
+element = "E-CZ2ZXHWS"
+name = "fetched"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.grammar" }
+
+[[port]]
+id = "P-PQWGAN2S"
+element = "E-98TB7J90"
+name = "writes"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.model_files" }
+affected_by.data = [
+  "P-Z4E0VP03",
+  "unmodelled",
+]
+affected_by.trigger = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-R3HFNY83"
+element = "E-654MHA41"
+name = "records"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.model_files" }
+affected_by.data = [
+  "P-WPSZMSW6",
+  "unmodelled",
+]
+
+[[port]]
+id = "P-RJ2WN86R"
+element = "E-27ZBV7S5"
+name = "install"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack" }
+
+[[port]]
+id = "P-SJZ9Z708"
+element = "E-DYVYHJFC"
+name = "fetch"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.grammar" }
+affected_by.data = [
+  "unmodelled",
+]
+affected_by.trigger = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-TX4TFB3E"
+element = "E-DYVYHJFC"
+name = "grammars"
+direction = "consumes"
+kinds = { exact = ["data"] }
+type = { exact = "custom.grammar" }
+
+[[port]]
+id = "P-VM39Q83P"
+element = "E-69E8HRWY"
+name = "operations"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.operation" }
+affected_by.data = [
+  "P-5M3NYAPG",
+  "unmodelled",
+]
+affected_by.trigger = [
+  "P-5M3NYAPG",
+]
+
+[[port]]
+id = "P-WPSZMSW6"
+element = "E-654MHA41"
+name = "writes"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.model_files" }
+
+[[port]]
+id = "P-Y8HRBHT4"
+element = "E-H1DCTE6N"
+name = "commands"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.command" }
+affected_by.data = [
+  "unmodelled",
+]
+affected_by.trigger = [
+  "unmodelled",
+]
+
+[[port]]
+id = "P-Z4E0VP03"
+element = "E-98TB7J90"
+name = "reads"
+direction = "consumes"
+kinds = { exact = ["data"] }
+type = { exact = "custom.model_files" }
+
+[[port]]
+id = "P-ZBVKW060"
+element = "E-1FVV8WY4"
+name = "operations"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.operation" }
+affected_by.data = [
+  "P-3SYSK1JM",
+  "unmodelled",
+]
+affected_by.trigger = [
+  "P-00MJ2KY5",
+  "P-3SYSK1JM",
+]
+
+[[port]]
+id = "P-ZXW6V9Y2"
+element = "E-654MHA41"
+name = "changes"
+direction = "produces"
+kinds = { exact = ["trigger"] }
+type = { exact = "nothing" }
+affected_by.trigger = [
+  "P-WPSZMSW6",
+  "unmodelled",
+]

@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry.directory import Installed, PackIndex
 from pernocta.registry.lock import LOCK, Locked, tree_hash
 from pernocta.registry.resolve import (
@@ -22,7 +23,6 @@ from pernocta.registry.resolve import (
     resolve,
 )
 from pernocta.semver import Version
-from pernocta.store.problems import Finding, Location, Severity
 
 
 @dataclass(frozen=True)

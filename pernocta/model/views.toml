@@ -1,0 +1,38 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[view]]
+id = "V-1W96Q1YG"
+name = "context"
+depth = 1
+
+[[view]]
+id = "V-D0RG2PNP"
+name = "containers"
+of = "E-3V8Z7XSA"
+primary = true
+depth = 1
+elements = [
+  "E-27ZBV7S5",
+  "E-654MHA41",
+  "E-98JBC8YC",
+  "E-CZ2ZXHWS",
+  "E-H1DCTE6N",
+  "E-XXD8J5Q2",
+]
+
+[[view]]
+id = "V-G29JMCDK"
+name = "core"
+of = "E-E2EZQJ99"
+primary = true
+depth = 1
+elements = [
+  "E-1FVV8WY4",
+  "E-27ZBV7S5",
+  "E-654MHA41",
+  "E-69E8HRWY",
+  "E-CZ2ZXHWS",
+  "E-VYXPTMAK",
+  "E-XXD8J5Q2",
+]

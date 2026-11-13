@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from pernocta.model import Element, Model, View
+from pernocta.problems import Location
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.integrity import integrity_findings
-from pernocta.store.problems import Location
 from pernocta.views import drawn, primary_view
 
 # system ─┬─ a ─┬─ a1

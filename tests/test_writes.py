@@ -70,6 +70,20 @@ def test_create_resolves_references_and_writes_canonically(example: api.Session)
         "port", {"element": "quakelog.parser", "name": "text", "direction": "consumes"}
     )
     assert port.created[0].path == "quakelog.parser:text"
+    # An output's inputs may be paths too; `unmodelled` stays as it is.
+    tree = example.create(
+        "port",
+        {
+            "element": "quakelog.parser",
+            "name": "tree",
+            "direction": "produces",
+            "affected_by": {"data": ["quakelog.parser:text", "unmodelled"]},
+        },
+    ).created[0]
+    record = example.get(tree.id, depth=0).record
+    assert record["affected_by"] == {"data": sorted([port.created[0].id, "unmodelled"])}
+    with pytest.raises(api.UsageError, match="is an element, not port"):
+        example.update(tree.id, {"affected_by": {"data": ["quakelog.parser"]}})
 
 
 def test_findings_added_and_resolved(example: api.Session) -> None:

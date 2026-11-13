@@ -1,0 +1,114 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[connection]]
+id = "C-12EQSV1E"
+from = "P-ZBVKW060"
+to = "P-DTCFSR06"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.operation" }
+phase = "run"
+
+[[connection]]
+id = "C-1QKKWJA4"
+from = "P-HWM4J795"
+to = "P-2CESX9AY"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.domain_call" }
+phase = "run"
+
+[[connection]]
+id = "C-8NFGEVNC"
+from = "P-HBSP1G1B"
+to = "P-3YPSZZ72"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack_api_call" }
+phase = "run"
+
+[[connection]]
+id = "C-AEMBPCA5"
+from = "P-PQWGAN2S"
+to = "P-WPSZMSW6"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.model_files" }
+phase = "run"
+
+[[connection]]
+id = "C-GMHZ3AZF"
+from = "P-0YZ47EFD"
+to = "P-RJ2WN86R"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack" }
+phase = "run"
+
+[[connection]]
+id = "C-K4G9XYK6"
+from = "P-GDHMX9R2"
+to = "P-3SYSK1JM"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.tool_call" }
+phase = "run"
+
+[[connection]]
+id = "C-KJHEPQM6"
+from = "P-ZXW6V9Y2"
+to = "P-00MJ2KY5"
+kinds = { exact = ["trigger"] }
+type = { exact = "nothing" }
+phase = "run"
+
+[[connection]]
+id = "C-MCAAP10X"
+from = "P-JE15EJ5W"
+to = "P-GENGRV51"
+kinds = { exact = ["data"] }
+type = { exact = "custom.source" }
+phase = "run"
+
+[[connection]]
+id = "C-NV1J2XH0"
+from = "P-Y8HRBHT4"
+to = "P-5M3NYAPG"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.command" }
+phase = "run"
+
+[[connection]]
+id = "C-RZ57EFK4"
+from = "P-CDGJSFF7"
+to = "P-TX4TFB3E"
+kinds = { exact = ["data"] }
+type = { exact = "custom.grammar" }
+phase = "run"
+
+[[connection]]
+id = "C-T2K9GV3X"
+from = "P-R3HFNY83"
+to = "P-Z4E0VP03"
+kinds = { exact = ["data"] }
+type = { exact = "custom.model_files" }
+phase = "run"
+
+[[connection]]
+id = "C-TXXCGNQP"
+from = "P-VM39Q83P"
+to = "P-DTCFSR06"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.operation" }
+phase = "run"
+
+[[connection]]
+id = "C-WE9AH0A6"
+from = "P-SJZ9Z708"
+to = "P-P5K92KE5"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.grammar" }
+phase = "run"
+
+[[connection]]
+id = "C-YE3FGQ1T"
+from = "P-KM46P3ND"
+to = "P-9N4DAJR3"
+kinds = { exact = ["data"] }
+type = { exact = "custom.pack" }
+phase = "run"

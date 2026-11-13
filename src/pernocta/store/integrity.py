@@ -30,7 +30,7 @@ from dataclasses import replace
 
 from pernocta.model.model import Model
 from pernocta.model.records import Port, TemplateEntry
-from pernocta.store.problems import Finding, Location, Severity
+from pernocta.problems import Finding, Location, Severity
 from pernocta.vocabulary import UNMODELLED
 
 Locate = Callable[[str], Location]

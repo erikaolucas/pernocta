@@ -20,8 +20,8 @@ from pernocta.api.errors import UsageError
 from pernocta.api.results import ContextResult, Ref, finding_json
 from pernocta.model.model import Model
 from pernocta.model.records import Element, Invariant, Port
+from pernocta.problems import Finding
 from pernocta.project import ProjectResult
-from pernocta.store.problems import Finding
 from pernocta.views import drawn
 
 if TYPE_CHECKING:

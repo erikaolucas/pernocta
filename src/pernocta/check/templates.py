@@ -42,13 +42,13 @@ from pernocta.model.records import (
     NameSet,
     Port,
 )
+from pernocta.problems import Finding, Location, Severity
 from pernocta.registry import Registry
 from pernocta.registry.registry import TemplateContext, TemplateRecord
 from pernocta.sets.bounds import Bounds, Grade, bounds_from_interval, contained, grade_flow
 from pernocta.sets.logic import Answer, Verdict
 from pernocta.sets.names import NameSets
 from pernocta.store import LoadResult
-from pernocta.store.problems import Finding, Location, Severity
 from pernocta.types import TypeEngine, TypeExpr, parse_type
 from pernocta.vocabulary import PROJECT, UNMODELLED
 

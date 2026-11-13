@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from pernocta.api.version import API_VERSION
-from pernocta.store.problems import Problem
+from pernocta.problems import Problem
 
 
 class PernoctaError(Exception):

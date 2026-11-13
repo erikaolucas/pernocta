@@ -1,0 +1,8 @@
+# pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
+
+format = 1
+
+[[pack]]
+id = "python"
+version = "0.1.0"
+hash = "sha256:9d4b790fddd63c778aa33cd465c1baa1d6b4120422c45b4596043a0ed162d905"

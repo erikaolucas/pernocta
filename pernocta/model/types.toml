@@ -1,0 +1,29 @@
+# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
+# Format: docs/spec/record-format.md, version 1.
+
+[[type]]
+name = "custom.command"
+
+[[type]]
+name = "custom.domain_call"
+
+[[type]]
+name = "custom.grammar"
+
+[[type]]
+name = "custom.model_files"
+
+[[type]]
+name = "custom.operation"
+
+[[type]]
+name = "custom.pack"
+
+[[type]]
+name = "custom.pack_api_call"
+
+[[type]]
+name = "custom.source"
+
+[[type]]
+name = "custom.tool_call"

@@ -314,9 +314,9 @@ def test_create_update_and_remove(root: Path) -> None:
             lines = _text(created).splitlines()
             assert lines[0] == f"created element quakelog.parser ({ref['id']})"
             assert "wrote model/elements.toml" in lines
-            # An agent's element is proposed, for a person to accept (ADR 0019).
+            # An element's lifecycle is what the agent gives, and unstated otherwise.
             got = await _call(client, "get", {"ref": ref["id"], "depth": 0})
-            assert got.structured_content["record"]["lifecycle_status"] == "proposed"
+            assert "lifecycle_status" not in got.structured_content["record"]
             chosen = await _call(
                 client,
                 "create",
@@ -380,6 +380,7 @@ def test_templates_and_requirements(root: Path) -> None:
                     "template": "custom:call",
                     "parent": "quakelog",
                     "assign": {"caller": "quakelog.decoder"},
+                    "lifecycle_status": "proposed",
                 },
             )
             assert not used.is_error, _text(used)

@@ -27,10 +27,10 @@ from typing import Any, Literal
 from pernocta.model.model import Model
 from pernocta.model.names import owner_of
 from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, TypeDef
+from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry.registry import Entry, Origin, Registry, TemplateContext, Use
 from pernocta.sets.domain import Domain
 from pernocta.store.packs import Pack
-from pernocta.store.problems import Finding, Location, Severity, finding_order
 from pernocta.store.store import LoadResult
 from pernocta.types.ast import (
     DomainRef,

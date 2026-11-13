@@ -28,7 +28,8 @@ is a tree, template instances are `T-` records, and views keep no positions (ADR
 (`get`, `list`, `check`), the write tools (`create`, `update`, `remove`, `use_template`,
 `new_requirement`), `context_for_change` (also `pernocta context`), the resources and change
 notifications, the prompts `scope_change` and `review_drift`, and registration with
-`pernocta init --mcp` (steps 1–6); next is pernocta modelling itself. Then, in order
+`pernocta init --mcp` (steps 1–6); and pernocta models itself in `pernocta/`, with the
+server registered in `.mcp.json` (step 7). Then, in order
 (ADRs 0029–0031, accepted 2026-11-10): structural diffs (ADR 0029); Python and TypeScript with import
 edges, D2, D3, the `requires` kind, the CI gate and guided onboarding (ADR 0030); the LikeC4
 and Mermaid exporters (ADR 0027); and, throughout, the friction log and measurement
@@ -131,3 +132,22 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   records per thousand lines of bound code ([ADR 0031](docs/decisions/0031-measurement-before-features.md)).
 - Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, LikeC4, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.
+
+<!-- pernocta:begin (written by `pernocta init --mcp`) -->
+## pernocta
+
+This repository's intended structure is modelled with pernocta, in `pernocta/`: elements,
+their ports and the connections between them, invariants, and the requirements each element
+satisfies, bound to the code. The `pernocta` MCP server serves it.
+
+- Before changing code, call `context_for_change` on the element the code belongs to, or on
+  the requirement the change serves: it links the requirements, states the invariants, and
+  lists the ports and neighbours the change must keep working.
+- After changing code or structure, call `check`, and fix or explain the findings the change
+  added.
+- Change files under `pernocta/model/` and `pernocta/templates/` only through the tools
+  (`create`, `update`, `remove`, `use_template`). Requirement files in
+  `pernocta/requirements/` are Markdown, edited by hand.
+- Give elements you add a `lifecycle_status`: `implementation` for code that exists,
+  `proposed` for an element you suggest, for a person to accept.
+<!-- pernocta:end -->

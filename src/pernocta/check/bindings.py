@@ -23,9 +23,9 @@ from pathlib import Path
 from pernocta.code.bindings import Definition
 from pernocta.code.index import CodeIndex, glob_regex, matching_files, specificity
 from pernocta.model.records import Element, LifecycleStatus
+from pernocta.problems import Finding, Location, Severity
 from pernocta.sets.logic import Answer
 from pernocta.store import LoadResult
-from pernocta.store.problems import Finding, Location, Severity
 
 _BEFORE = ("proposed", "planning", "requirements_analysis", "design")
 

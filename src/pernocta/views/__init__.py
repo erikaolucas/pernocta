@@ -16,7 +16,7 @@ from dataclasses import replace
 
 from pernocta.model.model import Model
 from pernocta.model.records import View
-from pernocta.store.problems import Finding, Location, Severity
+from pernocta.problems import Finding, Location, Severity
 
 type Locate = Callable[[str], Location]
 

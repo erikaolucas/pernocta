@@ -21,12 +21,12 @@ from pernocta.model.ids import new_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name, owner_of
 from pernocta.model.records import LIFECYCLE
+from pernocta.problems import Finding, Location, Problem
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import LoadError, ModelStore
-from pernocta.store.problems import Finding, Location, Problem
 from pernocta.store.specs import KIND, TEMPLATE_SPECS, TYPE, RecordSpec
 from pernocta.store.store import StaleFiles
-from pernocta.vocabulary import PROJECT
+from pernocta.vocabulary import PROJECT, UNMODELLED
 
 if TYPE_CHECKING:
     from pernocta.api.session import Session
@@ -527,6 +527,19 @@ class _Resolver:
                     self.one(v, wanted, name) if isinstance(v, str) else v
                     for v in cast(list[object], value)
                 ]
+        affected_by = table.get("affected_by") if record_type == "port" else None
+        if isinstance(affected_by, dict):
+            table["affected_by"] = {
+                kind: [
+                    self.one(v, "port", "affected_by")
+                    if isinstance(v, str) and v.strip() != UNMODELLED
+                    else v
+                    for v in cast(list[object], inputs)
+                ]
+                if isinstance(inputs, list)
+                else inputs
+                for kind, inputs in cast(dict[str, object], affected_by).items()
+            }
         entries = table.get("templates")
         if isinstance(entries, list):
             table["templates"] = [self._template_entry(e) for e in cast(list[object], entries)]
@@ -543,10 +556,9 @@ class _Resolver:
             where = "the model" if self.context == "model" else f"{self.context}'s templates"
             raise UsageError(f"`{field}`: {ref!r} isn't in {where}")
         allowed = (wanted,) if wanted is not None else ("element", "port")
-        if resolved.record_type not in allowed:
-            raise UsageError(
-                f"`{field}`: {ref!r} is a {resolved.record_type}, not {' or '.join(allowed)}"
-            )
+        if (found := resolved.record_type) not in allowed:
+            a = "an" if found[0] in "aeiou" else "a"
+            raise UsageError(f"`{field}`: {ref!r} is {a} {found}, not {' or '.join(allowed)}")
         return resolved.id
 
     def _entry(self, value: object, key: str, wanted: str) -> object:
