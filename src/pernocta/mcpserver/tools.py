@@ -203,7 +203,9 @@ def _list(session: Session, a: Json, _: Actor) -> Result:
 
 
 def _check(session: Session, a: Json, _: Actor) -> Result:
-    return session.check(a.get("refs", ()), a.get("select", ()), a.get("ignore", ()))
+    return session.check(
+        a.get("refs", ()), a.get("select", ()), a.get("ignore", ()), a.get("stats", False)
+    )
 
 
 def _context(session: Session, a: Json, _: Actor) -> Result:
@@ -338,6 +340,15 @@ TOOLS: tuple[Tool, ...] = (
                 {**STRINGS, "description": "Only these finding codes (`D1`, `G10`, …)."}, _texts
             ),
             "ignore": Param({**STRINGS, "description": "Leave out these finding codes."}, _texts),
+            "stats": Param(
+                {
+                    "type": "boolean",
+                    "description": "Also the whole model's size: records by type, elements "
+                    "bound and planned, unmapped files, and records per thousand lines of "
+                    "bound code (the budget is 3 to 15).",
+                },
+                _flag,
+            ),
         },
         result="CheckResult",
         run=_check,

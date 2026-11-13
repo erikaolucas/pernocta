@@ -120,7 +120,23 @@ DEFS: dict[str, Schema] = {
         path=_nullable(STRING),
     ),
     # ---- results
-    "CheckResult": _result("CheckResult", findings=_array(_ref("Finding")), counts=_ref("Counts")),
+    "Stats": _object(
+        "Stats",
+        records={"type": "object", "additionalProperties": INTEGER},
+        total=INTEGER,
+        elements=INTEGER,
+        bound=INTEGER,
+        planned=INTEGER,
+        unmapped=INTEGER,
+        bound_lines=INTEGER,
+        per_thousand_lines=_nullable({"type": "number"}),
+    ),
+    "CheckResult": _object(
+        "CheckResult",
+        optional={"api": _ref("ApiVersion"), "stats": _ref("Stats")},
+        findings=_array(_ref("Finding")),
+        counts=_ref("Counts"),
+    ),
     "GetResult": _result(
         "GetResult",
         ref=_ref("RefObject"),

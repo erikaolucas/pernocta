@@ -80,3 +80,20 @@ and decide what the tool descriptions and `context_for_change` change next.
 - **Phase documents** gain a "measured by" line per step, pointing at the log.
 - The spec example is either slimmed to the budget or kept as a deliberately detailed
   fixture with a note saying so.
+
+## Added on implementation
+
+**§2, `pernocta check --stats` (2026-11-13):** the API's `check` takes `stats`, the MCP
+tool too, and the result adds the whole project's numbers, whatever the scope (api.md
+§4.2, cli.md §5.2).
+
+- **Records** are the project's own: `model/` by type, and all of `templates/` as one
+  count. Requirements are intent, not structure, and packs aren't the project's.
+- **Lines of bound code** are physical lines, blank lines and comments included: telling
+  code from comments needs the language, which the core doesn't know (P10). A path
+  binding counts its whole files, a symbol binding its definitions, and each line counts
+  once.
+- **Planned** follows the glossary: an element without children whose bindings name no
+  code. Parents wrap their children (ADR 0013) and are neither bound nor planned.
+- **Unmapped** is the number of files with D4.
+- pernocta's own model: 83 records for 17,966 lines, 4.6 per thousand.

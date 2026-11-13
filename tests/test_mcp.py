@@ -129,12 +129,16 @@ def test_list_and_check(root: Path) -> None:
             assert _text(checked).endswith("0 errors, 12 warnings, 9 info")
             scoped = await _call(client, "check", {"refs": ["quakelog.sync"], "select": ["G9"]})
             assert {f["code"] for f in scoped.structured_content["findings"]} <= {"G9"}
+            sized = await _call(client, "check", {"select": ["G9"], "stats": True})
+            assert sized.structured_content["stats"]["records"]["element"] > 0
+            assert "records per thousand lines" in _text(sized)
             for tool in TOOLS:
                 schema = tool.output_schema()
                 if tool.name == "list":
                     jsonschema.validate(found.structured_content, schema)
                 if tool.name == "check":
                     jsonschema.validate(checked.structured_content, schema)
+                    jsonschema.validate(sized.structured_content, schema)
 
     _run(test)
 

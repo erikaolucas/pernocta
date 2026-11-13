@@ -26,6 +26,9 @@
       "$ref": "#/$defs/ListItem"
     },
     {
+      "$ref": "#/$defs/Stats"
+    },
+    {
       "$ref": "#/$defs/CheckResult"
     },
     {
@@ -320,6 +323,57 @@
       ],
       "additionalProperties": false
     },
+    "Stats": {
+      "type": "object",
+      "title": "Stats",
+      "properties": {
+        "records": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "total": {
+          "type": "integer"
+        },
+        "elements": {
+          "type": "integer"
+        },
+        "bound": {
+          "type": "integer"
+        },
+        "planned": {
+          "type": "integer"
+        },
+        "unmapped": {
+          "type": "integer"
+        },
+        "bound_lines": {
+          "type": "integer"
+        },
+        "per_thousand_lines": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "records",
+        "total",
+        "elements",
+        "bound",
+        "planned",
+        "unmapped",
+        "bound_lines",
+        "per_thousand_lines"
+      ],
+      "additionalProperties": false
+    },
     "CheckResult": {
       "type": "object",
       "title": "CheckResult",
@@ -335,6 +389,9 @@
         },
         "api": {
           "$ref": "#/$defs/ApiVersion"
+        },
+        "stats": {
+          "$ref": "#/$defs/Stats"
         }
       },
       "required": [

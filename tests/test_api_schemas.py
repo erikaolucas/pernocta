@@ -41,6 +41,7 @@ def session(tmp_path: Path) -> api.Session:
 def test_results_match_their_schemas(session: api.Session) -> None:
     _valid("ResolveResult", session.resolve("quakelog").to_json())
     _valid("CheckResult", session.check().to_json())
+    _valid("CheckResult", session.check(stats=True).to_json())
     for ref in ("quakelog.sync", "T-5WQX2E9N", "custom:E-6Q2CA7KX", "kind:c4.component"):
         _valid("GetResult", session.get(ref).to_json())
     _valid("GetResult", session.get("R-EY9YGQ5V").to_json())

@@ -12,7 +12,7 @@ import tree_sitter
 import tree_sitter_python
 from conftest import REPO
 
-from pernocta import api
+from pernocta import api, text
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, SourceFile
 from pernocta.packapi.testing import check_pack
@@ -323,6 +323,47 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
     session.lock(PERSON)
     codes = sorted(f.code for f in session.check().findings if f.code in ("D9", "K11"))
     assert codes == ["D9", "D9", "K11"]
+
+
+# ---- the model's size beside its code (ADR 0031 §2)
+
+
+def test_stats(project: api.Session) -> None:
+    empty = project.check(stats=True).stats
+    assert empty is not None
+    assert (empty.total, empty.elements, empty.unmapped, empty.bound_lines) == (0, 0, 2, 0)
+    assert empty.per_thousand is None
+    assert project.check().stats is None
+
+    app = _element(project, "app")
+    for name, binds in (
+        ("store", ["python:app.store:Store"]),  # lines 14 to 26
+        ("put", ["python:app.store:Store.put"]),  # inside Store: counted once
+        ("util", ["path:src/app/util.py"]),  # 6 lines
+        ("schema", ["path:data/*.sql"]),  # 1 line, a file no language pack reads
+        ("later", []),
+        ("gone", ["python:app.store:Gone"]),
+    ):
+        fields = {"name": name, "parent": app, "binds": binds, "lifecycle_status": "design"}
+        project.create("element", fields, actor=PERSON)
+    project.create("port", {"element": "app.util", "name": "out", "direction": "produces"})
+    project.create("element", {"name": "worker"}, context="custom:workers")
+
+    found = project.check(["app.util"], stats=True)
+    assert found.findings == ()  # stats are the whole project's, whatever the scope
+    stats = found.stats
+    assert stats is not None
+    assert dict(stats.records) == {"element": 7, "port": 1, "template": 1}
+    assert (stats.elements, stats.bound, stats.planned, stats.unmapped) == (7, 4, 2, 1)
+    assert stats.bound_lines == 13 + 6 + 1
+    assert stats.per_thousand == 450.0  # 9 records for 20 lines
+    assert found.to_json()["stats"]["per_thousand_lines"] == 450.0
+    assert text.stats_lines(stats) == [
+        "records: 9 (7 elements, 1 port, 1 template record)",
+        "elements: 7, 4 bound, 2 planned",
+        "unmapped: 1 file",
+        "bound code: 20 lines; 450.0 records per thousand lines",
+    ]
 
 
 def test_the_stand_in_carries_the_real_code() -> None:

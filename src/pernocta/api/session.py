@@ -47,6 +47,7 @@ from pernocta.api.results import (
     RevisionResult,
     WriteResult,
 )
+from pernocta.check.stats import stats as model_stats
 from pernocta.code import grammars
 from pernocta.code.index import matching_files
 from pernocta.code.syntax import Range
@@ -312,10 +313,15 @@ class Session:
     # ---- check (api.md §4.2)
 
     def check(
-        self, refs: Iterable[str] = (), select: Iterable[str] = (), ignore: Iterable[str] = ()
+        self,
+        refs: Iterable[str] = (),
+        select: Iterable[str] = (),
+        ignore: Iterable[str] = (),
+        stats: bool = False,
     ) -> CheckResult:
         project = self._load()
         findings = project.findings
+        sizes = model_stats(project.project, project.code, findings) if stats else None
         wanted, unwanted = set(select), set(ignore)
         if wanted:
             findings = tuple(f for f in findings if f.code in wanted)
@@ -327,7 +333,7 @@ class Session:
             for ref in scoped:
                 records |= self._scope(project, self._resolve(project, ref))
             findings = tuple(f for f in findings if f.location.record in records)
-        return CheckResult(findings)
+        return CheckResult(findings, sizes)
 
     def _scope(self, project: ProjectResult, ref: Ref) -> set[str]:
         """The records a reference covers (cli.md §5.2)."""

@@ -35,6 +35,15 @@ def test_init_and_check_an_empty_project(tmp_path: Path) -> None:
     assert "created" in created.stderr
     checked = _run(tmp_path, "check")
     assert (checked.exit_code, checked.stdout) == (0, "no findings\n")
+    stats = _run(tmp_path, "check", "--stats")
+    assert stats.stdout.splitlines() == [
+        "no findings",
+        "",
+        "records: 0",
+        "elements: 0, 0 bound, 0 planned",
+        "unmapped: 0 files",
+        "bound code: 0 lines; no code is bound",
+    ]
     again = _run(tmp_path, "init", str(tmp_path))
     assert again.exit_code == 2
     assert "already exists" in again.stderr

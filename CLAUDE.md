@@ -30,9 +30,11 @@ is a tree, template instances are `T-` records, views keep no positions, and rec
 notifications, the prompts `scope_change` and `review_drift`, and registration with
 `pernocta init --mcp` (steps 1–6); and pernocta models itself in `pernocta/`, with the
 server registered in `.mcp.json` (step 7). Then, in order
-(ADRs 0029–0031, accepted 2026-11-10): structural diffs (ADR 0029); Python and TypeScript with import
-edges, D2, D3, the `requires` kind, the CI gate and guided onboarding (ADR 0030); the LikeC4
-and Mermaid exporters (ADR 0027); and, throughout, the friction log and measurement
+(ADRs 0027–0031, accepted 2026-11-10; reordered 2026-11-13): `pernocta check --stats`
+(ADR 0031 §2, done); the LikeC4 and Mermaid exporters (ADR 0027); structural diffs (ADR 0029),
+whose Markdown and LikeC4 formats build on the exporters; the replay harness (ADR 0031
+§3); Python and TypeScript with import edges, D2, D3, the `requires` kind, the CI gate and
+guided onboarding (ADR 0030); and, throughout, the friction log and measurement
 ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).

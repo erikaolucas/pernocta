@@ -223,6 +223,12 @@ def _verified(verification: Verification) -> None:
     metavar="CODES",
     help="Leave out these finding codes, comma-separated (repeatable).",
 )
+@click.option(
+    "--stats",
+    is_flag=True,
+    help="Also the whole model's size: records, elements bound and planned, unmapped files, "
+    "and records per thousand lines of bound code.",
+)
 @click.pass_obj
 def check(
     options: _Options,
@@ -230,12 +236,13 @@ def check(
     output: str,
     select_findings: tuple[str, ...],
     ignore_findings: tuple[str, ...],
+    stats: bool,
 ) -> None:
     """Report every finding, limited to REFS if given. Fails on errors only."""
     session = _run(output, options.session)
     result = _run(
         output,
-        lambda: session.check(refs, _codes(select_findings), _codes(ignore_findings)),
+        lambda: session.check(refs, _codes(select_findings), _codes(ignore_findings), stats),
     )
     if output == "json":
         _json(result)

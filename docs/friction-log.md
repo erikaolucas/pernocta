@@ -238,3 +238,50 @@ Each entry records:
 - **Agent:** the descriptions moved from `attrs` by `update` with `set` and `unset` in one
   call. The kinds had to change after the elements; the other order would have left
   values for an attribute no kind declares.
+
+## 2026-11-13: the plan reordered
+
+- **What:** the order after the MCP server, changed by the project owner. It was
+  structural diffs (ADR 0029), then two languages and the CI gate (ADR 0030), then the
+  exporters (ADR 0027). It is now:
+  1. `pernocta check --stats` (ADR 0031 §2);
+  2. the LikeC4 exporter, then the Mermaid one (ADR 0027);
+  3. structural diffs (ADR 0029);
+  4. the replay harness (ADR 0031 §3);
+  5. ADR 0030.
+- **Why:**
+  - **Diffs depend on the exporters:** two of a diff's four formats are exports, the
+    Markdown comment with its Mermaid flowchart and the LikeC4 workspace with diff tags.
+    Built first, diffs would ship with JSON and text only.
+  - **`--stats` comes first:** every entry here reports records per thousand lines of
+    bound code, and so far that number has been worked out by hand.
+  - **The replay harness comes before ADR 0030:** D2 and D3's noise is to be measured
+    before their defaults are set. pernocta's own history from the dogfooding commit
+    (`ec7302b`) is its first subject, so it gains from waiting.
+- **Time, records:** none; no modelling.
+
+## 2026-11-13: `pernocta check --stats` (ADR 0031 §2)
+
+- **Done:** `check --stats` in the API, the CLI and the MCP tool: records by type,
+  elements bound and planned, unmapped files, lines of bound code, and records per
+  thousand lines. About an hour, no records written.
+- **Records:** pernocta's own model, the first number from the tool:
+
+  | Measure | Value |
+  |---|---|
+  | Records | 83: 25 elements, 27 ports, 14 connections, 1 invariant, 3 views, 4 kinds, 9 types |
+  | Elements | 25: 17 bound, 6 planned, 2 parents |
+  | Unmapped files | 0 |
+  | Bound code | 17,966 lines in 86 files |
+  | Records per thousand lines | 4.6 |
+
+  Within the budget for a model with ports and connections on its boundaries (15), above
+  a coarse one's (3). Counted by hand from the globs, the bound lines agree.
+- **Couldn't say:** the 6 planned elements are not planned. They are the things outside
+  pernocta: the person, the agent host, the packs directory, the project's files, the
+  grammars and the source code. P9's "planned" is derived from having no binding, and
+  nothing in the model says an element stands for something outside the system. Nothing
+  is changed for it yet; if it keeps misleading, it is a question for an ADR.
+- **Also:** lines are physical lines, comments and blank lines included, since the core
+  doesn't know the language. The number is comparable within a language more than across
+  languages.

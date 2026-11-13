@@ -125,7 +125,7 @@ It proceeds in P5's steps:
 `--remove`, `--yes` and `--dry-run` go with `--mcp` only. The full integration runner
 (`pernocta integration`, §6) replaces these flags when a second integration needs it.
 
-### 5.2 `pernocta check [<ref>…] [--format text|json] [--select-findings <codes>] [--ignore-findings <codes>]`
+### 5.2 `pernocta check [<ref>…] [--format text|json] [--select-findings <codes>] [--ignore-findings <codes>] [--stats]`
 
 Loads the project with its packs (`load_project`) and reports every finding: errors,
 warnings and info.
@@ -137,6 +137,13 @@ warnings and info.
 - **`--select-findings G5,G9`** keeps only these codes; **`--ignore-findings K11,K13`**
   drops them. Each takes a comma-separated list and may be repeated. Findings filtered out
   don't count toward the exit code.
+- **`--stats`** adds the whole model's size, whatever the refs and filters (api.md §4.2):
+  ```
+  records: 83 (25 elements, 27 ports, 14 connections, 1 invariant, 3 views, 4 kinds, 9 types)
+  elements: 25, 17 bound, 6 planned
+  unmapped: 0 files
+  bound code: 17,966 lines; 4.6 records per thousand lines
+  ```
 - **Exit code:** 1 if any error remains, otherwise 0. Warnings and info never fail.
 - **Load errors** (the model can't be read) are printed like findings, with exit code 2.
 

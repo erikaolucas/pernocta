@@ -85,7 +85,7 @@ Records in results are referred to the same way, by a **reference object**:
 | Operation | Writes | Result | CLI | MCP |
 |---|---|---|---|---|
 | `init(dir, name="project", actor)` | yes | `InitResult` | `init` | (none: a project is set up by a person) |
-| `Session.check(refs=(), select=(), ignore=())` | no | `CheckResult` | `check` | tool `check` |
+| `Session.check(refs=(), select=(), ignore=(), stats=False)` | no | `CheckResult` | `check` | tool `check` |
 | `Session.get(ref, depth=1)` | no | `GetResult` | `show` | tool `get`; resources (§5) |
 | `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | no | `ListResult` | (later) | tool `list`; resource lists |
 | `Session.resolve(ref)` | no | `Ref` | (inside every command) | (inside every tool) |
@@ -147,6 +147,28 @@ codes.
 A location's `file` is relative to the `pernocta/` directory, or a pack's
 `<id>/<version>/…`; keys that don't apply are `null`. Raises `ProjectLoadError` if the
 model can't be loaded.
+
+With `stats`, the result adds the model's size beside its code, the measure of ADR 0031
+§2. It is always the whole project's, whatever `refs`, `select` and `ignore` say:
+
+```json
+"stats": {
+  "records": {"element": 25, "port": 27, "connection": 14, "invariant": 1, "view": 3, "kind": 4, "type": 9},
+  "total": 83,
+  "elements": 25, "bound": 17, "planned": 6, "unmapped": 0,
+  "bound_lines": 17966,
+  "per_thousand_lines": 4.6
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `records` | The project's own records by type, in `model/`, with `template` for all of `templates/`; types with none are left out. Requirements are intent, not structure, and aren't counted |
+| `elements`, `bound` | All elements, and those with a binding that names code |
+| `planned` | Elements without children whose bindings name no code (P9). Parents wrap their children (ADR 0013) and are neither |
+| `unmapped` | Files with code no element binds: the D4 findings |
+| `bound_lines` | Lines some binding names, each counted once: a path binding's whole files, a symbol binding's definitions |
+| `per_thousand_lines` | `total` per thousand `bound_lines`, to one decimal; `null` when no code is bound |
 
 ### 4.3 `get`
 
