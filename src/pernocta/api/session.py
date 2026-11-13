@@ -32,6 +32,7 @@ from pernocta.api.results import (
     ChangesResult,
     CheckResult,
     ContextResult,
+    ExportResult,
     FetchResult,
     FormatResult,
     GetResult,
@@ -51,6 +52,7 @@ from pernocta.check.stats import stats as model_stats
 from pernocta.code import grammars
 from pernocta.code.index import matching_files
 from pernocta.code.syntax import Range
+from pernocta.export import likec4
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
 from pernocta.model.names import is_snake_name
@@ -90,6 +92,7 @@ SPECS: dict[str, RecordSpec] = {
     "view": VIEW,
 }
 _ID = re.compile(r"[EPCIVRTepcivrt]-[0-9A-Za-z]{8}")
+EXPORT_FORMATS = ("likec4",)
 _TEMPLATE_REF = re.compile(r"([a-z][a-z0-9]*(?:_[a-z0-9]+)*):([EPCITepcit]-[0-9A-Za-z]{8})")
 _PORT_PATH = re.compile(r"([a-z0-9_.]+):([a-z][a-z0-9_]*)")
 
@@ -202,10 +205,13 @@ class Session:
     def watch(
         self, stop: threading.Event | None = None, step_ms: int = 100
     ) -> Iterator[RevisionResult]:
-        """Revisions as files change on disk, until `stop` is set. Events are gathered until
-        `step_ms` pass without one; once a second, the session also looks for changes
-        nothing signalled. Not thread-safe: use the session only from this thread."""
-        self.refresh()
+        """Revisions as files change on disk, until `stop` is set, starting with one made
+        since the session's last load, if it had one. Events are gathered until `step_ms`
+        pass without one; once a second, the session also looks for changes nothing
+        signalled. Not thread-safe: use the session only from this thread."""
+        loaded = self._revisions.current is not None
+        if (first := self.refresh()) is not None and loaded:
+            yield first
         while stop is None or not stop.is_set():
             watched = self.watched()
             for _ in watchfiles.watch(
@@ -683,6 +689,32 @@ class Session:
         """What an agent needs before changing the code of an element, of a requirement's
         elements, or of a view's, within `limit` characters of JSON."""
         return change_context.context_for_change(self, ref, limit)
+
+    # ---- export (api.md §4.17, ADR 0027)
+
+    def export(self, format: str, view: str | None = None, out: Path | None = None) -> ExportResult:
+        """The model as files another tool draws, for `out` (by default
+        `pernocta/.cache/<format>/`). Only `view`'s view, if given."""
+        if format not in EXPORT_FORMATS:
+            raise UsageError(f"no export format {format!r}: {', '.join(EXPORT_FORMATS)}")
+        project = self._load()
+        model = project.project.model
+        if view is None:
+            views = tuple(model.views.values())
+        else:
+            ref = self._resolve(project, view if view.startswith("view:") else f"view:{view}")
+            views = (model.views[ref.id],)
+        target = (out or self.dir / ".cache" / format).resolve()
+        source = likec4.Source(
+            project.project.config.name or self.dir.resolve().parent.name,
+            model,
+            project.project.requirements,
+            project.findings,
+            self.dir.resolve(),
+            target,
+            views,
+        )
+        return ExportResult(format, target, likec4.export(source))
 
     # ---- writing records (api.md §4.9)
 

@@ -96,6 +96,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
 | `Session.context_for_change(ref, limit=30000)` | no | `ContextResult` | `context` | tool `context_for_change` |
+| `Session.export(format, view=None, out=None)` | no: the CLI writes the files | `ExportResult` | `export` | (none yet) |
 | `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | no | `ChangesResult` | (none) | (with the MCP server) |
 | `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
@@ -107,7 +108,7 @@ Records in results are referred to the same way, by a **reference object**:
 
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), several changes applied as one
-(`apply`, ADR 0029), `diff` (ADR 0029) and `export` (ADR 0027).
+(`apply`, ADR 0029) and `diff` (ADR 0029).
 
 ### 4.1 `init`
 
@@ -155,7 +156,7 @@ With `stats`, the result adds the model's size beside its code, the measure of A
 "stats": {
   "records": {"element": 25, "port": 27, "connection": 14, "invariant": 1, "view": 3, "kind": 4, "type": 9},
   "total": 83,
-  "elements": 25, "bound": 17, "planned": 6, "unmapped": 0,
+  "elements": 25, "bound": 17, "planned": 0, "external": 6, "unmapped": 0,
   "bound_lines": 17966,
   "per_thousand_lines": 4.6
 }
@@ -165,7 +166,8 @@ With `stats`, the result adds the model's size beside its code, the measure of A
 |---|---|
 | `records` | The project's own records by type, in `model/`, with `template` for all of `templates/`; types with none are left out. Requirements are intent, not structure, and aren't counted |
 | `elements`, `bound` | All elements, and those with a binding that names code |
-| `planned` | Elements without children whose bindings name no code (P9). Parents wrap their children (ADR 0013) and are neither |
+| `planned` | Elements without children whose bindings name no code (P9), unless external. Parents wrap their children (ADR 0013) and are neither |
+| `external` | Elements with `attrs.external = true`, under whichever kind declares it: they stand for something outside the system. An attribute while its meaning settles |
 | `unmapped` | Files with code no element binds: the D4 findings |
 | `bound_lines` | Lines some binding names, each counted once: a path binding's whole files, a symbol binding's definitions |
 | `per_thousand_lines` | `total` per thousand `bound_lines`, to one decimal; `null` when no code is bound |
@@ -475,7 +477,8 @@ look, it starts a **revision**:
   after `since`, with `current`; a client so far behind that the session no longer has
   them (it keeps the last 1000) gets `"reset": true` and reloads what it shows.
 - **`watch(stop)`** yields revisions as files change, until the `threading.Event`
-  `stop` is set. It watches exactly what the last load read: the directories it listed,
+  `stop` is set, first one for a change made since the session's last load, if it had
+  one, so nothing between a caller's last read and the watch is missed. It watches exactly what the last load read: the directories it listed,
   and those holding the files it read or checked (so never `.git` or a virtual
   environment), plus the grammar cache; when a load reads new directories, they are
   watched too. Events are gathered until `step_ms` pass without one, and once a second it
@@ -553,6 +556,25 @@ result's exact length.
 ```
 
 A reference that isn't an element, a requirement or a view of the model is a `UsageError`.
+
+### 4.17 `export`
+
+The model as files another tool draws ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)).
+`format` is `likec4` (Mermaid follows); `view`, a view's name, exports only that view, with
+the whole model. `out` is the directory the files are for, by default
+`pernocta/.cache/<format>/`: links to requirement files are relative to it. Nothing is
+written: the result holds the files, and the CLI writes them. The output is canonical, so
+the same model gives the same files, byte for byte.
+
+```json
+{"api": 0, "format": "likec4", "out": "/repo/pernocta/.cache/likec4",
+ "files": {"likec4.config.json": "…", "pernocta.c4": "…"}}
+```
+
+**LikeC4** (version 1.60.0): `likec4.config.json`, naming the project, and `pernocta.c4`,
+with the specification, the model and the views. The mapping is ADR 0027 §1's, with the
+choices its implementation note records. An unknown format is a `UsageError`, and an
+unknown view an `UnknownReference`.
 
 ## 6. Errors
 

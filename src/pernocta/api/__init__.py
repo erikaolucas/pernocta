@@ -22,6 +22,7 @@ from pernocta.api.results import (
     ChangesResult,
     CheckResult,
     ContextResult,
+    ExportResult,
     FetchResult,
     FormatResult,
     GetResult,
@@ -40,6 +41,7 @@ from pernocta.api.results import (
 )
 from pernocta.api.session import Actor, Session, init, open_project
 from pernocta.api.version import API_VERSION
+from pernocta.export.likec4 import VERSION as LIKEC4_VERSION
 from pernocta.model.records import LIFECYCLE
 from pernocta.problems import Finding, Location, Severity
 from pernocta.requirements import KINDS as REQUIREMENT_KINDS
@@ -47,12 +49,14 @@ from pernocta.requirements import KINDS as REQUIREMENT_KINDS
 __all__ = [
     "API_VERSION",
     "LIFECYCLE",
+    "LIKEC4_VERSION",
     "REQUIREMENT_KINDS",
     "Actor",
     "AlreadyExists",
     "ChangesResult",
     "CheckResult",
     "ContextResult",
+    "ExportResult",
     "FetchFailed",
     "FetchResult",
     "Finding",

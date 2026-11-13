@@ -115,7 +115,8 @@ def stats_lines(stats: Stats) -> list[str]:
     per = "no code is bound" if rate is None else f"{rate} records per thousand lines"
     return [
         f"records: {stats.total}" + (f" ({records})" if records else ""),
-        f"elements: {stats.elements}, {stats.bound} bound, {stats.planned} planned",
+        f"elements: {stats.elements}, {stats.bound} bound, {stats.planned} planned, "
+        f"{stats.external} external",
         f"unmapped: {_number(stats.unmapped, 'file')}",
         f"bound code: {_number(stats.bound_lines, 'line')}; {per}",
     ]

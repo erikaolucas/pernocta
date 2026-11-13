@@ -14,6 +14,10 @@ name = "custom.grammar"
 description = "A compiled Tree-sitter grammar."
 
 [[type]]
+name = "custom.likec4_workspace"
+description = "A LikeC4 workspace: `likec4.config.json` and `pernocta.c4`, derived from the model."
+
+[[type]]
 name = "custom.model_files"
 description = "pernocta's TOML records and Markdown requirements, in canonical form."
 

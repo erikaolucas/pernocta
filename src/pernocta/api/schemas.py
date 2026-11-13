@@ -127,6 +127,7 @@ DEFS: dict[str, Schema] = {
         elements=INTEGER,
         bound=INTEGER,
         planned=INTEGER,
+        external=INTEGER,
         unmapped=INTEGER,
         bound_lines=INTEGER,
         per_thousand_lines=_nullable({"type": "number"}),
@@ -136,6 +137,12 @@ DEFS: dict[str, Schema] = {
         optional={"api": _ref("ApiVersion"), "stats": _ref("Stats")},
         findings=_array(_ref("Finding")),
         counts=_ref("Counts"),
+    ),
+    "ExportResult": _result(
+        "ExportResult",
+        format=STRING,
+        out=STRING,
+        files={"type": "object", "additionalProperties": STRING},
     ),
     "GetResult": _result(
         "GetResult",

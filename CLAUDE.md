@@ -31,7 +31,8 @@ notifications, the prompts `scope_change` and `review_drift`, and registration w
 `pernocta init --mcp` (steps 1–6); and pernocta models itself in `pernocta/`, with the
 server registered in `.mcp.json` (step 7). Then, in order
 (ADRs 0027–0031, accepted 2026-11-10; reordered 2026-11-13): `pernocta check --stats`
-(ADR 0031 §2, done); the LikeC4 and Mermaid exporters (ADR 0027); structural diffs (ADR 0029),
+(ADR 0031 §2, done); the LikeC4 exporter (ADR 0027, done: `pernocta export likec4`),
+then the Mermaid one; structural diffs (ADR 0029),
 whose Markdown and LikeC4 formats build on the exporters; the replay harness (ADR 0031
 §3); Python and TypeScript with import edges, D2, D3, the `requires` kind, the CI gate and
 guided onboarding (ADR 0030); and, throughout, the friction log and measurement
@@ -129,6 +130,9 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   `requires` (a static dependency, for which imports are the evidence; [ADR 0030](docs/decisions/0030-two-languages-import-edges-ci-gate.md)).
 - Pernocta focuses on two languages, Python and TypeScript, while the core stays
   language-agnostic (ADR 0030).
+- Attributes first: a new property in its early stages is an attribute (`attrs.<key>`,
+  declared by a kind); promoting it to a field of its own settles its behaviour. `external`
+  (an element standing for something outside the system) is one, read by `check --stats`.
 - Measure before adding: every feature ADR says what it measures, and no new semantics
   without a friction-log entry that asks for it; a model's ceremony budget is 3 to 15
   records per thousand lines of bound code ([ADR 0031](docs/decisions/0031-measurement-before-features.md)).

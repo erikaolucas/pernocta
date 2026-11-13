@@ -2,6 +2,10 @@
 records per thousand lines of bound code, with the elements bound and planned (P9) and
 the unmapped files (D4).
 
+An element with `attrs.external = true`, under whichever kind declares it, stands for
+something outside the system: it is counted as external, never as planned. `external` is
+an attribute while its meaning settles, not yet a field of its own.
+
 Records are the project's own, in `pernocta/model/` and `pernocta/templates/`;
 requirements are intent, not structure, and packs aren't the project's. Bound code is
 every line some binding names: a path binding's whole files, a symbol binding's
@@ -20,6 +24,8 @@ from pernocta.problems import Finding
 from pernocta.sets.logic import Answer
 from pernocta.store import LoadResult
 
+EXTERNAL = "external"
+
 
 @dataclass(frozen=True)
 class Stats:
@@ -27,6 +33,7 @@ class Stats:
     elements: int
     bound: int  # elements with a binding that names code
     planned: int  # elements without children whose bindings name none (P9)
+    external: int  # elements with `attrs.external = true`
     unmapped: int  # files with code no element binds (D4)
     bound_lines: int
 
@@ -53,12 +60,16 @@ def stats(project: LoadResult, index: CodeIndex | None, findings: tuple[Finding,
         for binding in element.binds:
             if index is not None and _bind(index, binding, lines):
                 bound.add(element.id)
-    planned = sum(1 for e in model.elements if e not in bound and not model.children(e))
+    external = {e.id for e in model.elements.values() if e.attrs.get(EXTERNAL) is True}
+    planned = sum(
+        1 for e in model.elements if e not in bound and e not in external and not model.children(e)
+    )
     return Stats(
         records={k: v for k, v in records.items() if v},
         elements=len(model.elements),
         bound=len(bound),
         planned=planned,
+        external=len(external),
         unmapped=sum(1 for f in findings if f.code == "D4"),
         bound_lines=sum(len(numbers) for numbers in lines.values()),
     )

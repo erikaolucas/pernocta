@@ -83,6 +83,14 @@ affected_by.data = [
 ]
 
 [[port]]
+id = "P-D9EJAN0K"
+element = "E-7Y45QRQX"
+name = "workspace"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.likec4_workspace" }
+
+[[port]]
 id = "P-DTCFSR06"
 element = "E-YP6YCSEM"
 name = "operations"
@@ -233,6 +241,15 @@ name = "grammars"
 direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.grammar" }
+
+[[port]]
+id = "P-VKYNWW9B"
+element = "E-69E8HRWY"
+name = "diagrams"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.likec4_workspace" }
+description = "The exported LikeC4 workspace, and the server started on it."
 
 [[port]]
 id = "P-VM39Q83P"

@@ -23,6 +23,7 @@ from pernocta import api, text
 from pernocta.api import Finding
 from pernocta.api.results import Result
 from pernocta.api.session import PERNOCTA_DIR
+from pernocta.cli import serve as serving
 
 if TYPE_CHECKING:
     from pernocta.mcpserver.registration import Verification
@@ -309,6 +310,64 @@ def format_command(options: _Options, check_only: bool) -> None:
     if result.canonical:
         click.echo("every file is canonical", err=True)
     sys.exit(1 if check_only and not result.canonical else 0)
+
+
+@main.command("export")
+@click.argument("target", metavar="FORMAT", type=click.Choice(["likec4"]))
+@click.option("--view", metavar="NAME", help="Only this view.")
+@click.option(
+    "--out",
+    type=click.Path(file_okay=False, path_type=Path),
+    help="The directory to write to.  [default: pernocta/.cache/FORMAT]",
+)
+@click.option(
+    "--serve",
+    is_flag=True,
+    help="Then run LikeC4's server on it, exporting again whenever the model changes, "
+    "until Ctrl-C.",
+)
+@click.option("--port", type=click.IntRange(1, 65535), help="The server's port.  [default: 5173]")
+@click.pass_obj
+def export_command(
+    options: _Options,
+    target: str,
+    view: str | None,
+    out: Path | None,
+    serve: bool,
+    port: int | None,
+) -> None:
+    """Export the model as diagrams another tool draws (ADR 0027)."""
+    session = _run("text", options.session)
+    result = _run("text", lambda: session.export(target, view, out))
+
+    def write(result: api.ExportResult) -> None:
+        for name, content in sorted(result.files.items()):
+            path = result.out / name
+            if path.is_file() and path.read_text(encoding="utf-8") == content:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8", newline="\n")
+            click.echo(f"wrote {_shown_path(path, options.here)}")
+
+    write(result)
+    click.echo(f"{target}: {_shown_path(result.out, options.here)}", err=True)
+    if not serve:
+        return
+    try:
+        code = serving.serve(
+            session, result, view, port, write, lambda line: click.echo(line, err=True)
+        )
+    except serving.NoLikeC4 as error:
+        click.echo(f"pernocta: {error}", err=True)
+        sys.exit(2)
+    sys.exit(code)
+
+
+def _shown_path(path: Path, here: Path) -> str:
+    try:
+        return os.path.relpath(path, here)
+    except ValueError:
+        return str(path)
 
 
 @main.group()

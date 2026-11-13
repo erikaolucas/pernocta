@@ -95,5 +95,9 @@ tool too, and the result adds the whole project's numbers, whatever the scope (a
   once.
 - **Planned** follows the glossary: an element without children whose bindings name no
   code. Parents wrap their children (ADR 0013) and are neither bound nor planned.
+- **External** elements, those with `attrs.external = true`, are counted apart and never
+  as planned (project owner, 2026-11-13). `external` is an attribute, declared by the
+  project's kinds, until its meaning settles enough to become a field.
 - **Unmapped** is the number of files with D4.
-- pernocta's own model: 83 records for 17,966 lines, 4.6 per thousand.
+- pernocta's own model: 83 records for 17,981 lines, 4.6 per thousand; 17 elements bound,
+  6 external, none planned.

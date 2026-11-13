@@ -52,6 +52,7 @@ def stats_json(stats: Stats) -> Json:
         "elements": stats.elements,
         "bound": stats.bound,
         "planned": stats.planned,
+        "external": stats.external,
         "unmapped": stats.unmapped,
         "bound_lines": stats.bound_lines,
         "per_thousand_lines": stats.per_thousand,
@@ -333,6 +334,21 @@ class FormatResult(Result):
             return "every file is canonical"
         verb = "would rewrite" if self.checked_only else "rewrote"
         return f"{verb} " + ", ".join(self.rewritten)
+
+
+@dataclass(frozen=True)
+class ExportResult(Result):
+    """An export's files (ADR 0027), to be written under `out`; nothing is written yet."""
+
+    format: str
+    out: Path
+    files: dict[str, str]  # path relative to `out` → text
+
+    def body(self) -> Json:
+        return {"format": self.format, "out": str(self.out), "files": dict(self.files)}
+
+    def summary(self) -> str:
+        return f"{self.format}: " + ", ".join(str(self.out / f) for f in sorted(self.files))
 
 
 @dataclass(frozen=True)

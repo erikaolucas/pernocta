@@ -32,6 +32,9 @@
       "$ref": "#/$defs/CheckResult"
     },
     {
+      "$ref": "#/$defs/ExportResult"
+    },
+    {
       "$ref": "#/$defs/GetResult"
     },
     {
@@ -345,6 +348,9 @@
         "planned": {
           "type": "integer"
         },
+        "external": {
+          "type": "integer"
+        },
         "unmapped": {
           "type": "integer"
         },
@@ -368,6 +374,7 @@
         "elements",
         "bound",
         "planned",
+        "external",
         "unmapped",
         "bound_lines",
         "per_thousand_lines"
@@ -397,6 +404,33 @@
       "required": [
         "findings",
         "counts"
+      ],
+      "additionalProperties": false
+    },
+    "ExportResult": {
+      "type": "object",
+      "title": "ExportResult",
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "out": {
+          "type": "string"
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "format",
+        "out",
+        "files"
       ],
       "additionalProperties": false
     },

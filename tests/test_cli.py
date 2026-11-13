@@ -40,7 +40,7 @@ def test_init_and_check_an_empty_project(tmp_path: Path) -> None:
         "no findings",
         "",
         "records: 0",
-        "elements: 0, 0 bound, 0 planned",
+        "elements: 0, 0 bound, 0 planned, 0 external",
         "unmapped: 0 files",
         "bound code: 0 lines; no code is bound",
     ]

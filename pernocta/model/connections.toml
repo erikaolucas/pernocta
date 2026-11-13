@@ -19,6 +19,13 @@ phase = "run"
 description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
 
 [[connection]]
+id = "C-70DRC2Y5"
+from = "P-VKYNWW9B"
+to = "P-D9EJAN0K"
+kinds = { exact = ["data", "trigger"] }
+description = "Runs `likec4 start` on the export, and writes it again as the model changes."
+
+[[connection]]
 id = "C-8NFGEVNC"
 from = "P-HBSP1G1B"
 to = "P-3YPSZZ72"

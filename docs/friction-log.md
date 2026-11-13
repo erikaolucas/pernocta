@@ -285,3 +285,60 @@ Each entry records:
 - **Also:** lines are physical lines, comments and blank lines included, since the core
   doesn't know the language. The number is comparable within a language more than across
   languages.
+
+## 2026-11-13: external elements
+
+- **Done:** the 6 elements outside pernocta (the person, the agent host, the packs
+  directory, the project's files, the grammars, the source code) have
+  `attrs.external = true`, declared by `custom.person`, `custom.container` and
+  `custom.software_system`, through 9 MCP `update` calls. None had a `lifecycle_status`;
+  an external thing's lifecycle, if given, is a user's or a collaborator's view, not the
+  developer's. `check --stats` counts external elements apart, never as planned.
+- **Attributes first** (project owner): a property in its early stages is added as an
+  attribute. Promoting it to a field of its own is the step that settles its behaviour.
+  `external` is the first: the core reads `attrs.external = true` under whichever kind
+  declares it, and nothing more.
+- **Records:** 83, unchanged; `--stats` now says 17 bound, 0 planned, 6 external.
+
+## 2026-11-13: the LikeC4 exporter (ADR 0027 §1)
+
+- **Done:** `pernocta export likec4` and the API's `export`. pernocta's own model gained
+  `pernocta.core.export`, through one MCP `create`. Its export is 445 lines of LikeC4, and
+  LikeC4 1.60.0 accepts it, layout included. About three hours, most of it learning what
+  LikeC4 accepts.
+- **Records:** 84 (26 elements, 18 bound, 6 external), 4.5 per thousand lines.
+- **Couldn't say:**
+  - **pernocta's element `views` has a name LikeC4 refuses** (`model` is a keyword it
+    accepts). Of 146 keywords, 65 can't be a name or a metadata key, so a
+    trailing `_` escapes 53 lowercase words. LikeC4's validator caught an attribute named
+    `size` in the tests: the validation test earned its place on its first run.
+  - **Relations take one kind,** so `data` and `trigger` together become `data_trigger`.
+    Nine of pernocta's fourteen connections carry both.
+  - **A type can be long:** the spec example's inline JSON schema made a 201-character
+    relation title. Titles are cut at 60 characters, with the whole type in `metadata`.
+- **What the pictures show:** LikeC4 lifts relations to the ancestors a view shows. The
+  `containers` view draws `cli → core` and `mcp_server → core` from connections that end at
+  `core.api`, which is what C4 would draw by hand. External elements are muted.
+- **Noise:** every bound element carries `#implementation`, since all of pernocta's do. A
+  tag only says something when the statuses differ.
+- **Not measured yet:** whether a person reads the LikeC4 picture before the model files,
+  and how often a port-level picture is missed (ADR 0027's risk). Both need use.
+
+## 2026-11-13: `pernocta export likec4 --serve`
+
+- **Done:** one command exports, runs LikeC4's dev server on the export and exports again
+  as the model changes (project owner: starting the server by hand each time was a chore).
+  pernocta's model gained the external `likec4` element, a port on `pernocta.cli`, a
+  connection and the type `custom.likec4_workspace`, through 7 MCP calls. About an hour
+  and a half.
+- **Records:** 89, 4.8 per thousand lines; 7 elements external.
+- **Found on the way:**
+  - `Session.watch` dropped a change made between a caller's last load and the start of
+    watching: the export, then the watch, missed an edit in between. It now yields that
+    change first.
+  - Stopping the server needs its own process group (npx starts LikeC4 as a child), and
+    so it needs pernocta to stop it on SIGTERM and SIGHUP as well as Ctrl-C. The first
+    version left the server running after a `kill`.
+  - An untyped connection between two untyped ports is G9, "may carry values the port
+    doesn't accept". Typing both ends was one more record. Whether G9 should stay quiet
+    when neither end says anything is a question for the log to keep.

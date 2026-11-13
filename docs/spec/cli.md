@@ -140,7 +140,7 @@ warnings and info.
 - **`--stats`** adds the whole model's size, whatever the refs and filters (api.md §4.2):
   ```
   records: 83 (25 elements, 27 ports, 14 connections, 1 invariant, 3 views, 4 kinds, 9 types)
-  elements: 25, 17 bound, 6 planned
+  elements: 25, 17 bound, 0 planned, 6 external
   unmapped: 0 files
   bound code: 17,966 lines; 4.6 records per thousand lines
   ```
@@ -288,6 +288,25 @@ holds:
 {"mcpServers": {"pernocta": {"command": "pernocta", "args": ["mcp"]}}}
 ```
 
+### 5.11 `pernocta export likec4 [--view <name>] [--out <dir>] [--serve [--port <n>]]`
+
+Writes the model as a LikeC4 workspace (api.md §4.17,
+[ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)), by default to
+`pernocta/.cache/likec4/`, which `pernocta/.gitignore` leaves out of git; a project that
+wants it committed passes `--out`. Only the files whose content changed are written, and
+each is printed (`wrote pernocta/.cache/likec4/pernocta.c4`). `--view` exports one view.
+To look at it, open the directory with the LikeC4 VS Code extension, or pass `--serve`.
+
+**`--serve`** then runs LikeC4's own dev server on the export, which prints its address
+(`http://localhost:5173/` unless `--port` says otherwise). It watches the project as the
+MCP server does, and exports again whenever the model or its code changes; LikeC4 reloads
+what changed, so the picture follows the model. A change that leaves the project unable to
+load is reported on stderr and the server keeps running. It runs until Ctrl-C (or SIGTERM,
+or the terminal closing), which stops the server too, and exits 0; if the server exits by
+itself, with the server's exit code. LikeC4 is run as `$PERNOCTA_LIKEC4` (a command, split
+like a shell's), else `likec4` from the PATH, else `npx --yes likec4@1.60.0`, which needs
+Node.js and fetches LikeC4 the first time. With none of them, it exits 2.
+
 ## 6. Later commands
 
 | Command | Purpose | When |
@@ -297,6 +316,6 @@ holds:
 | `pernocta init --guided` | Detect, propose, apply and verify a setup for an existing repository (phase 2) | phase 2 |
 | `pernocta integration add\|remove\|list <integration>` | Add, remove or list integrations (P5) | phase 2 |
 | `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |
-| `pernocta export likec4\|mermaid [--view <name>]` | Diagram export ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)) | after the MCP server |
+| `pernocta export mermaid [--view <name>]` | Mermaid diagrams ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md) §2) | after the LikeC4 exporter |
 | `pernocta index [--rebuild]` | Build or update the index | with the index |
 | `pernocta migrate` | Upgrade files from an older format | after format 1 |

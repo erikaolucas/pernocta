@@ -71,7 +71,24 @@ id = "E-27ZBV7S5"
 kinds = { exact = ["custom.container"] }
 name = "packs_dir"
 description = "The user-global directory of installed packs, by ID and version (ADR 0014)."
+attrs.external = true
 attrs.technology = "Directories of TOML, SVG and Python"
+
+[[element]]
+id = "E-32H30HVF"
+kinds = { exact = ["custom.component"] }
+name = "export"
+parent = "E-E2EZQJ99"
+lifecycle_status = "implementation"
+language = "python"
+phases = [
+  "run",
+]
+binds = [
+  "path:src/pernocta/export/**/*.py",
+]
+description = "Exporters: the model as files another tool draws, LikeC4 first (ADR 0027)."
+attrs.technology = "Python package"
 
 [[element]]
 id = "E-3V8Z7XSA"
@@ -106,6 +123,7 @@ id = "E-654MHA41"
 kinds = { exact = ["custom.container"] }
 name = "project_files"
 description = "The modelled repository's pernocta/ directory: model records, templates, requirements, pernocta.toml and packs.lock. Its source of truth (ADR 0001)."
+attrs.external = true
 attrs.technology = "TOML and Markdown files"
 
 [[element]]
@@ -159,10 +177,19 @@ description = "The model in memory: records, IDs, names, the containment tree, a
 attrs.technology = "Python package"
 
 [[element]]
+id = "E-7Y45QRQX"
+kinds = { exact = ["custom.software_system"] }
+name = "likec4"
+description = "LikeC4's dev server, which `pernocta export likec4 --serve` starts on the export and LikeC4 draws (ADR 0027)."
+attrs.external = true
+attrs.technology = "Node.js, likec4 1.60.0"
+
+[[element]]
 id = "E-98JBC8YC"
 kinds = { exact = ["custom.software_system"] }
 name = "agent_host"
 description = "An MCP host, such as Claude Code, through which an agent works on the repository with pernocta."
+attrs.external = true
 attrs.technology = "MCP"
 
 [[element]]
@@ -187,6 +214,7 @@ id = "E-CZ2ZXHWS"
 kinds = { exact = ["custom.container"] }
 name = "grammars"
 description = "The cache of Tree-sitter grammars that `pernocta pack fetch` downloads."
+attrs.external = true
 attrs.technology = "tree-sitter-language-pack"
 
 [[element]]
@@ -239,6 +267,7 @@ id = "E-H1DCTE6N"
 kinds = { exact = ["custom.person"] }
 name = "person"
 description = "A developer working on a repository with pernocta, at a terminal."
+attrs.external = true
 
 [[element]]
 id = "E-H8HS7ESS"
@@ -310,6 +339,7 @@ id = "E-XXD8J5Q2"
 kinds = { exact = ["custom.container"] }
 name = "source_code"
 description = "The modelled repository's code, which bindings name."
+attrs.external = true
 attrs.technology = "Files in the repository"
 
 [[element]]

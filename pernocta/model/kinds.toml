@@ -15,6 +15,7 @@ applies_to = [
   "element",
 ]
 description = "Something that runs code or holds data on its own: a process, a separately installed unit, a store of files. Mimics C4's container."
+attrs.external = { type = "any" }
 attrs.technology = { type = "any" }
 
 [[kind]]
@@ -23,6 +24,7 @@ applies_to = [
   "element",
 ]
 description = "A person who uses a software system. Mimics C4's person until pernocta follows C4 itself."
+attrs.external = { type = "any" }
 
 [[kind]]
 name = "custom.software_system"
@@ -30,4 +32,5 @@ applies_to = [
   "element",
 ]
 description = "The highest level of abstraction: something that delivers value to its users, pernocta or a system around it. Mimics C4's software system."
+attrs.external = { type = "any" }
 attrs.technology = { type = "any" }

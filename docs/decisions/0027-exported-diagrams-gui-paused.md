@@ -140,3 +140,46 @@ above:
   naming the revision. FOUNDING P4 names LikeC4 again (project owner).
 - **Still to do:** the LikeC4 and Mermaid exporters themselves (§1, §2).
 - 413 tests pass; pyright and ruff report nothing.
+
+## Added on implementation: the LikeC4 exporter (2026-11-13)
+
+`pernocta export likec4` (cli.md §5.11) and the API's `export` (api.md §4.17, which takes
+the number ADR 0029 gave `diff`; `diff` and `apply` follow it). The code is
+`src/pernocta/export/likec4.py`. Where it differs from §1, or settles what §1 left open:
+
+- **LikeC4 1.60.0** (2026-10-15) is the version written for. A test checks the output with
+  `likec4 validate` where LikeC4 is installed (`PERNOCTA_LIKEC4` names it), and is skipped
+  elsewhere.
+- **Files:** `likec4.config.json` and one `pernocta.c4`. The API returns them, and the CLI
+  writes only those that changed.
+- **Names LikeC4 reserves get a trailing `_`** (`views_`), which no snake_case name has.
+  Element names and metadata keys share one list of 53 words: the keywords that can't be
+  an identifier, tested one by one against 1.60.0, and its validator's `this`, `it`,
+  `self`, `super`, `likec4lib` and `global`.
+- **Kinds:** an element's LikeC4 kind is its kinds' `must`, the first by name when there
+  are several, else `may`'s single member, else `unit`. Its `notation` is the registry
+  name. Neither icons nor shapes are exported: the core knows no C4, and pack icons live
+  outside the output directory. A pack-declared style is for later, if the log asks.
+- **Relations:** a connection's kinds become one relationship kind, `data_trigger` for
+  both, since LikeC4 gives a relation one kind. Its type is the title, cut at 60
+  characters, with the whole type in `metadata`. LikeC4 refuses a relation within one
+  element, or between an element and its ancestor, so such a connection is listed in the
+  outer element's `metadata` (`inner_connections`).
+- **Tags:** `lifecycle_status`, the worst severity among a record's findings (a port's
+  count toward its element), and attributes whose value is `true`, such as `external`.
+  Style rules: dashed borders before `implementation`, faded once `deprecated` or
+  `decommissioned`, muted for `external`, amber for warnings, red for errors.
+- **`attrs.technology`** is LikeC4's `technology`; other attributes are `metadata`, with
+  the ID, kinds, `language`, bindings, `satisfies`, templates and unconnected ports.
+- **Views include exactly what they draw** (`drawn`), and their `of`, as one `include`
+  list. LikeC4 lifts relations to the ancestors a view shows. The view named `root` is
+  LikeC4's `index`; without one, LikeC4 makes its own.
+- **Not done:** `--instances` (template instances as groups), icons, and an MCP tool.
+
+**`--serve` (2026-11-13, project owner):** `pernocta export likec4 --serve` starts
+LikeC4's dev server on the export and exports again whenever the project changes, so no
+one starts the server by hand (cli.md §5.11). The server is LikeC4's; pernocta only runs it
+and keeps its input current, which P4 asks for. It writes nothing but the git-ignored
+export, so it is not an integration in P5's sense. `Session.watch` now yields a change made
+since the session's last load first: without it, a change between the export and the start
+of watching was missed.

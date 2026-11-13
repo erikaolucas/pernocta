@@ -346,6 +346,11 @@ def test_stats(project: api.Session) -> None:
     ):
         fields = {"name": name, "parent": app, "binds": binds, "lifecycle_status": "design"}
         project.create("element", fields, actor=PERSON)
+    project.create("kind", {"name": "custom.system", "attrs": {"external": {"type": "any"}}})
+    project.create(
+        "element",
+        {"name": "user", "kinds": {"exact": ["custom.system"]}, "attrs": {"external": True}},
+    )
     project.create("port", {"element": "app.util", "name": "out", "direction": "produces"})
     project.create("element", {"name": "worker"}, context="custom:workers")
 
@@ -353,16 +358,17 @@ def test_stats(project: api.Session) -> None:
     assert found.findings == ()  # stats are the whole project's, whatever the scope
     stats = found.stats
     assert stats is not None
-    assert dict(stats.records) == {"element": 7, "port": 1, "template": 1}
-    assert (stats.elements, stats.bound, stats.planned, stats.unmapped) == (7, 4, 2, 1)
+    assert dict(stats.records) == {"element": 8, "port": 1, "kind": 1, "template": 1}
+    assert (stats.elements, stats.bound, stats.planned, stats.external) == (8, 4, 2, 1)
+    assert stats.unmapped == 1
     assert stats.bound_lines == 13 + 6 + 1
-    assert stats.per_thousand == 450.0  # 9 records for 20 lines
-    assert found.to_json()["stats"]["per_thousand_lines"] == 450.0
+    assert stats.per_thousand == 550.0  # 11 records for 20 lines
+    assert found.to_json()["stats"]["per_thousand_lines"] == 550.0
     assert text.stats_lines(stats) == [
-        "records: 9 (7 elements, 1 port, 1 template record)",
-        "elements: 7, 4 bound, 2 planned",
+        "records: 11 (8 elements, 1 port, 1 kind, 1 template record)",
+        "elements: 8, 4 bound, 2 planned, 1 external",
         "unmapped: 1 file",
-        "bound code: 20 lines; 450.0 records per thousand lines",
+        "bound code: 20 lines; 550.0 records per thousand lines",
     ]
 
 
