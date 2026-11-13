@@ -16,3 +16,4 @@ to = [
 unless_through = [
   "E-654MHA41",
 ]
+description = "The core serves its frontends and never calls them. The one way back is through the project's files, which the MCP server watches."

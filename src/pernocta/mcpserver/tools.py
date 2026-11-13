@@ -391,7 +391,9 @@ TOOLS: tuple[Tool, ...] = (
             '`{"record_type": "element", "fields": {"name": "parser", "parent": "quakelog", '
             '"kinds": {"exact": ["c4.component"]}}}`, or a connection `{"record_type": '
             '"connection", "fields": {"from": "quakelog.cli:run", "to": "quakelog.sync:run", '
-            '"kinds": {"exact": ["trigger"]}}}`. Give an element a `lifecycle_status`: '
+            '"kinds": {"exact": ["trigger"]}}}`. Give a record a `description`, a sentence or '
+            "two on what it is for, where its name doesn't say. Give an element a "
+            "`lifecycle_status`: "
             "`implementation` for code that exists, `proposed` for an element you suggest. "
             "The change is checked before anything is written: one that would leave the "
             "project unable to load is refused, with the problems. The result lists what was "

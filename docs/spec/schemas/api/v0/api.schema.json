@@ -627,6 +627,9 @@
         },
         "type": {
           "type": "object"
+        },
+        "description": {
+          "type": "string"
         }
       },
       "required": [
@@ -673,6 +676,9 @@
         },
         "type": {
           "type": "object"
+        },
+        "description": {
+          "type": "string"
         }
       },
       "required": [
@@ -704,6 +710,9 @@
           "items": {
             "$ref": "#/$defs/PortSummary"
           }
+        },
+        "description": {
+          "type": "string"
         }
       },
       "required": [

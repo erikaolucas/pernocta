@@ -170,6 +170,11 @@
           },
           "uniqueItems": true
         },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a description"
+        },
         "affected_by": {
           "type": "object",
           "additionalProperties": {

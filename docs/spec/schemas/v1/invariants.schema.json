@@ -110,6 +110,11 @@
             "additionalProperties": false
           },
           "uniqueItems": true
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a description"
         }
       },
       "required": [

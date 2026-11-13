@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 14 (2026-11-10).** This is the concrete format that ADRs
+> **Status: draft v1, revision 15 (2026-11-13).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -12,8 +12,9 @@
 > [0018](../decisions/0018-affected-by-lists-are-exact.md),
 > [0019](../decisions/0019-lifecycle-status.md),
 > [0020](../decisions/0020-reading-code.md),
-> [0026](../decisions/0026-tree-model-and-instance-records.md) and
-> [0027](../decisions/0027-exported-diagrams-gui-paused.md) decided, revised by the 2026-10-14 review
+> [0026](../decisions/0026-tree-model-and-instance-records.md),
+> [0027](../decisions/0027-exported-diagrams-gui-paused.md) and
+> [0033](../decisions/0033-descriptions.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
 >
@@ -27,6 +28,10 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 15 changes** ([ADR 0033](../decisions/0033-descriptions.md)):
+- Elements, ports, connections, views, types and invariants gain `description` (§3.1–§3.4,
+  §3.7, §3.8), as kinds and domains have: prose for readers, which no check reads.
 
 **Revision 14 changes** ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)):
 - Views lose `boxes` and `instances` (§3.4): views keep no positions, and exporters draw
@@ -345,6 +350,7 @@ Columns:
 | `binds` | set of bindings | | Code the element is bound to (§2.5). **Leaf elements only**: a parent's code is its children's ([ADR 0013](../decisions/0013-ports-parents-isolation.md)) |
 | `satisfies` | set of requirement references | | Requirements, or sections of them, this element satisfies |
 | `templates` | set of `{ of, instance }` | | What the element is an image of (§3.5): the template record, and the instance (`T-`) the image belongs to |
+| `description` | string | | What it is for, in a sentence or two (ADR 0033). Nothing checks it; an image starts with its template record's |
 | `attrs.<key>` | per kind | | Kind-defined attributes, written as dotted keys |
 
 Dependencies are not an element field. They are ports and connections: a `data` connection
@@ -365,6 +371,7 @@ one type. Its `kinds` bound the connections it can take part in.
 | `kinds` | interval of connection kinds | | The kinds of connection this port can take part in (§2.3). Default `[∅, ⊤]` |
 | `type` | interval of types | | What the port can produce or consume. Default `[⊥, ⊤]`: nothing known (types.md T-11); a port that accepts anything says `{ exact = "any" }`. A pure trigger has type `nothing` |
 | `templates` | set of `{ of, instance }` | | What the port is an image of (§3.5) |
+| `description` | string | | What it is for, in a sentence or two (ADR 0033). Nothing checks it; an image starts with its template record's |
 | `affected_by.<kind>` | set of `P-` ids and `unmodelled` | | Producing ports only. Per connection kind: the inputs (consuming ports of the same element, or for a parent's own port, of the parent or any element inside it) along which paths of that kind continue to this output, and `unmodelled` for anything the model doesn't show. **A written list is exact** ([ADR 0018](../decisions/0018-affected-by-lists-are-exact.md)): the output is affected by exactly the inputs it lists, and `[]` means none, a constant. **For each kind, an absent list says nothing**: the output is affected by some of the element's inputs and `unmodelled`, perhaps all. In a template, a list is an upper bound on its images' lists (§3.5). A dotted kind name is quoted: `affected_by."concurrency.wait"` |
 | `attrs.<key>` | per kind | | Attributes the port's kinds give meaning to |
 
@@ -379,6 +386,7 @@ one type. Its `kinds` bound the connections it can take part in.
 | `type` | interval of types | | What *actually* crosses the connection (types.md §1). Must lie within the producing port's type, and is graded against the consuming port's. Default `[⊥, ⊤]` |
 | `phase` | `build`, `load` or `run` | | When the connection is used. Absent means any |
 | `templates` | set of `{ of, instance }` | | What the connection is an image of (§3.5). A connection without one is a custom connection that no template constrains |
+| `description` | string | | What it is for, in a sentence or two (ADR 0033). Nothing checks it; an image starts with its template record's |
 | `attrs.<key>` | per kind | | Attributes the connection's kinds give meaning to |
 
 Connections always join two ports, from a producing one to a consuming one. There is no
@@ -399,6 +407,7 @@ Which response answers which request is not recorded in v1.
 | `elements` | set of `E-` ids | | Elements drawn, besides those `depth` draws: the curated base |
 | `expanded` | set of `E-` ids | | Drawn elements whose children are drawn too, below the depth |
 | `hidden` | set of `E-` ids | | Elements not drawn, with everything below them, unless `elements` lists them |
+| `description` | string | | What the view shows, in a sentence or two (ADR 0033) |
 
 What a view draws, in order: what `elements` lists; the descendants of `of` (or of the top
 of the model) down to `depth` levels; the children of `expanded` elements, also of those
@@ -561,6 +570,7 @@ graded checks. Roles and verification hooks are deferred (§11).
 | `name` | registry name | yes | In the owner's namespace (§2.1) |
 | `refines` | set of type names | | For an abstract type: the named types it refines |
 | `definition` | type | | For an alias: the type expression it stands for |
+| `description` | string | | What its values are, in a sentence or two (ADR 0033) |
 
 A type with a `definition` is an alias, and has no `refines`. One without is abstract: a
 name in the hierarchy of payload types, refining any number of others.
@@ -584,6 +594,7 @@ are never filtered by type.
 | `unless_through` | set of `E-` and `P-` ids | | Paths through one of these are allowed |
 | `satisfies` | set of requirement references | | Requirements the invariant formalises |
 | `templates` | set of `{ of, instance }` | | The template invariant this one is a copy of (§3.5) |
+| `description` | string | | Why it must hold, in a sentence or two (ADR 0033). Nothing checks it; a copy starts with its template's |
 
 - `no_path` is isolation: over `trigger` "A does not cause B", over `data` "B is
   independent of A". With `unless_through` it is `only-via`.
@@ -1083,7 +1094,6 @@ These parts of [structure-format.md](structure-format.md) have no v1 syntax yet:
 - building-block roles, invariants and verification hooks on kinds (from pack code, once a
   declaring record exists for them: [ADR 0014](../decisions/0014-packs.md) §4)
 - execution contexts and concurrency attributes
-- lifecycle statuses and `notes` (D-2, D-5)
 - the remaining structural relations (`allocated_to`, `owns`, `specializes`,
   `instantiates`, `produces`, `derives_from`, `replaces`). Each becomes a connection kind in
   a pack when it is first needed

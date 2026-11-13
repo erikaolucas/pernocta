@@ -234,7 +234,8 @@ The records of one type in one context, ordered by ID, a page at a time:
 `next` is the cursor for the following page, or `null` after the last. `record_type` is
 one of the model's record types, `requirement`, `kind`, `type` or `domain`. Kinds, types
 and domains are listed by name, from the project, its packs and the core, with their
-`owner` (`null` for the core) and `description`. Requirements, which belong to the
+`owner` (`null` for the core) and `description`. Other records are listed with their `name` and
+`description`, where they have them. Requirements, which belong to the
 project and not to a template context, are listed with their `title`, and only in the
 `model` context. `query`, if given, keeps the records whose ID, name, path, title or
 description contains it, ignoring case; paging works the same on what it keeps. Full-text
@@ -504,8 +505,8 @@ or one of its sections; for a view, each element it draws. For each element, in 
 | `requirements` | The requirements it satisfies, as links: `id`, `title`, `kind`, `uri` (`pernocta://requirement/…`), `file` (relative to `pernocta/`), and the `sections` it names, each with its heading's `text` and `line`. Never the requirement's text (project owner, 2026-11-11): an agent reads the file when it needs it |
 | `invariants` | Invariants that name the element, what contains it, what it contains, or its ports (`relation`: `names it`); then those over a kind its ports may carry (`same graph`), whose paths could pass through it. Each with a `statement` in words and its `status`: `holds`, `possibly violated` or `violated`, from G10 |
 | `findings` | The findings on what the element covers, as `check` scoped to it (§4.2) |
-| `ports` | The ports on its boundary (owned and exposed, record-format §3.9), each with `direction`, `kinds`, `type`, and its connections that leave the element, with the port at the other end |
-| `neighbours` | The elements at the other end of those connections, each with its lifecycle and the ports on its boundary: the interfaces the change must keep working with |
+| `ports` | The ports on its boundary (owned and exposed, record-format §3.9), each with `direction`, `kinds`, `type`, `description` where it has one ([ADR 0033](../decisions/0033-descriptions.md)), and its connections that leave the element, with the port at the other end |
+| `neighbours` | The elements at the other end of those connections, each with its lifecycle, its `description` where it has one, and the ports on its boundary: the interfaces the change must keep working with |
 | `code` | Where its code is, as `get` gives it (§4.3); for a parent, its descendants' |
 | `templates` | Each template it follows: the template record, the instance, the template, and the instance's other elements |
 | `children` | Its children |

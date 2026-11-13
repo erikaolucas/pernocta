@@ -36,6 +36,11 @@
           "type": "string",
           "minLength": 1,
           "description": "a type expression"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a description"
         }
       },
       "required": [

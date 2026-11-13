@@ -475,6 +475,12 @@ def _context_option(command: Callable[..., Any]) -> Callable[..., Any]:
     )(command)
 
 
+def _description_option(command: Callable[..., Any]) -> Callable[..., Any]:
+    return click.option(
+        "--description", metavar="TEXT", help="What it is for, in a sentence or two."
+    )(command)
+
+
 def _unset_option(command: Callable[..., Any]) -> Callable[..., Any]:
     return click.option(
         "--unset", multiple=True, metavar="FIELD", help="Remove a field (repeatable)."
@@ -494,6 +500,7 @@ def element() -> None:
 @click.option("--bind", "binds", multiple=True, metavar="BINDING", help="A binding (repeatable).")
 @click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
 @click.option("--view", "view_ref", metavar="VIEW", help="The view to add it to.")
+@_description_option
 @_context_option
 @_fields_option
 @_format_option
@@ -507,6 +514,7 @@ def element_add(
     binds: tuple[str, ...],
     satisfies: tuple[str, ...],
     view_ref: str | None,
+    description: str | None,
     context: str,
     fields_json: str | None,
     output: str,
@@ -520,6 +528,7 @@ def element_add(
         lifecycle_status=lifecycle_status,
         binds=binds,
         satisfies=satisfies,
+        description=description,
     )
     _wrote(
         options,
@@ -534,6 +543,7 @@ def element_add(
 @click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
 @click.option("--lifecycle-status", type=LIFECYCLE)
 @click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@_description_option
 @_unset_option
 @_fields_option
 @_format_option
@@ -545,13 +555,19 @@ def element_edit(
     kinds: tuple[str, ...],
     lifecycle_status: str | None,
     satisfies: tuple[str, ...],
+    description: str | None,
     unset: tuple[str, ...],
     fields_json: str | None,
     output: str,
 ) -> None:
     """Change the fields of the element REF."""
     fields = _fields(
-        fields_json, name=name, kinds=kinds, lifecycle_status=lifecycle_status, satisfies=satisfies
+        fields_json,
+        name=name,
+        kinds=kinds,
+        lifecycle_status=lifecycle_status,
+        satisfies=satisfies,
+        description=description,
     )
     _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
 
@@ -616,6 +632,7 @@ def port() -> None:
 @click.option("--consumes", "direction", flag_value="consumes", help="An input.")
 @click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
 @click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
+@_description_option
 @_context_option
 @_fields_option
 @_format_option
@@ -627,6 +644,7 @@ def port_add(
     direction: str | None,
     kinds: tuple[str, ...],
     type_: str | None,
+    description: str | None,
     context: str,
     fields_json: str | None,
     output: str,
@@ -635,7 +653,13 @@ def port_add(
     if direction is None:
         raise click.UsageError("give --produces or --consumes")
     fields = _fields(
-        fields_json, element=element_ref, name=name, direction=direction, kinds=kinds, type=type_
+        fields_json,
+        element=element_ref,
+        name=name,
+        direction=direction,
+        kinds=kinds,
+        type=type_,
+        description=description,
     )
     _wrote(options, output, lambda s: s.create("port", fields, context, _actor()))
 
@@ -645,6 +669,7 @@ def port_add(
 @click.option("--name")
 @click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
 @click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
+@_description_option
 @_unset_option
 @_fields_option
 @_format_option
@@ -655,12 +680,13 @@ def port_edit(
     name: str | None,
     kinds: tuple[str, ...],
     type_: str | None,
+    description: str | None,
     unset: tuple[str, ...],
     fields_json: str | None,
     output: str,
 ) -> None:
     """Change the fields of the port REF."""
-    fields = _fields(fields_json, name=name, kinds=kinds, type=type_)
+    fields = _fields(fields_json, name=name, kinds=kinds, type=type_, description=description)
     _wrote(options, output, lambda s: s.update(ref, fields, unset, _actor()))
 
 
@@ -679,6 +705,7 @@ def port_remove(options: _Options, ref: str, output: str) -> None:
 @click.option("--kind", "kinds", multiple=True, help="One of its kinds, exactly (repeatable).")
 @click.option("--type", "type_", metavar="TYPE", help="Its type, exactly.")
 @click.option("--phase", type=click.Choice(["build", "load", "run"]))
+@_description_option
 @_context_option
 @_fields_option
 @_format_option
@@ -690,12 +717,13 @@ def link(
     kinds: tuple[str, ...],
     type_: str | None,
     phase: str | None,
+    description: str | None,
     context: str,
     fields_json: str | None,
     output: str,
 ) -> None:
     """Connect the port FROM to the port TO."""
-    fields = _fields(fields_json, kinds=kinds, type=type_, phase=phase)
+    fields = _fields(fields_json, kinds=kinds, type=type_, phase=phase, description=description)
     fields["from"], fields["to"] = from_port, to_port
     _wrote(options, output, lambda s: s.create("connection", fields, context, _actor()))
 
@@ -739,6 +767,7 @@ def invariant() -> None:
 @click.option("--within", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--unless-through", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--satisfies", multiple=True, metavar="REQ", help="A requirement (repeatable).")
+@_description_option
 @_context_option
 @_fields_option
 @_format_option
@@ -752,6 +781,7 @@ def invariant_add(
     within: tuple[str, ...],
     unless_through: tuple[str, ...],
     satisfies: tuple[str, ...],
+    description: str | None,
     context: str,
     fields_json: str | None,
     output: str,
@@ -764,6 +794,7 @@ def invariant_add(
         within=within,
         unless_through=unless_through,
         satisfies=satisfies,
+        description=description,
     )
     if from_refs:
         fields["from"] = list(from_refs)

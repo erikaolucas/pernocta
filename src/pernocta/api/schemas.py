@@ -165,19 +165,20 @@ DEFS: dict[str, Schema] = {
     ),
     "PortSummary": _object(
         "PortSummary",
-        optional={"kinds": OBJECT, "type": OBJECT},
+        optional={"kinds": OBJECT, "type": OBJECT, "description": STRING},
         ref=_ref("RefObject"),
         direction={"enum": ["produces", "consumes"]},
     ),
     "PortContext": _object(
         "PortContext",
-        optional={"kinds": OBJECT, "type": OBJECT},
+        optional={"kinds": OBJECT, "type": OBJECT, "description": STRING},
         ref=_ref("RefObject"),
         direction={"enum": ["produces", "consumes"]},
         connections=_array(_object("ConnectionEnd", ref=_ref("RefObject"), peer=_ref("RefObject"))),
     ),
     "Neighbour": _object(
         "Neighbour",
+        optional={"description": STRING},
         ref=_ref("RefObject"),
         lifecycle_status=_nullable(STRING),
         ports=_array(_ref("PortSummary")),

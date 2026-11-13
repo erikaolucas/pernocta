@@ -14,7 +14,7 @@ phases = [
 binds = [
   "path:src/pernocta/views/**/*.py",
 ]
-attrs.description = "Views: what each one draws, and their findings."
+description = "Views: what each one draws, and their findings."
 attrs.technology = "Python package"
 
 [[element]]
@@ -31,7 +31,7 @@ binds = [
   "path:src/pernocta/registry/**/*.py",
   "path:src/pernocta/semver.py",
 ]
-attrs.description = "Resolves, locks and assembles packs into one registry of names, and loads pack code."
+description = "Resolves, locks and assembles packs into one registry of names, and loads pack code."
 attrs.technology = "Python package"
 
 [[element]]
@@ -47,7 +47,7 @@ phases = [
 binds = [
   "path:src/pernocta/authoring/**/*.py",
 ]
-attrs.description = "Builds records from fields and instantiates templates, for the API's writes."
+description = "Builds records from fields and instantiates templates, for the API's writes."
 attrs.technology = "Python package"
 
 [[element]]
@@ -63,14 +63,14 @@ phases = [
 binds = [
   "path:src/pernocta/mcpserver/**/*.py",
 ]
-attrs.description = "`pernocta mcp`: one session served to an agent host over stdio, with tools, prompts, resources and change notifications (ADR 0028)."
+description = "`pernocta mcp`: one session served to an agent host over stdio, with tools, prompts, resources and change notifications (ADR 0028)."
 attrs.technology = "MCP Python SDK, stdio"
 
 [[element]]
 id = "E-27ZBV7S5"
 kinds = { exact = ["custom.container"] }
 name = "packs_dir"
-attrs.description = "The user-global directory of installed packs, by ID and version (ADR 0014)."
+description = "The user-global directory of installed packs, by ID and version (ADR 0014)."
 attrs.technology = "Directories of TOML, SVG and Python"
 
 [[element]]
@@ -82,7 +82,7 @@ language = "python"
 phases = [
   "run",
 ]
-attrs.description = "Lets developers and agents work on a codebase through requirements, structure and code, linked; served over MCP and a CLI."
+description = "Lets developers and agents work on a codebase through requirements, structure and code, linked; served over MCP and a CLI."
 attrs.technology = "Python 3.12+, Tree-sitter, MCP"
 
 [[element]]
@@ -98,14 +98,14 @@ phases = [
 binds = [
   "path:src/pernocta/problems.py",
 ]
-attrs.description = "Findings and load errors: what every check reports in."
+description = "Findings and load errors: what every check reports in."
 attrs.technology = "Python module"
 
 [[element]]
 id = "E-654MHA41"
 kinds = { exact = ["custom.container"] }
 name = "project_files"
-attrs.description = "The modelled repository's pernocta/ directory: model records, templates, requirements, pernocta.toml and packs.lock. Its source of truth (ADR 0001)."
+description = "The modelled repository's pernocta/ directory: model records, templates, requirements, pernocta.toml and packs.lock. Its source of truth (ADR 0001)."
 attrs.technology = "TOML and Markdown files"
 
 [[element]]
@@ -121,7 +121,7 @@ phases = [
 binds = [
   "path:src/pernocta/cli/**/*.py",
 ]
-attrs.description = "The `pernocta` command: every operation for a person at a terminal (cli.md)."
+description = "The `pernocta` command: every operation for a person at a terminal (cli.md)."
 attrs.technology = "click"
 
 [[element]]
@@ -138,7 +138,7 @@ binds = [
   "path:src/pernocta/check/**/*.py",
   "path:src/pernocta/project.py",
 ]
-attrs.description = "Loads a project and computes its findings: bindings, kinds, templates, invariants and requirements."
+description = "Loads a project and computes its findings: bindings, kinds, templates, invariants and requirements."
 attrs.technology = "Python package"
 
 [[element]]
@@ -155,14 +155,14 @@ binds = [
   "path:src/pernocta/model/**/*.py",
   "path:src/pernocta/vocabulary.py",
 ]
-attrs.description = "The model in memory: records, IDs, names, the containment tree, and the core vocabulary."
+description = "The model in memory: records, IDs, names, the containment tree, and the core vocabulary."
 attrs.technology = "Python package"
 
 [[element]]
 id = "E-98JBC8YC"
 kinds = { exact = ["custom.software_system"] }
 name = "agent_host"
-attrs.description = "An MCP host, such as Claude Code, through which an agent works on the repository with pernocta."
+description = "An MCP host, such as Claude Code, through which an agent works on the repository with pernocta."
 attrs.technology = "MCP"
 
 [[element]]
@@ -179,14 +179,14 @@ binds = [
   "path:src/pernocta/files.py",
   "path:src/pernocta/store/**/*.py",
 ]
-attrs.description = "Reads and writes model, template and pack files in canonical TOML with minimal diffs, and keeps the session's file cache."
+description = "Reads and writes model, template and pack files in canonical TOML with minimal diffs, and keeps the session's file cache."
 attrs.technology = "Python package"
 
 [[element]]
 id = "E-CZ2ZXHWS"
 kinds = { exact = ["custom.container"] }
 name = "grammars"
-attrs.description = "The cache of Tree-sitter grammars that `pernocta pack fetch` downloads."
+description = "The cache of Tree-sitter grammars that `pernocta pack fetch` downloads."
 attrs.technology = "tree-sitter-language-pack"
 
 [[element]]
@@ -202,7 +202,7 @@ phases = [
 binds = [
   "path:src/pernocta/sets/**/*.py",
 ]
-attrs.description = "Set algebra for graded checks: domains, hierarchies, ranges, bounds and three-valued answers (P14)."
+description = "Set algebra for graded checks: domains, hierarchies, ranges, bounds and three-valued answers (P14)."
 attrs.technology = "Python package"
 
 [[element]]
@@ -218,7 +218,7 @@ phases = [
 binds = [
   "path:src/pernocta/code/**/*.py",
 ]
-attrs.description = "Reads code with Tree-sitter: grammars, syntax trees, and the index bindings resolve against (ADR 0020)."
+description = "Reads code with Tree-sitter: grammars, syntax trees, and the index bindings resolve against (ADR 0020)."
 attrs.technology = "Python package, Tree-sitter"
 
 [[element]]
@@ -231,14 +231,14 @@ language = "python"
 phases = [
   "run",
 ]
-attrs.description = "The library both entry points run: the core API and everything below it. Deterministic: no LLM calls."
+description = "The library both entry points run: the core API and everything below it. Deterministic: no LLM calls."
 attrs.technology = "Python package"
 
 [[element]]
 id = "E-H1DCTE6N"
 kinds = { exact = ["custom.person"] }
 name = "person"
-attrs.description = "A developer working on a repository with pernocta, at a terminal."
+description = "A developer working on a repository with pernocta, at a terminal."
 
 [[element]]
 id = "E-H8HS7ESS"
@@ -253,7 +253,7 @@ phases = [
 binds = [
   "path:src/pernocta/requirements/**/*.py",
 ]
-attrs.description = "Requirement files: front matter, headings, references, and their reverse-link blocks (record-format §7)."
+description = "Requirement files: front matter, headings, references, and their reverse-link blocks (record-format §7)."
 attrs.technology = "Python package"
 
 [[element]]
@@ -269,7 +269,7 @@ phases = [
 binds = [
   "path:src/pernocta/types/**/*.py",
 ]
-attrs.description = "Type expressions: their parser, environments, and the engine that compares them (types.md)."
+description = "Type expressions: their parser, environments, and the engine that compares them (types.md)."
 attrs.technology = "Python package"
 
 [[element]]
@@ -286,7 +286,7 @@ binds = [
   "path:packs/python/**/*.py",
   "path:packs/python/**/*.toml",
 ]
-attrs.description = "The Python pack: bindings to Python symbols, read with Tree-sitter, installed into the packs directory."
+description = "The Python pack: bindings to Python symbols, read with Tree-sitter, installed into the packs directory."
 attrs.technology = "pernocta pack: TOML and pure Python"
 
 [[element]]
@@ -302,14 +302,14 @@ phases = [
 binds = [
   "path:src/pernocta/packapi/**/*.py",
 ]
-attrs.description = "What pack code imports to implement the domains its data declares (pack-api.md)."
+description = "What pack code imports to implement the domains its data declares (pack-api.md)."
 attrs.technology = "Python package"
 
 [[element]]
 id = "E-XXD8J5Q2"
 kinds = { exact = ["custom.container"] }
 name = "source_code"
-attrs.description = "The modelled repository's code, which bindings name."
+description = "The modelled repository's code, which bindings name."
 attrs.technology = "Files in the repository"
 
 [[element]]
@@ -325,7 +325,7 @@ phases = [
 binds = [
   "path:src/pernocta/api/**/*.py",
 ]
-attrs.description = "The core API, version 0: sessions, operations, results and their schemas. The only part of the core a frontend imports."
+description = "The core API, version 0: sessions, operations, results and their schemas. The only part of the core a frontend imports."
 attrs.technology = "Python package"
 
 [[element]]
@@ -341,5 +341,5 @@ phases = [
 binds = [
   "path:src/pernocta/text.py",
 ]
-attrs.description = "Renders API results as text, the same for the CLI and the MCP server."
+description = "Renders API results as text, the same for the CLI and the MCP server."
 attrs.technology = "Python module"

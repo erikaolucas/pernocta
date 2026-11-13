@@ -183,6 +183,7 @@ ELEMENT = RecordSpec(
         FieldSpec("binds", SetOf(BINDING), default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
         _templates("E"),
+        FieldSpec("description", DESCRIPTION),
     ),
     dotted=(ATTRS,),
 )
@@ -201,6 +202,7 @@ PORT = RecordSpec(
         FieldSpec("kinds", KINDS, default=ANY_NAMES),
         FieldSpec("type", TYPE_INTERVAL, default=TOP),
         _templates("P"),
+        FieldSpec("description", DESCRIPTION),
     ),
     dotted=(
         DottedSpec(
@@ -224,6 +226,7 @@ CONNECTION = RecordSpec(
         FieldSpec("type", TYPE_INTERVAL, default=TOP),
         FieldSpec("phase", PHASE),
         _templates("C"),
+        FieldSpec("description", DESCRIPTION),
     ),
     dotted=(ATTRS,),
 )
@@ -255,6 +258,7 @@ VIEW = RecordSpec(
         FieldSpec("elements", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("expanded", SetOf(_id("E")), default=frozenset[str]()),
         FieldSpec("hidden", SetOf(_id("E")), default=frozenset[str]()),
+        FieldSpec("description", DESCRIPTION),
     ),
 )
 
@@ -286,6 +290,7 @@ TYPE = RecordSpec(
         FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a type name"), required=True),
         FieldSpec("refines", KIND_LIST, default=frozenset[str]()),
         FieldSpec("definition", TYPES),
+        FieldSpec("description", DESCRIPTION),
     ),
     validate=_abstract_or_alias,
     owned=True,
@@ -342,6 +347,7 @@ INVARIANT = RecordSpec(
         FieldSpec("unless_through", REFERENCES, default=frozenset[str]()),
         FieldSpec("satisfies", SetOf(REQUIREMENT_REF), default=frozenset[str]()),
         _templates("I"),
+        FieldSpec("description", DESCRIPTION),
     ),
     validate=_shape_fields,
 )

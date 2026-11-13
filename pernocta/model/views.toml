@@ -5,6 +5,7 @@
 id = "V-1W96Q1YG"
 name = "context"
 depth = 1
+description = "pernocta and what is around it: the people and agents who use it, and the files it reads and writes."
 
 [[view]]
 id = "V-D0RG2PNP"
@@ -20,6 +21,7 @@ elements = [
   "E-H1DCTE6N",
   "E-XXD8J5Q2",
 ]
+description = "Inside pernocta: its two entry points, the core and the Python pack, with the systems and files around them."
 
 [[view]]
 id = "V-G29JMCDK"
@@ -36,3 +38,4 @@ elements = [
   "E-VYXPTMAK",
   "E-XXD8J5Q2",
 ]
+description = "Inside the core: its packages, with the entry points that call it and the files it reads and writes."

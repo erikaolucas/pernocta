@@ -144,6 +144,7 @@ class Element:
     binds: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
     templates: frozenset[TemplateEntry] = frozenset()
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -158,6 +159,7 @@ class Port:
     kinds: NameSet = ANY_NAMES
     type: Interval = TOP
     templates: frozenset[TemplateEntry] = frozenset()
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
     # Producing ports: per connection kind, the inputs that may affect this output along
     # that kind, and UNMODELLED. A kind not listed means every input plus UNMODELLED; an
     # empty list means none (ADR 0015 §5).
@@ -177,6 +179,7 @@ class Connection:
     type: Interval = TOP
     phase: Phase | None = None
     templates: frozenset[TemplateEntry] = frozenset()
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
     attrs: Mapping[str, AttrValue] = field(default_factory=dict[str, AttrValue])
 
 
@@ -192,6 +195,7 @@ class View:
     elements: frozenset[str] = frozenset()  # drawn besides what `depth` draws
     expanded: frozenset[str] = frozenset()  # drawn elements whose children are drawn too
     hidden: frozenset[str] = frozenset()  # not drawn, with what is below them
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,6 +230,7 @@ class TypeDef:
     name: str
     refines: frozenset[str] = frozenset()  # for an abstract type
     definition: str | None = None  # for an alias
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +251,7 @@ class Invariant:
     unless_through: frozenset[str] = frozenset()
     satisfies: frozenset[str] = frozenset()
     templates: frozenset[TemplateEntry] = frozenset()
+    description: str | None = None  # prose, for readers; nothing checks it (ADR 0033)
 
 
 @dataclass(frozen=True, slots=True)

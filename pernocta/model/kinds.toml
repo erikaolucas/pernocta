@@ -7,7 +7,6 @@ applies_to = [
   "element",
 ]
 description = "A grouping of related code behind an interface, inside a container: here, one Python package. Mimics C4's component."
-attrs.description = { type = "any" }
 attrs.technology = { type = "any" }
 
 [[kind]]
@@ -16,7 +15,6 @@ applies_to = [
   "element",
 ]
 description = "Something that runs code or holds data on its own: a process, a separately installed unit, a store of files. Mimics C4's container."
-attrs.description = { type = "any" }
 attrs.technology = { type = "any" }
 
 [[kind]]
@@ -25,7 +23,6 @@ applies_to = [
   "element",
 ]
 description = "A person who uses a software system. Mimics C4's person until pernocta follows C4 itself."
-attrs.description = { type = "any" }
 
 [[kind]]
 name = "custom.software_system"
@@ -33,5 +30,4 @@ applies_to = [
   "element",
 ]
 description = "The highest level of abstraction: something that delivers value to its users, pernocta or a system around it. Mimics C4's software system."
-attrs.description = { type = "any" }
 attrs.technology = { type = "any" }

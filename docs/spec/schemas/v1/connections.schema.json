@@ -171,6 +171,11 @@
           },
           "uniqueItems": true
         },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a description"
+        },
         "attrs": {
           "type": "object",
           "additionalProperties": {

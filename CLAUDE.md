@@ -22,9 +22,9 @@ code with Tree-sitter (ADR 0020, `pernocta pack fetch`), and the Python pack
 (`packs/python/`) with drift findings D1, D4, D8, D9, and `pernocta pack install`.
 Phase 3's caching, change notifications and kinds in the API are done and kept; its GUI
 (layout, scenes, UI server, web app) was built, then paused and deleted on 2026-11-10
-(ADR 0027; last in commit `5f0910e`). Record-format revisions 13 and 14 are done: containment
-is a tree, template instances are `T-` records, and views keep no positions (ADRs 0026,
-0027). The MCP server is under way (ADR 0028): `pernocta mcp` serves the read tools
+(ADR 0027; last in commit `5f0910e`). Record-format revisions 13 to 15 are done: containment
+is a tree, template instances are `T-` records, views keep no positions, and records have a
+`description` (ADRs 0026, 0027, 0033). The MCP server is under way (ADR 0028): `pernocta mcp` serves the read tools
 (`get`, `list`, `check`), the write tools (`create`, `update`, `remove`, `use_template`,
 `new_requirement`), `context_for_change` (also `pernocta context`), the resources and change
 notifications, the prompts `scope_change` and `review_drift`, and registration with

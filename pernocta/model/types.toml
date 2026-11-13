@@ -3,27 +3,36 @@
 
 [[type]]
 name = "custom.command"
+description = "A `pernocta` command line, with its options."
 
 [[type]]
 name = "custom.domain_call"
+description = "A call to a domain that pack code implements."
 
 [[type]]
 name = "custom.grammar"
+description = "A compiled Tree-sitter grammar."
 
 [[type]]
 name = "custom.model_files"
+description = "pernocta's TOML records and Markdown requirements, in canonical form."
 
 [[type]]
 name = "custom.operation"
+description = "A call to the core API (api.md), and its result."
 
 [[type]]
 name = "custom.pack"
+description = "A versioned pack directory: TOML records, icons, and optional Python."
 
 [[type]]
 name = "custom.pack_api_call"
+description = "A call from pack code to `pernocta.packapi`."
 
 [[type]]
 name = "custom.source"
+description = "Source files, as a language pack reads them."
 
 [[type]]
 name = "custom.tool_call"
+description = "An MCP request: a tool call, a prompt, or a resource read."

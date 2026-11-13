@@ -222,17 +222,17 @@ it; `--context custom` on an `add` writes into the project's templates (`--conte
 
 | Command | Does |
 |---|---|
-| `pernocta element add <name> [--parent <ref>] [--kind <kind>]… [--lifecycle-status <status>] [--bind <binding>]… [--satisfies <req>]…` | Create an element: top-level unless given a parent; `--kind` gives its kinds exactly |
-| `pernocta element edit <ref> [--name <name>] [--kind <kind>]… [--lifecycle-status <status>] [--satisfies <req>]… [--unset <field>]…` | Change an element's fields; a repeated option replaces that field's list |
+| `pernocta element add <name> [--parent <ref>] [--kind <kind>]… [--lifecycle-status <status>] [--bind <binding>]… [--satisfies <req>]… [--description <text>]` | Create an element: top-level unless given a parent; `--kind` gives its kinds exactly |
+| `pernocta element edit <ref> [--name <name>] [--kind <kind>]… [--lifecycle-status <status>] [--satisfies <req>]… [--description <text>] [--unset <field>]…` | Change an element's fields; a repeated option replaces that field's list |
 | `pernocta element move <ref> (--parent <ref> \| --top-level)` | Move an element into another parent, or to the top level |
 | `pernocta element bind <ref> <binding>… [--remove]` | Add bindings to an element's `binds`, or remove them |
 | `pernocta element remove <ref>` | Remove an element with its ports and their connections |
-| `pernocta port add <element> <name> (--produces \| --consumes) [--kind <kind>]… [--type <type>]` | Create a port |
-| `pernocta port edit <ref> [--name <name>] [--kind <kind>]… [--type <type>] [--unset <field>]…` | Change a port's fields |
+| `pernocta port add <element> <name> (--produces \| --consumes) [--kind <kind>]… [--type <type>] [--description <text>]` | Create a port |
+| `pernocta port edit <ref> [--name <name>] [--kind <kind>]… [--type <type>] [--description <text>] [--unset <field>]…` | Change a port's fields |
 | `pernocta port remove <ref>` | Remove a port with its connections |
-| `pernocta link <from-port> <to-port> [--kind <kind>]… [--type <type>] [--phase <phase>]` | Create a connection |
+| `pernocta link <from-port> <to-port> [--kind <kind>]… [--type <type>] [--phase <phase>] [--description <text>]` | Create a connection |
 | `pernocta unlink (<connection> \| <from-port> <to-port>)` | Remove a connection, or every connection from one port to the other |
-| `pernocta invariant add <kind> --shape no_path\|no_cycle [--from <ref>]… [--to <ref>]… [--within <ref>]… [--unless-through <ref>]… [--satisfies <req>]…` | Create an invariant |
+| `pernocta invariant add <kind> --shape no_path\|no_cycle [--from <ref>]… [--to <ref>]… [--within <ref>]… [--unless-through <ref>]… [--satisfies <req>]… [--description <text>]` | Create an invariant |
 | `pernocta invariant remove <ref>` | Remove an invariant |
 | `pernocta template use <template> [--parent <ref>] [--as <part>=<ref>]… [--copy]` | Write an instance of a template, `<owner>:<name>`: an instance record and its images; created participants go under `--parent` (api.md §4.10) |
 

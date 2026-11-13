@@ -1,8 +1,8 @@
 # ADR 0033: Descriptions
 
-**Status:** proposed (2026-11-13). **Amends:** structure-format D-2 and §9 (`notes` left
-out of MVP builds). **Asked for by:** the friction log, 2026-11-13, "pernocta models
-itself".
+**Status:** accepted (2026-11-13, project owner, who added invariants and views).
+**Amends:** structure-format D-2 and §9 (`notes` left out of MVP builds). **Asked for
+by:** the friction log, 2026-11-13, "pernocta models itself".
 
 ## Context
 
@@ -79,3 +79,33 @@ MVP is built, and it is used without the prose.
   - the friction-log entries where a description was wrong or misled an agent;
   - in the December evaluation, whether agents choose the right element for a task more
     often with descriptions than without, from the same model.
+
+## Added on implementation
+
+- **Decision 5 changed: one line, not multi-line strings** (2026-11-13). A multi-line
+  string would need exceptions to the canonical form:
+  - C1, which forbids tabs and trailing whitespace;
+  - C6, which forbids multi-line strings;
+  - the loader's record locator, which finds records by a line reading `[[element]]`
+    and would take such a line inside a description for a record.
+
+  A description is a sentence or two, so it stays one basic string, with a line break
+  escaped as `\n`. A change to it is still a one-line diff.
+- **Field order:** `description` is each record's last field, before its dotted tables, as
+  on kinds.
+- **Where it shows:**
+  - `get` and `list`, whose items carry a record's `description` beside its `name`;
+  - `context_for_change`, in the rendered record, on each port, and on each neighbour,
+    since what a port carries and what a neighbour is for are what a change must keep
+    working with;
+  - the CLI's `--description` on `element add` and `edit`, `port add` and `edit`,
+    `link` and `invariant add`.
+
+  The exporters are not written yet (ADR 0027).
+- **`use_template`** copies a template record's description to its image. Template checks
+  never read it, so an image may say something else.
+- **pernocta's own model** was changed through the MCP server, in 61 `update` calls:
+  - its 24 elements moved `attrs.description` to the field;
+  - its kinds dropped the attribute;
+  - 13 of its 28 ports, 6 of its 14 connections, its 9 types, 3 views and its
+    invariant gained one.

@@ -205,3 +205,36 @@ Each entry records:
     have run git 25 times. It now asks once per key per load.
 - **Measure:** none yet. This removes friction, not ceremony; the self-model's numbers
   are unchanged.
+
+## 2026-11-13: descriptions (ADR 0033)
+
+- **Done:**
+  - **ADR 0033 accepted** with invariants and views added, and implemented as
+    record-format revision 15.
+  - **Where it reads:** `description` on elements, ports, connections, views, types and
+    invariants. It is in `get`, `list` and its `query`, and `context_for_change` (the
+    record, each port, each neighbour). The CLI takes `--description`, and `use_template`
+    copies it.
+  - **pernocta's own model** took it through 61 MCP `update` calls, with no findings
+    added.
+- **Couldn't say:** a description with paragraphs. Multi-line TOML strings would break
+  the canonical form's line rules and the record locator, so a line break is written
+  `\n` on one line.
+- **Measure:**
+
+  | Records | With a description | Of |
+  |---|---|---|
+  | Elements | 24 | 24 |
+  | Ports | 13 | 28 |
+  | Connections | 6 | 14 |
+  | Types | 9 | 9 |
+  | Views | 3 | 3 |
+  | Invariants | 1 | 1 |
+
+  - Ports and connections got one only where the name and type didn't already say it.
+  - `context_for_change` on `pernocta.core.store` grew from 1,606 to 2,014 characters of
+    text. Its JSON grew by 476 characters, on its ports and neighbours.
+  - No count of records changed, so the ceremony number is unchanged.
+- **Agent:** the descriptions moved from `attrs` by `update` with `set` and `unset` in one
+  call. The kinds had to change after the elements; the other order would have left
+  values for an attribute no kind declares.

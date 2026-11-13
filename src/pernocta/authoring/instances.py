@@ -137,6 +137,7 @@ def instantiate(
                 parent=wanted,
                 lifecycle_status=lifecycle_status,
                 templates=entry(key),
+                description=source.description,
                 attrs=source.attrs,
             ),
         )
@@ -175,6 +176,7 @@ def instantiate(
             kinds=source.kinds,
             type=source.type,
             templates=entry(key),
+            description=source.description,
             affected_by=affected,
             attrs=source.attrs,
         )
@@ -202,6 +204,7 @@ def instantiate(
             type=source.type,
             phase=source.phase,
             templates=entry(key),
+            description=source.description,
             attrs=source.attrs,
         )
         model = put(model, "connection", connection)
@@ -223,6 +226,7 @@ def instantiate(
             within=mapped(source.within),
             unless_through=mapped(source.unless_through),
             templates=entry(key),
+            description=source.description,
         )
         model = put(model, "invariant", invariant)
         created.append(("invariant", invariant.id))

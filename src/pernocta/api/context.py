@@ -31,7 +31,7 @@ type Json = dict[str, Any]
 
 DEFAULT_LIMIT = 30_000  # characters of JSON (ADR 0028 §2)
 SMALLEST_LIMIT = 2_000
-PORT_FIELDS = ("direction", "kinds", "type")
+PORT_FIELDS = ("direction", "kinds", "type", "description")
 
 
 class _Budget:
@@ -343,6 +343,7 @@ class _Builder:
             {
                 "ref": self.ref("element", n),
                 "lifecycle_status": model.elements[n].lifecycle_status,
+                **_described(model.elements[n]),
                 "ports": [self._port(p) for p in model.boundary(n)],
             }
             for n in sorted(neighbours)
@@ -384,3 +385,8 @@ def _may_carry(port: Port, kind: str) -> bool:
     """Whether a port may carry connections of `kind`, by name: its kinds include it, or
     aren't known."""
     return kind in port.kinds.must or port.kinds.may is None or kind in port.kinds.may
+
+
+def _described(record: Element) -> Json:
+    """A neighbour's description, where it has one (ADR 0033)."""
+    return {} if record.description is None else {"description": record.description}

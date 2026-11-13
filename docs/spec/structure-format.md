@@ -19,7 +19,7 @@
 | # | Decision | Source |
 |---|---|---|
 | D-1 | The structure layer is formal. Natural language lives in the requirements layer. | Review, 2026-10-12 |
-| D-2 | Prose in structure is non-authoritative `notes` metadata, and is **left out of MVP builds entirely**. | Review, 2026-10-13 |
+| D-2 | Prose in structure is non-authoritative `notes` metadata, and is **left out of MVP builds entirely**. *(Amended by [ADR 0033](../decisions/0033-descriptions.md): elements, ports, connections, views, types and invariants have a non-authoritative `description`. `notes` stay out.)* | Review, 2026-10-13 |
 | D-3 | `forbids` gets both scopes, direct and transitive. **Transitive has priority.** Neither is an MVP feature. | Review, 2026-10-13 |
 | D-4 | *(Superseded by D-21: protocols became templates, which are pernocta records.)* Protocol definitions live in pernocta, not in LikeC4. They are imported from standard formats (OpenAPI and others) by translators into one canonical format (§3.5). | Review, 2026-10-13 |
 | D-5 | Lifecycle statuses (planned, development, maintenance, deprecated), permissions and write policies are **out of MVP scope**. Policies will later be customisable per system and per user. | Review, 2026-10-13 |
@@ -775,7 +775,8 @@ a waiting kind, and lock-order cycles a `no_cycle` invariant. See examples C and
 
 ## 9. Out of MVP scope (D-2, D-5)
 
-- `notes` (prose) metadata
+- `notes` (prose) metadata. A one- or two-sentence `description` is in, by
+  [ADR 0033](../decisions/0033-descriptions.md)
 - Lifecycle statuses and their policies. P9 still holds: *planned* is derived from having
   no binding (the glossary definition), so no stored status is needed for it.
 - Permissions, write policies, ownership and acceptance rules (draft 0 §9). The decision
@@ -845,7 +846,8 @@ Encoding rules:
   types against schemas, because LikeC4 doesn't.
 - **E2.** Every element and every relation has an `id` (`E-XXXX`, `L-XXXX`).
 - **E3.** `technology` mirrors `protocol` for display only.
-- **E4.** No `description` and no `notes` in MVP (D-2). Titles are labels.
+- **E4.** No `description` and no `notes` in MVP (D-2). Titles are labels. *(Historical:
+  ADR 0033 adds `description`, which the LikeC4 exporter will write.)*
 - **E5.** Views may filter by metadata (`include * where metadata.capacity is '1'`).
 - **E6.** Bidirectionality is an attribute. LikeC4's `<->` exports as a single directed
   relation.

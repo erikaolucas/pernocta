@@ -662,9 +662,10 @@ class Session:
         items: list[Json] = []
         for key in page[:limit]:
             item = self._ref(model, context, record_type, key).object()
-            name = getattr(_lookup(model, record_type, key), "name", None)
-            if name is not None:
-                item["name"] = name
+            record = _lookup(model, record_type, key)
+            for field in ("name", "description"):
+                if (value := getattr(record, field, None)) is not None:
+                    item[field] = value
             items.append(item)
         return ListResult(tuple(items), page[limit] if len(page) > limit else None)
 

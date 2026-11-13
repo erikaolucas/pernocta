@@ -16,6 +16,7 @@ to = "P-2CESX9AY"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
 phase = "run"
+description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
 
 [[connection]]
 id = "C-8NFGEVNC"
@@ -24,6 +25,7 @@ to = "P-3YPSZZ72"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack_api_call" }
 phase = "run"
+description = "Pack code imports nothing of the core but `pernocta.packapi`."
 
 [[connection]]
 id = "C-AEMBPCA5"
@@ -32,6 +34,7 @@ to = "P-WPSZMSW6"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.model_files" }
 phase = "run"
+description = "Writes from `create`, `update`, `remove`, `use_template`, `format` and `init`."
 
 [[connection]]
 id = "C-GMHZ3AZF"
@@ -40,6 +43,7 @@ to = "P-RJ2WN86R"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack" }
 phase = "run"
+description = "`pernocta pack install`."
 
 [[connection]]
 id = "C-K4G9XYK6"
@@ -56,6 +60,7 @@ to = "P-00MJ2KY5"
 kinds = { exact = ["trigger"] }
 type = { exact = "nothing" }
 phase = "run"
+description = "The file watcher: the one path from the core back to a frontend, since the core's writes are files."
 
 [[connection]]
 id = "C-MCAAP10X"
@@ -104,6 +109,7 @@ to = "P-P5K92KE5"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.grammar" }
 phase = "run"
+description = "`pernocta pack fetch`."
 
 [[connection]]
 id = "C-YE3FGQ1T"

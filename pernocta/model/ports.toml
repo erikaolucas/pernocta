@@ -8,6 +8,7 @@ name = "changes"
 direction = "consumes"
 kinds = { exact = ["trigger"] }
 type = { exact = "nothing" }
+description = "File changes from the server's watcher: each becomes a new revision, and notifications to subscribers."
 
 [[port]]
 id = "P-0YZ47EFD"
@@ -16,6 +17,7 @@ name = "install"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack" }
+description = "Copies a pack directory into the packs directory by ID and version (`pernocta pack install`)."
 affected_by.data = [
   "P-DTCFSR06",
   "unmodelled",
@@ -31,6 +33,7 @@ name = "domains"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
+description = "The binding domain `python`: resolve a symbol, list a file's definitions, and say whether one contains another."
 
 [[port]]
 id = "P-3SYSK1JM"
@@ -39,6 +42,7 @@ name = "tools"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.tool_call" }
+description = "Tool calls, prompt requests and resource reads, over stdio."
 
 [[port]]
 id = "P-3YPSZZ72"
@@ -47,6 +51,7 @@ name = "helpers"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack_api_call" }
+description = "What pack code may import from the core: syntax-tree helpers, definitions and resolutions (pack-api.md)."
 
 [[port]]
 id = "P-5M3NYAPG"
@@ -63,6 +68,7 @@ name = "packs"
 direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.pack" }
+description = "The installed packs the project's lock selects."
 
 [[port]]
 id = "P-CDGJSFF7"
@@ -83,6 +89,7 @@ name = "operations"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.operation" }
+description = "Every operation of the core API, version 0 (api.md §4)."
 
 [[port]]
 id = "P-GDHMX9R2"
@@ -105,6 +112,7 @@ name = "sources"
 direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.source" }
+description = "The files a language pack's `include` takes, read and parsed on each load."
 
 [[port]]
 id = "P-HBSP1G1B"
@@ -127,6 +135,7 @@ name = "pack_code"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
+description = "Loads pack code and calls the domains it implements, behind guards that turn failures into findings."
 affected_by.data = [
   "P-9N4DAJR3",
   "unmodelled",
@@ -173,6 +182,7 @@ name = "writes"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.model_files" }
+description = "Model and template files in canonical form, each replaced atomically after the change is checked."
 affected_by.data = [
   "P-Z4E0VP03",
   "unmodelled",
@@ -208,6 +218,7 @@ name = "fetch"
 direction = "produces"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.grammar" }
+description = "Downloads the grammars packs name (`pernocta pack fetch`)."
 affected_by.data = [
   "unmodelled",
 ]
@@ -267,6 +278,7 @@ name = "reads"
 direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.model_files" }
+description = "Model, template and requirement files and `pernocta.toml`, read on each load."
 
 [[port]]
 id = "P-ZBVKW060"
@@ -291,6 +303,7 @@ name = "changes"
 direction = "produces"
 kinds = { exact = ["trigger"] }
 type = { exact = "nothing" }
+description = "Fires when a file under `pernocta/`, or code a binding names, changes on disk."
 affected_by.trigger = [
   "P-WPSZMSW6",
   "unmodelled",

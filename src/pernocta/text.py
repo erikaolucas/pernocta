@@ -173,7 +173,11 @@ def _port_text(port: dict[str, Any]) -> str:
         parts.append(_set(port["kinds"]))
     if "type" in port:
         parts.append(f"type {_set(port['type'])}")
-    return " ".join(parts)
+    return " ".join(parts) + _description(port)
+
+
+def _description(fields: dict[str, Any]) -> str:
+    return f": {fields['description']}" if fields.get("description") else ""
 
 
 def _toward(port: dict[str, Any]) -> str:
@@ -236,7 +240,8 @@ def context_lines(
         lines += ["", f"element {shown(element['ref'])}{inside}"]
         for key, value in cast(dict[str, Any], element["record"]).items():
             if key not in _SHOWN_ELSEWHERE:
-                lines.append(f"  {key} = {_set(value) if key == 'kinds' else json.dumps(value)}")
+                value = _set(value) if key == "kinds" else json.dumps(value, ensure_ascii=False)
+                lines.append(f"  {key} = {value}")
         sections: list[tuple[str, list[str]]] = [
             (
                 "requirements",
@@ -268,7 +273,8 @@ def context_lines(
                     for n in element["neighbours"]
                     for line in (
                         shown(n["ref"])
-                        + (f", {n['lifecycle_status']}" if n["lifecycle_status"] else ""),
+                        + (f", {n['lifecycle_status']}" if n["lifecycle_status"] else "")
+                        + _description(n),
                         *(f"  {_port_text(p)}" for p in n["ports"]),
                     )
                 ],
