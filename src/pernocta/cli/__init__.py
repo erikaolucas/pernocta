@@ -15,13 +15,17 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn, cast
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 import click
 
 from pernocta import api, text
 from pernocta.api.results import Result
+from pernocta.api.session import PERNOCTA_DIR
 from pernocta.store.problems import Finding
+
+if TYPE_CHECKING:
+    from pernocta.mcpserver.registration import Verification
 
 FORMATS = click.Choice(["text", "json"])
 COLOURS = {"error": "red", "warning": "yellow", "info": "cyan"}
@@ -114,13 +118,94 @@ def main(context: click.Context, directory: Path | None, packs_dir: Path | None)
 @main.command()
 @click.argument("directory", required=False, type=click.Path(file_okay=False, path_type=Path))
 @click.option("--name", default="project", show_default=True, help="The project's name.")
+@click.option(
+    "--mcp",
+    "register",
+    is_flag=True,
+    help="Register the MCP server: .mcp.json, and a section for agents in CLAUDE.md or "
+    "AGENTS.md. Creates the project too, if there is none.",
+)
+@click.option("--remove", is_flag=True, help="With --mcp: unregister it instead.")
+@click.option("--yes", is_flag=True, help="With --mcp: write without asking.")
+@click.option("--dry-run", is_flag=True, help="With --mcp: show what would change, and stop.")
 @click.pass_obj
-def init(options: _Options, directory: Path | None, name: str) -> None:
-    """Create a new, empty project in DIRECTORY (default: here, or -C)."""
+def init(
+    options: _Options,
+    directory: Path | None,
+    name: str,
+    register: bool,
+    remove: bool,
+    yes: bool,
+    dry_run: bool,
+) -> None:
+    """Create a new, empty project in DIRECTORY (default: here, or -C), or with --mcp,
+    register the MCP server for agents working there."""
     target = directory or options.directory or Path.cwd()
-    result = _run("text", lambda: api.init(target, name, _actor()))
-    for path in result.written:
-        click.echo(f"created {target / path}", err=True)
+    if not register:
+        if remove or yes or dry_run:
+            _fail(api.UsageError("--remove, --yes and --dry-run go with --mcp"), "text")
+        result = _run("text", lambda: api.init(target, name, _actor()))
+        for path in result.written:
+            click.echo(f"created {target / path}", err=True)
+        return
+    if yes and dry_run:
+        _fail(api.UsageError("--yes and --dry-run can't go together"), "text")
+    _register(target, name, remove=remove, yes=yes, dry_run=dry_run)
+
+
+def _interactive() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _register(target: Path, name: str, *, remove: bool, yes: bool, dry_run: bool) -> None:
+    """`init --mcp` (cli.md §5.1, ADR 0028 §3): detect, propose, apply, verify; or remove."""
+    from pernocta.mcpserver import registration
+
+    create = not remove and not (target / PERNOCTA_DIR).exists()
+    shown = _run("text", lambda: registration.plan(target, remove=remove))
+    if create:
+        _echo(f"create {PERNOCTA_DIR}/: a new, empty project named {name}")
+    for change in shown.changes:
+        _echo(f"{change.action} {change.path}: {change.reason}")
+        for line in change.diff():
+            colour = {"+": "green", "-": "red"}.get(line[:1]) if line[:3] not in _HEADS else None
+            _echo("  " + click.style(line, fg=colour))
+    for note in shown.notes:
+        _echo(f"note: {note}")
+    if not create and not shown.writes:
+        _echo("nothing to write")
+        if not remove and not dry_run:
+            _verified(registration.verify(target))
+        return
+    if dry_run:
+        _echo("dry run: nothing written")
+        return
+    if not yes:
+        if not _interactive():
+            _echo("nothing written: not at a terminal, so this was a dry run; --yes writes it")
+            return
+        if not click.confirm("Write these changes?", default=False):
+            _echo("nothing written")
+            return
+    if create:
+        for path in _run("text", lambda: api.init(target, name, _actor())).written:
+            _echo(f"created {path}")
+    for path in _run("text", lambda: registration.apply(shown)):
+        _echo(f"{'deleted' if not (target / path).exists() else 'wrote'} {path}")
+    if not remove:
+        _verified(registration.verify(target))
+
+
+_HEADS = ("---", "+++")
+
+
+def _verified(verification: Verification) -> None:
+    if verification.ok:
+        _echo(f"verified: {verification.message}")
+        _echo("Claude Code asks you to approve the server the next time it starts here.")
+        return
+    _echo(f"not verified: {verification.message}")
+    sys.exit(1)
 
 
 @main.command()

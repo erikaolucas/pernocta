@@ -187,6 +187,29 @@ the CLI's `pernocta context`, and the tool.
   element path; whether hosts offer it, and whether it is missed, is for step 7 to show.
 - `propose_structure` waits for ADR 0029, as planned.
 
+**Step 6 (2026-11-12):** registration, `pernocta init --mcp` (cli.md §5.1).
+
+- **`init --mcp` works on an existing project** as well as a new one: it creates the
+  project only if there is none, so it can be run in a repository already modelled.
+- **An existing `pernocta` entry in `.mcp.json` is left alone.** A person may have changed
+  its command (`uv run pernocta`, a path), and running `init --mcp` again shouldn't undo
+  that. Other servers are kept; the file is written back with two-space indentation, so a
+  differently formatted file shows more change than the entry itself.
+- **The section goes in `CLAUDE.md`, else `AGENTS.md`, else a new `CLAUDE.md`,** between
+  marker comments, and is brought up to date wherever it already is. `.mcp.json` is Claude
+  Code's, so its instruction file comes first. The section names `context_for_change` and
+  `check`; `diff`, which this ADR's §3 also names, joins it with ADR 0029.
+- **Verify starts the registered command** in the repository, as a host would, and lists
+  its tools: the end-to-end check P5 asks of `pernocta doctor`, which doesn't exist yet.
+  Failure is exit 1 with the reason.
+- **Remove is `--remove`,** taking out the entry and the section, and deleting a file left
+  empty, so a file is given back as it was. The project directory stays: it is the
+  person's data, not part of the registration.
+- **A plan is applied only as shown:** if a file changed after the plan was printed,
+  nothing is written. Writes are atomic per file.
+- **Lives beside the server** (`pernocta.mcpserver.registration`), not in the core API: it
+  writes outside `pernocta/`, and verifying needs the SDK's client.
+
 **Step 4, as planned (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
 bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so
 how requirements are included (whole, the sections an element satisfies, or by reference)

@@ -106,3 +106,17 @@ Each entry records:
   real project may spend most of its length on them. Whether to leave infos out by
   default is a question for real use.
 - **Agent:** not yet used by one.
+
+## 2026-11-12: the MCP server, step 6
+
+- **What:** `pernocta init --mcp`: `.mcp.json` and a section for agents in `CLAUDE.md` or
+  `AGENTS.md`, proposed as diffs, applied on confirmation, verified by starting the server,
+  and removable with `--remove`.
+- **Time:** no modelling.
+- **Records:** none written.
+- **Couldn't say:** nothing in the format. One thing pernocta can't know is how the host
+  will find `pernocta`: in this repository it runs as `uv run pernocta`, which a committed
+  `.mcp.json` can't assume of every machine. `init --mcp` writes `pernocta`, notes when it
+  isn't on `PATH`, and keeps an entry a person has changed.
+- **Findings:** none new.
+- **Agent:** not yet used by one. Step 7 registers the server in this repository.

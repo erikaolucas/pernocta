@@ -622,6 +622,9 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **Instructions** sent at initialisation say what pernocta holds, when to use each tool,
   and that model files change only through the tools while requirement files are edited by
   hand.
+- **Registration** is the CLI's, not an operation: `pernocta init --mcp` writes `.mcp.json`
+  and a section for agents in `CLAUDE.md` or `AGENTS.md`, then verifies by starting the
+  server (cli.md §5.1).
 - **The project** is found as the CLI finds it: from the directory the server starts in,
   or `-C`. The MCP roots capability is deprecated as of 2026-07-28 (SEP-2577) and isn't
   used.
