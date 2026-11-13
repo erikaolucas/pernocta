@@ -90,3 +90,19 @@ Each entry records:
   location and three templates. The whole `context` view is about 29,000, near the default
   bound, so a view of a real system will be cut, and the order of what is kept will matter.
 - **Agent:** not yet used by one.
+
+## 2026-11-12: the MCP server, step 5
+
+- **What:** the prompts `scope_change` and `review_drift`, each one message carrying the
+  text of `context_for_change` or `check`.
+- **Time:** no modelling.
+- **Records:** none written.
+- **Couldn't say:** nothing in the format. Prompt arguments are strings, so a scope of
+  several references is split on spaces and commas rather than given as a list.
+- **Findings:** `review_drift` on the whole spec example lists 27 findings: 5 D9 errors,
+  all saying the Python grammar isn't fetched, then G6 and G9 warnings about what types
+  may carry, and K findings about packs. None is drift in the sense of code that moved
+  away from its structure. The prompt says some findings need nothing, but a review of a
+  real project may spend most of its length on them. Whether to leave infos out by
+  default is a question for real use.
+- **Agent:** not yet used by one.

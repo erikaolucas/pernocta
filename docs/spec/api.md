@@ -597,6 +597,17 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **Errors** in a tool call are tool results marked as errors, whose text is the error's
   type and message (§6), then each problem on a line, so an agent can read and correct
   them. An unknown tool is a protocol error.
+- **Prompts** are workflows a person starts, each one user message that says what to do
+  and carries what pernocta knows for it, so the agent starts with the context rather than
+  a first tool call. `scope_change` (`ref`, optional `task`) carries `context_for_change`'s
+  text (cli.md §5.9) for an element or requirement, and asks the agent to change only the
+  element's code, keep its ports working, leave its invariants unbroken, propose any
+  structural change before making it, and `check` at the end. `review_drift` (optional
+  `scope`: references separated by spaces or commas) carries `check`'s findings, errors
+  first and within 30,000 characters, and asks for one fix per cause, in the code or the
+  structure, applied only once a person accepts it. A missing or unknown argument, or a
+  reference that names nothing, is a protocol error (invalid params) with §6's JSON as its
+  data. `propose_structure` waits for structural diffs (ADR 0029).
 - **Resources** are §5's URIs, all offered as URI templates. `resources/list` lists the
   findings, every requirement and every view; other records are reached by template.
   Reading one that names nothing is a protocol error (invalid params) with §6's JSON as

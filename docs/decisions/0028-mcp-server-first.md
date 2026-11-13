@@ -167,6 +167,26 @@ the CLI's `pernocta context`, and the tool.
   carry. Whether a port may carry a kind is judged by name, with unknown kinds counting.
 - **For a parent,** code is its descendants' and ports are those on its boundary.
 
+**Step 5 (2026-11-12):** the prompts `scope_change` and `review_drift`.
+
+- **A prompt carries its context.** Each is one user message: the instructions, then the
+  text the matching operation prints, `context_for_change`'s for `scope_change` and
+  `check`'s for `review_drift`. The agent starts with what pernocta knows rather than a
+  first tool call, and the person sees the same text as at a terminal.
+- **`scope_change` takes a requirement too,** as `context_for_change` does, and an
+  optional `task`; without one, the agent asks. It tells the agent to change only the
+  element's code, to propose a structural change before making it, and to report a
+  violated invariant rather than work around it.
+- **`review_drift` walks every finding, not only `D` codes,** most severe first, bounded at
+  30,000 characters like `context_for_change`, with what was left out counted. Its
+  optional `scope` is references separated by spaces or commas, since prompt arguments are
+  strings. It proposes fixes and applies only those the person accepts.
+- **Bad arguments are protocol errors** (invalid params) with the error's JSON, as for
+  resources: a prompt has no result that could carry an error as a tool's does.
+- **No argument completion** (`completion/complete`) yet. It would help a person typing an
+  element path; whether hosts offer it, and whether it is missed, is for step 7 to show.
+- `propose_structure` waits for ADR 0029, as planned.
+
 **Step 4, as planned (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
 bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so
 how requirements are included (whole, the sections an element satisfies, or by reference)

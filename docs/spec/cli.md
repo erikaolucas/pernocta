@@ -240,7 +240,8 @@ Serves the project to an agent over MCP, on stdin and stdout, until the client d
 repository, or with `-C <dir>`; `--packs-dir` and `PERNOCTA_PACKS_DIR` work as for every
 command. It finds the project as every command does, and exits 2 if there is none; once it
 runs, a project that stops loading is reported by each tool, not by exiting. Nothing is
-written to stdout but the protocol; warnings go to stderr. For Claude Code, `.mcp.json`:
+written to stdout but the protocol; warnings go to stderr. Its tools, prompts and resources
+are api.md §8's. For Claude Code, `.mcp.json`:
 
 ```json
 {"mcpServers": {"pernocta": {"command": "pernocta", "args": ["mcp"]}}}

@@ -1,5 +1,5 @@
-"""The MCP server (ADR 0028, api.md §8): tools, resources and change notifications, through
-the SDK's own client, in-process and over stdio."""
+"""The MCP server (ADR 0028, api.md §8): tools, prompts, resources and change
+notifications, through the SDK's own client, in-process and over stdio."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from mcp.client.stdio import StdioServerParameters
 from mcp.shared.exceptions import MCPError
 
 from pernocta import api, text
-from pernocta.mcpserver import PernoctaServer
+from pernocta.mcpserver import PernoctaServer, prompts
 from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
@@ -187,6 +187,107 @@ def test_context_for_change(root: Path) -> None:
             assert "omitted, to stay within 4000 characters:" in _text(cut)
             small = await _call(client, "context_for_change", {"ref": "quakelog", "limit": 10})
             assert small.is_error and "`limit` is 2000 or more" in _text(small)
+
+    _run(test)
+
+
+# ---- prompts
+
+
+def _message(result: types.GetPromptResult) -> str:
+    (message,) = result.messages
+    assert message.role == "user" and isinstance(message.content, types.TextContent)
+    return message.content.text
+
+
+def test_prompts_are_listed(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            listed = (await client.list_prompts()).prompts
+            assert [p.name for p in listed] == ["scope_change", "review_drift"]
+            arguments = {p.name: [(a.name, a.required) for a in p.arguments or ()] for p in listed}
+            assert arguments == {
+                "scope_change": [("ref", True), ("task", False)],
+                "review_drift": [("scope", False)],
+            }
+
+    _run(test)
+
+
+def test_scope_change_carries_the_context(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            given = await client.get_prompt(
+                "scope_change", {"ref": "quakelog.sync", "task": "retry failed fetches"}
+            )
+            message = _message(given)
+            assert "The task: retry failed fetches" in message
+            assert '`refs` ["quakelog.sync"]' in message
+            session = api.open_project(root, PACKS)
+            context = text.context_lines(
+                session.context_for_change("quakelog.sync"),
+                text.plain_findings(session.dir, root),
+                session.dir,
+                root,
+            )
+            assert "```\n" + "\n".join(context) + "\n```" in message
+            untold = _message(await client.get_prompt("scope_change", {"ref": "R-EY9YGQ5V"}))
+            assert "ask them if they haven't" in untold
+            assert "context for requirement R-EY9YGQ5V" in untold
+
+    _run(test)
+
+
+def test_review_drift_lists_the_findings_most_severe_first(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            scoped = _message(
+                await client.get_prompt(
+                    "review_drift", {"scope": "quakelog.sync, quakelog.fetcher"}
+                )
+            )
+            assert "within `quakelog.sync`, `quakelog.fetcher`" in scoped
+            session = api.open_project(root, PACKS)
+            found = session.check(["quakelog.sync", "quakelog.fetcher"]).findings
+            line = text.plain_findings(session.dir, root)
+            listed = [x for x in scoped.splitlines() if x.startswith("pernocta/")]
+            assert sorted(listed) == sorted(line(f) for f in found)
+            severities = [x.split(": ", 1)[1].split()[0] for x in listed]
+            assert severities == sorted(severities, key=["error", "warning", "info"].index)
+            assert text.counted(text.counts(found)) in scoped
+            everything = _message(await client.get_prompt("review_drift"))
+            assert " within " not in everything.splitlines()[0] and "K13" in everything
+            quiet = _message(await client.get_prompt("review_drift", {"scope": "kind:trigger"}))
+            assert quiet.startswith("pernocta reports no findings within `kind:trigger`")
+
+    _run(test)
+
+
+def test_review_drift_stays_bounded(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(prompts, "FINDINGS_LIMIT", 600)
+    session = api.open_project(root, PACKS)
+    every = len(session.check().findings)
+    message = prompts.PROMPTS_BY_NAME["review_drift"].text(
+        session, {}, text.plain_findings(session.dir, root), root
+    )
+    listed = [x for x in message.splitlines() if ": error " in x or ": warning " in x]
+    left = every - len(listed)
+    assert 0 < len(listed) < every
+    assert f"{left} more findings are left out, to stay within 600 characters" in message
+
+
+def test_prompt_errors(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            with pytest.raises(MCPError, match="`scope_change` needs ref"):
+                await client.get_prompt("scope_change", {"task": "anything"})
+            with pytest.raises(MCPError, match="`review_drift` takes no argument ref"):
+                await client.get_prompt("review_drift", {"ref": "quakelog"})
+            with pytest.raises(MCPError, match="no prompt 'nothing'"):
+                await client.get_prompt("nothing")
+            with pytest.raises(MCPError) as unknown:
+                await client.get_prompt("scope_change", {"ref": "quakelog.nothing"})
+            assert unknown.value.error.data["error"]["type"] == "UnknownReference"
 
     _run(test)
 
@@ -469,6 +570,7 @@ def test_pernocta_mcp_over_stdio(root: Path) -> None:
     async def test() -> None:
         async with Client(parameters, mode="legacy") as client:
             assert [t.name for t in (await client.list_tools()).tools] == NAMES
+            assert len((await client.list_prompts()).prompts) == 2
             result = await _call(client, "get", {"ref": "quakelog.sync", "depth": 0})
             assert result.structured_content["ref"]["path"] == "quakelog.sync"
 

@@ -6,6 +6,8 @@ session, served over stdio with the official SDK's low-level server.
 - **Tools** are `pernocta.mcpserver.tools`: each returns the API's JSON as structured
   content, and the CLI's text as its text content. Writes are the agent's: the client's
   name, and the model if the agent gives it.
+- **Prompts** are `pernocta.mcpserver.prompts`: workflows a person starts, each one
+  message carrying what pernocta knows for it.
 - **Resources** are api.md §5's URIs: listed for findings, requirements and views, and
   offered as URI templates for every record.
 - **Change notifications.** The server watches the files the session read, as
@@ -46,6 +48,7 @@ from pernocta import text
 from pernocta.api.errors import PernoctaError
 from pernocta.api.results import ChangesResult, Result
 from pernocta.api.session import Session
+from pernocta.mcpserver.prompts import PROMPTS, PROMPTS_BY_NAME
 from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
 
 logger = logging.getLogger(__name__)
@@ -138,6 +141,8 @@ class PernoctaServer:
             lifespan=self._lifespan,
             on_list_tools=self._list_tools,
             on_call_tool=self._call_tool,
+            on_list_prompts=self._list_prompts,
+            on_get_prompt=self._get_prompt,
             on_list_resources=self._list_resources,
             on_list_resource_templates=self._list_resource_templates,
             on_read_resource=self._read_resource,
@@ -286,6 +291,53 @@ class PernoctaServer:
         return types.CallToolResult(
             content=[types.TextContent(type="text", text="\n".join(lines))],
             structured_content=result.to_json(),
+        )
+
+    # ---- prompts
+
+    async def _list_prompts(
+        self, ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None
+    ) -> types.ListPromptsResult:
+        self._client(ctx)
+        return types.ListPromptsResult(
+            prompts=[
+                types.Prompt(
+                    name=prompt.name,
+                    title=prompt.title,
+                    description=prompt.description,
+                    arguments=[
+                        types.PromptArgument(
+                            name=a.name, description=a.description, required=a.required
+                        )
+                        for a in prompt.arguments
+                    ],
+                )
+                for prompt in PROMPTS
+            ]
+        )
+
+    async def _get_prompt(
+        self, ctx: ServerRequestContext[Any], params: types.GetPromptRequestParams
+    ) -> types.GetPromptResult:
+        """A prompt's message, rendered on the worker. Bad arguments, or a reference that
+        names nothing, are a protocol error (invalid params) with the error's JSON."""
+        self._client(ctx)
+        prompt = PROMPTS_BY_NAME.get(params.name)
+        if prompt is None:
+            raise MCPError(types.INVALID_PARAMS, f"no prompt {params.name!r}")
+        try:
+            message = await self.work(
+                prompt.text, self.session, params.arguments or {}, self.finding_line, self.here
+            )
+        except PernoctaError as error:
+            raise MCPError(types.INVALID_PARAMS, _error_text(error), error.to_json()) from error
+        return types.GetPromptResult(
+            description=prompt.description,
+            messages=[
+                types.PromptMessage(
+                    role="user", content=types.TextContent(type="text", text=message)
+                )
+            ],
         )
 
     # ---- resources
