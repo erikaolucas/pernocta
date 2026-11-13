@@ -178,6 +178,33 @@ def show(options: _Options, ref: str, depth: int, output: str) -> None:
         _echo(line)
 
 
+@main.command()
+@click.argument("ref")
+@click.option(
+    "--limit",
+    default=30_000,
+    show_default=True,
+    type=click.IntRange(min=2_000),
+    help="At most this many characters of JSON; what doesn't fit is listed as omitted.",
+)
+@click.option("--format", "output", type=FORMATS, default="text", show_default=True)
+@click.pass_obj
+def context(options: _Options, ref: str, limit: int, output: str) -> None:
+    """What a change to REF needs: an element, a requirement's elements, or a view's, with
+    their requirements, invariants, findings, ports, neighbours, code and templates."""
+    session = _run(output, options.session)
+    result = _run(output, lambda: session.context_for_change(ref, limit))
+    if output == "json":
+        _json(result)
+        return
+    first, *rest = text.context_lines(
+        result, lambda f: _finding_line(f, session.dir, options.here), session.dir, options.here
+    )
+    _echo(click.style(first, bold=True))
+    for line in rest:
+        _echo(line)
+
+
 @main.command("format")
 @click.option("--check", "check_only", is_flag=True, help="Write nothing; fail if not canonical.")
 @click.pass_obj
@@ -712,7 +739,7 @@ def template_use(
     )
 
 
-# ---- MCP (cli.md §5.9, ADR 0028)
+# ---- MCP (cli.md §5.10, ADR 0028)
 
 
 @main.command()

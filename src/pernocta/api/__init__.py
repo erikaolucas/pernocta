@@ -20,6 +20,7 @@ from pernocta.api.install import install_pack
 from pernocta.api.results import (
     ChangesResult,
     CheckResult,
+    ContextResult,
     FetchResult,
     FormatResult,
     GetResult,
@@ -47,6 +48,7 @@ __all__ = [
     "AlreadyExists",
     "ChangesResult",
     "CheckResult",
+    "ContextResult",
     "FetchFailed",
     "FetchResult",
     "FormatResult",

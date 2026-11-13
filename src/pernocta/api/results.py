@@ -261,6 +261,35 @@ class WriteResult(Result):
 
 
 @dataclass(frozen=True)
+class ContextResult(Result):
+    """What an agent needs before a change (api.md §4.16): for each element, its record,
+    requirements as links, invariants in words, findings, ports, neighbours, code,
+    templates and children, within `limit` characters of JSON, and what was left out."""
+
+    ref: Ref
+    limit: int
+    size: int
+    requirement: Json | None  # for a requirement: it, its parent and children, as links
+    elements: tuple[Json, ...]
+    omitted: tuple[Json, ...]
+
+    def body(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "limit": self.limit,
+            "size": self.size,
+            "requirement": self.requirement,
+            "elements": list(self.elements),
+            "omitted": list(self.omitted),
+        }
+
+    def summary(self) -> str:
+        cut = f", {len(self.omitted)} parts omitted" if self.omitted else ""
+        count = len(self.elements)
+        return f"context for {self.ref.summary()}: {count} element{'s' * (count != 1)}{cut}"
+
+
+@dataclass(frozen=True)
 class NewRequirementResult(Result):
     id: str
     file: str  # relative to the pernocta/ directory

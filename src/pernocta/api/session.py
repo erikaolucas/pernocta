@@ -17,6 +17,7 @@ from typing import Any, Literal
 import watchfiles
 
 from pernocta import files
+from pernocta.api import context as change_context
 from pernocta.api import names, revisions, viewing, writes
 from pernocta.api.errors import (
     AlreadyExists,
@@ -30,6 +31,7 @@ from pernocta.api.errors import (
 from pernocta.api.results import (
     ChangesResult,
     CheckResult,
+    ContextResult,
     FetchResult,
     FormatResult,
     GetResult,
@@ -665,6 +667,15 @@ class Session:
                 item["name"] = name
             items.append(item)
         return ListResult(tuple(items), page[limit] if len(page) > limit else None)
+
+    # ---- context for a change (api.md §4.16)
+
+    def context_for_change(
+        self, ref: str, limit: int = change_context.DEFAULT_LIMIT
+    ) -> ContextResult:
+        """What an agent needs before changing the code of an element, of a requirement's
+        elements, or of a view's, within `limit` characters of JSON."""
+        return change_context.context_for_change(self, ref, limit)
 
     # ---- writing records (api.md §4.9)
 

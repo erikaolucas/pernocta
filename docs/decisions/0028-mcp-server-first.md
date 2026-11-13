@@ -151,7 +151,23 @@ and `new_requirement`, as §1's table lists them.
   findings added and resolved, and the files written (`pernocta.text`).
 - `apply`, `diff` and `export` wait for ADRs 0029 and 0027.
 
-**For step 4 (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
+**Step 4 (2026-11-11):** `context_for_change`, as the operation api.md §4.16 specifies,
+the CLI's `pernocta context`, and the tool.
+
+- **Requirements are linked, not included** (project owner): their ID, title, kind, file
+  and `pernocta://` URI, with the sections the element names. Their text would fill the
+  bound alone, and an agent can read a file.
+- **The bound is a prefix.** Parts are kept in a fixed order of priority (record,
+  requirements, invariants, findings, ports, neighbours, code, templates, children), item by
+  item, and the first item that doesn't fit ends the result; the rest is listed as omitted,
+  with how to ask for it. The result is measured and, if over the limit, built again with
+  less to spend, so `size` is exact and within the limit whenever the first record fits.
+- **Invariants include those whose paths could pass through the element**, not only those
+  that name it: a new connection from it could break any invariant over a kind its ports
+  carry. Whether a port may carry a kind is judged by name, with unknown kinds counting.
+- **For a parent,** code is its descendants' and ports are those on its boundary.
+
+**Step 4, as planned (project owner, 2026-11-10):** `context_for_change` is wanted, with a size
 bound of about 30 KB, adjustable per call. Full requirement text can fill that alone, so
 how requirements are included (whole, the sections an element satisfies, or by reference)
 is decided when the step starts. Writes take an optional `model` for the actor, falling

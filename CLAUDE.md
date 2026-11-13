@@ -26,8 +26,8 @@ Phase 3's caching, change notifications and kinds in the API are done and kept; 
 is a tree, template instances are `T-` records, and views keep no positions (ADRs 0026,
 0027). The MCP server is under way (ADR 0028): `pernocta mcp` serves the read tools
 (`get`, `list`, `check`), the write tools (`create`, `update`, `remove`, `use_template`,
-`new_requirement`), the resources and change notifications (steps 1–3); next are
-`context_for_change`, prompts, registration and pernocta modelling itself. Then, in order
+`new_requirement`), `context_for_change` (also `pernocta context`), the resources and change
+notifications (steps 1–4); next are prompts, registration and pernocta modelling itself. Then, in order
 (ADRs 0029–0031, accepted 2026-11-10): structural diffs (ADR 0029); Python and TypeScript with import
 edges, D2, D3, the `requires` kind, the CI gate and guided onboarding (ADR 0030); the LikeC4
 and Mermaid exporters (ADR 0027); and, throughout, the friction log and measurement

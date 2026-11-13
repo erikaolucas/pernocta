@@ -38,6 +38,39 @@
       "$ref": "#/$defs/NewRequirementResult"
     },
     {
+      "$ref": "#/$defs/Section"
+    },
+    {
+      "$ref": "#/$defs/RequirementLink"
+    },
+    {
+      "$ref": "#/$defs/RequirementFocus"
+    },
+    {
+      "$ref": "#/$defs/InvariantStatement"
+    },
+    {
+      "$ref": "#/$defs/PortSummary"
+    },
+    {
+      "$ref": "#/$defs/PortContext"
+    },
+    {
+      "$ref": "#/$defs/Neighbour"
+    },
+    {
+      "$ref": "#/$defs/TemplateFollowed"
+    },
+    {
+      "$ref": "#/$defs/ElementContext"
+    },
+    {
+      "$ref": "#/$defs/Omitted"
+    },
+    {
+      "$ref": "#/$defs/ContextResult"
+    },
+    {
       "$ref": "#/$defs/ResolveResult"
     },
     {
@@ -388,6 +421,502 @@
       "required": [
         "id",
         "file"
+      ],
+      "additionalProperties": false
+    },
+    "Section": {
+      "type": "object",
+      "title": "Section",
+      "properties": {
+        "slug": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slug",
+        "text",
+        "line"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementLink": {
+      "type": "object",
+      "title": "RequirementLink",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Section"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "uri",
+        "title",
+        "kind",
+        "file",
+        "sections"
+      ],
+      "additionalProperties": false
+    },
+    "RequirementFocus": {
+      "type": "object",
+      "title": "RequirementFocus",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Section"
+          }
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementLink"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementLink"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "uri",
+        "title",
+        "kind",
+        "file",
+        "sections",
+        "parent",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "InvariantStatement": {
+      "type": "object",
+      "title": "InvariantStatement",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "relation": {
+          "enum": [
+            "names it",
+            "same graph"
+          ]
+        },
+        "status": {
+          "enum": [
+            "holds",
+            "possibly violated",
+            "violated"
+          ]
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "relation",
+        "status",
+        "statement"
+      ],
+      "additionalProperties": false
+    },
+    "PortSummary": {
+      "type": "object",
+      "title": "PortSummary",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "direction": {
+          "enum": [
+            "produces",
+            "consumes"
+          ]
+        },
+        "kinds": {
+          "type": "object"
+        },
+        "type": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "direction"
+      ],
+      "additionalProperties": false
+    },
+    "PortContext": {
+      "type": "object",
+      "title": "PortContext",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "direction": {
+          "enum": [
+            "produces",
+            "consumes"
+          ]
+        },
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "title": "ConnectionEnd",
+            "properties": {
+              "ref": {
+                "$ref": "#/$defs/RefObject"
+              },
+              "peer": {
+                "$ref": "#/$defs/RefObject"
+              }
+            },
+            "required": [
+              "ref",
+              "peer"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "kinds": {
+          "type": "object"
+        },
+        "type": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "ref",
+        "direction",
+        "connections"
+      ],
+      "additionalProperties": false
+    },
+    "Neighbour": {
+      "type": "object",
+      "title": "Neighbour",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "lifecycle_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PortSummary"
+          }
+        }
+      },
+      "required": [
+        "ref",
+        "lifecycle_status",
+        "ports"
+      ],
+      "additionalProperties": false
+    },
+    "TemplateFollowed": {
+      "type": "object",
+      "title": "TemplateFollowed",
+      "properties": {
+        "of": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "with": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        }
+      },
+      "required": [
+        "of",
+        "instance",
+        "template",
+        "with"
+      ],
+      "additionalProperties": false
+    },
+    "ElementContext": {
+      "type": "object",
+      "title": "ElementContext",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "record": {
+          "type": "object"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RequirementLink"
+          }
+        },
+        "invariants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InvariantStatement"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PortContext"
+          }
+        },
+        "neighbours": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Neighbour"
+          }
+        },
+        "code": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TemplateFollowed"
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        }
+      },
+      "required": [
+        "ref",
+        "record",
+        "parent",
+        "requirements",
+        "invariants",
+        "findings",
+        "ports",
+        "neighbours",
+        "code",
+        "templates",
+        "children"
+      ],
+      "additionalProperties": false
+    },
+    "Omitted": {
+      "type": "object",
+      "title": "Omitted",
+      "properties": {
+        "element": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RefObject"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "what": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefObject"
+          }
+        },
+        "ask": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "element",
+        "what",
+        "count",
+        "refs",
+        "ask"
+      ],
+      "additionalProperties": false
+    },
+    "ContextResult": {
+      "type": "object",
+      "title": "ContextResult",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/RefObject"
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "requirement": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RequirementFocus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementContext"
+          }
+        },
+        "omitted": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Omitted"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "ref",
+        "limit",
+        "size",
+        "requirement",
+        "elements",
+        "omitted"
       ],
       "additionalProperties": false
     },

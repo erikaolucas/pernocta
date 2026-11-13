@@ -56,11 +56,12 @@ external systems) nested in a tree, their one-way ports, the typed connections b
 them, invariants such as "nothing reaches the vault except through unlock", and the \
 requirements each element satisfies. Elements are bound to the code that implements them.
 
-Before changing code, `get` the element it belongs to: its requirements are the \
-acceptance criteria, its ports and connections are what the change must keep working, and \
-its invariants are what it must not break. Use `list` with a `query` to find an element \
-or requirement by name. After changing code or structure, run `check` and look at the \
-findings it added.
+Before changing code, call `context_for_change` on the element it belongs to (or on a \
+requirement): its requirements are the acceptance criteria, linked to their files; its \
+ports, connections and neighbours are what the change must keep working; and its \
+invariants are what it must not break. Use `get` for one record, and `list` with a \
+`query` to find an element or requirement by name. After changing code or structure, \
+run `check` and look at the findings it added.
 
 Change the structure with `create`, `update`, `remove` and `use_template`, and add \
 requirements with `new_requirement`: each change is checked before it is written, and \
@@ -116,6 +117,7 @@ class PernoctaServer:
 
     def __init__(self, session: Session, here: Path, *, watch: bool = True) -> None:
         self.session = session
+        self.here = here
         self.finding_line = text.plain_findings(session.dir, here)
         self.watching = watch
         self.worker = ThreadPoolExecutor(1, thread_name_prefix="pernocta-session")
@@ -278,7 +280,7 @@ class PernoctaServer:
             return types.CallToolResult(
                 content=[types.TextContent(type="text", text=_error_text(error))], is_error=True
             )
-        lines = await self.work(tool.lines, result, self.finding_line, self.session.dir)
+        lines = await self.work(tool.lines, result, self.finding_line, self.session.dir, self.here)
         if not tool.read_only:
             await self.refresh()  # a write is a revision at once (api.md §4.13)
         return types.CallToolResult(

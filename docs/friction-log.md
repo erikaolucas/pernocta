@@ -77,3 +77,16 @@ Each entry records:
 - **Findings:** none new.
 - **Agent:** still unused by an agent. The tool descriptions carry examples of `fields`,
   which is where agents are likeliest to stumble; step 7 will show whether they do.
+
+## 2026-11-11: the MCP server, step 4
+
+- **What:** `context_for_change`: the API operation, `pernocta context`, and the tool.
+- **Time:** no modelling.
+- **Records:** none written.
+- **Couldn't say:** nothing in the format. Requirements are linked rather than included,
+  as decided; whether agents follow the links to read them is for step 7 to show.
+- **Findings:** for the spec example's `sync`, the result is about 6,300 characters: one
+  requirement, one invariant, four findings, three ports, three neighbours, one code
+  location and three templates. The whole `context` view is about 29,000, near the default
+  bound, so a view of a real system will be cut, and the order of what is kept will matter.
+- **Agent:** not yet used by one.

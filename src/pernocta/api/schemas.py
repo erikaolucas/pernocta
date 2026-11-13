@@ -39,6 +39,17 @@ def _object(title: str | None = None, optional: Schema | None = None, **required
     return found
 
 
+def _object_of(title: str, required: dict[str, Schema]) -> Schema:
+    """`_object`, for fields whose names clash with its parameters (`title`)."""
+    return {
+        "type": "object",
+        "title": title,
+        "properties": dict(required),
+        "required": list(required),
+        "additionalProperties": False,
+    }
+
+
 def _result(title: str, **required: Schema) -> Schema:
     """A result: its own properties, and the API version, which a result has at the top
     level and leaves out when it is inside another."""
@@ -119,6 +130,96 @@ DEFS: dict[str, Schema] = {
     ),
     "ListResult": _result("ListResult", items=_array(_ref("ListItem")), next=_nullable(STRING)),
     "NewRequirementResult": _result("NewRequirementResult", id=STRING, file=STRING),
+    # ---- context for a change (api.md §4.16)
+    "Section": _object("Section", slug=STRING, text=STRING, line=INTEGER),
+    "RequirementLink": _object_of(
+        "RequirementLink",
+        {
+            "id": STRING,
+            "uri": STRING,
+            "title": _nullable(STRING),
+            "kind": _nullable(STRING),
+            "file": _nullable(STRING),
+            "sections": _array(_ref("Section")),
+        },
+    ),
+    "RequirementFocus": _object_of(
+        "RequirementFocus",
+        {
+            "id": STRING,
+            "uri": STRING,
+            "title": _nullable(STRING),
+            "kind": _nullable(STRING),
+            "file": _nullable(STRING),
+            "sections": _array(_ref("Section")),
+            "parent": _nullable(_ref("RequirementLink")),
+            "children": _array(_ref("RequirementLink")),
+        },
+    ),
+    "InvariantStatement": _object(
+        "InvariantStatement",
+        ref=_ref("RefObject"),
+        relation={"enum": ["names it", "same graph"]},
+        status={"enum": ["holds", "possibly violated", "violated"]},
+        statement=STRING,
+    ),
+    "PortSummary": _object(
+        "PortSummary",
+        optional={"kinds": OBJECT, "type": OBJECT},
+        ref=_ref("RefObject"),
+        direction={"enum": ["produces", "consumes"]},
+    ),
+    "PortContext": _object(
+        "PortContext",
+        optional={"kinds": OBJECT, "type": OBJECT},
+        ref=_ref("RefObject"),
+        direction={"enum": ["produces", "consumes"]},
+        connections=_array(_object("ConnectionEnd", ref=_ref("RefObject"), peer=_ref("RefObject"))),
+    ),
+    "Neighbour": _object(
+        "Neighbour",
+        ref=_ref("RefObject"),
+        lifecycle_status=_nullable(STRING),
+        ports=_array(_ref("PortSummary")),
+    ),
+    "TemplateFollowed": _object(
+        "TemplateFollowed",
+        of=_ref("RefObject"),
+        instance=STRING,
+        template=_nullable(STRING),
+        **{"with": _array(_ref("RefObject"))},
+    ),
+    "ElementContext": _object(
+        "ElementContext",
+        ref=_ref("RefObject"),
+        record=OBJECT,
+        parent=_nullable(_ref("RefObject")),
+        requirements=_array(_ref("RequirementLink")),
+        invariants=_array(_ref("InvariantStatement")),
+        findings=_array(_ref("Finding")),
+        ports=_array(_ref("PortContext")),
+        neighbours=_array(_ref("Neighbour")),
+        code=_array(OBJECT),
+        templates=_array(_ref("TemplateFollowed")),
+        children=_array(_ref("RefObject")),
+    ),
+    "Omitted": _object(
+        "Omitted",
+        element=_nullable(_ref("RefObject")),
+        what=STRING,
+        count=INTEGER,
+        refs=_array(_ref("RefObject")),
+        ask=STRING,
+    ),
+    "ContextResult": _result(
+        "ContextResult",
+        ref=_ref("RefObject"),
+        limit=INTEGER,
+        size=INTEGER,
+        requirement=_nullable(_ref("RequirementFocus")),
+        elements=_array(_ref("ElementContext")),
+        omitted=_array(_ref("Omitted")),
+    ),
     "ResolveResult": _result(
         "ResolveResult",
         ref=_nullable(STRING),

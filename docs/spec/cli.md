@@ -225,7 +225,15 @@ it is added to its parent's primary view, if there is one
 ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)); `view show`, `view enter`,
 `view place`, `view layout` and `pernocta serve` were removed with the GUI on 2026-11-10.
 
-### 5.9 `pernocta mcp`
+### 5.9 `pernocta context <ref> [--limit <n>] [--format text|json]`
+
+What a change to an element needs, or to each element of a requirement or a view (api.md
+§4.16): its record, requirements as links to their files, invariants in words with whether
+they hold, findings, ports and their connections, neighbours' ports, code locations,
+templates and children. `--limit` bounds the JSON in characters (default 30000); what
+doesn't fit is listed at the end, with how to ask for it.
+
+### 5.10 `pernocta mcp`
 
 Serves the project to an agent over MCP, on stdin and stdout, until the client disconnects
 ([ADR 0028](../decisions/0028-mcp-server-first.md), api.md §8). A host starts it in the

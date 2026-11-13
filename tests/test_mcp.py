@@ -26,8 +26,18 @@ from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
 SYNC, DECODER = "pernocta://element/E-4V92381F", "pernocta://element/E-5F97P994"
-NAMES = ["get", "list", "check", "create", "update", "remove", "use_template", "new_requirement"]
-READS = {"get", "list", "check"}
+NAMES = [
+    "get",
+    "list",
+    "check",
+    "context_for_change",
+    "create",
+    "update",
+    "remove",
+    "use_template",
+    "new_requirement",
+]
+READS = {"get", "list", "check", "context_for_change"}
 
 
 @pytest.fixture
@@ -152,6 +162,31 @@ def test_errors_are_tool_results_an_agent_can_read(root: Path) -> None:
             lines = _text(broken).splitlines()
             assert lines[0].startswith("ProjectLoadError: ")
             assert lines[1].startswith("  model/elements.toml")
+
+    _run(test)
+
+
+def test_context_for_change(root: Path) -> None:
+    async def test() -> None:
+        async with Client(_server(root).server) as client:
+            result = await _call(client, "context_for_change", {"ref": "quakelog.sync"})
+            assert not result.is_error, _text(result)
+            schema = TOOLS_BY_NAME["context_for_change"].output_schema()
+            jsonschema.validate(result.structured_content, schema)
+            session = api.open_project(root, PACKS)
+            expected = text.context_lines(
+                session.context_for_change("quakelog.sync"),
+                text.plain_findings(session.dir, root),
+                session.dir,
+                root,
+            )
+            assert _text(result) == "\n".join(expected)
+            assert "pernocta/requirements/R-EY9YGQ5V-fetch-window.md" in _text(result)
+            cut = await _call(client, "context_for_change", {"ref": "view:context", "limit": 4000})
+            assert cut.structured_content["size"] <= 4000
+            assert "omitted, to stay within 4000 characters:" in _text(cut)
+            small = await _call(client, "context_for_change", {"ref": "quakelog", "limit": 10})
+            assert small.is_error and "`limit` is 2000 or more" in _text(small)
 
     _run(test)
 

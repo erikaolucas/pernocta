@@ -95,6 +95,7 @@ Records in results are referred to the same way, by a **reference object**:
 | `install_pack(source, packs_dir=None, force=False)` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
 | `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
 | `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
+| `Session.context_for_change(ref, limit=30000)` | no | `ContextResult` | `context` | tool `context_for_change` |
 | `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | no | `ChangesResult` | (none) | (with the MCP server) |
 | `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
@@ -105,8 +106,8 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
 Operations planned for later versions, so that today's shapes leave room for them:
-`search` (with the index), `trace` (with requirements), `context_for_change`, several
-changes applied as one, and `export_diagram`.
+`search` (with the index), `trace` (with requirements), several changes applied as one
+(`apply`, ADR 0029), `diff` (ADR 0029) and `export` (ADR 0027).
 
 ### 4.1 `init`
 
@@ -491,6 +492,45 @@ the core computes no scenes and keeps no positions. `scene`, `enter`, `place`, `
   for a top-level element (ADR 0021 §5). A view that changes is written in the same write,
   and listed in `updated`.
 
+### 4.16 `context_for_change`
+
+What a change needs, in one result ([ADR 0028](../decisions/0028-mcp-server-first.md) §2):
+for an element, that element; for a requirement, each element whose `satisfies` names it
+or one of its sections; for a view, each element it draws. For each element, in this order:
+
+| Part | Content |
+|---|---|
+| `ref`, `record`, `parent` | The element, its record as `get` gives it, and its parent |
+| `requirements` | The requirements it satisfies, as links: `id`, `title`, `kind`, `uri` (`pernocta://requirement/…`), `file` (relative to `pernocta/`), and the `sections` it names, each with its heading's `text` and `line`. Never the requirement's text (project owner, 2026-11-11): an agent reads the file when it needs it |
+| `invariants` | Invariants that name the element, what contains it, what it contains, or its ports (`relation`: `names it`); then those over a kind its ports may carry (`same graph`), whose paths could pass through it. Each with a `statement` in words and its `status`: `holds`, `possibly violated` or `violated`, from G10 |
+| `findings` | The findings on what the element covers, as `check` scoped to it (§4.2) |
+| `ports` | The ports on its boundary (owned and exposed, record-format §3.9), each with `direction`, `kinds`, `type`, and its connections that leave the element, with the port at the other end |
+| `neighbours` | The elements at the other end of those connections, each with its lifecycle and the ports on its boundary: the interfaces the change must keep working with |
+| `code` | Where its code is, as `get` gives it (§4.3); for a parent, its descendants' |
+| `templates` | Each template it follows: the template record, the instance, the template, and the instance's other elements |
+| `children` | Its children |
+
+For a requirement, `requirement` holds it as a link with all its sections, its parent and
+its children; it is `null` otherwise.
+
+**Size.** The result stays within `limit` characters of JSON (default 30000, at least 2000).
+What is kept is a prefix of what an unbounded result would hold, in the order above:
+elements in order, and within each the parts in order, item by item. What doesn't fit is
+listed in `omitted`: the element (or `null` for whole elements), the part, how many items,
+the elements left out by reference, and how to ask for them. The first element's record and
+the `omitted` list are always there, so a very small limit can be exceeded; `size` is the
+result's exact length.
+
+```json
+{"api": 0, "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
+ "limit": 30000, "size": 6278, "requirement": null,
+ "elements": [{"ref": {}, "record": {}, "parent": {}, "requirements": [], "invariants": [], "findings": [],
+   "ports": [], "neighbours": [], "code": [], "templates": [], "children": []}],
+ "omitted": []}
+```
+
+A reference that isn't an element, a requirement or a view of the model is a `UsageError`.
+
 ## 6. Errors
 
 All errors derive from `api.PernoctaError` and have a JSON form,
@@ -536,14 +576,14 @@ structured content and the message as its text, so the agent can act on it.
 
 ## 8. In MCP
 
-`pernocta mcp` (cli.md §5.9, [ADR 0028](../decisions/0028-mcp-server-first.md)) serves one
+`pernocta mcp` (cli.md §5.10, [ADR 0028](../decisions/0028-mcp-server-first.md)) serves one
 session over stdio with the official Python SDK (`mcp`), as a thin layer over this API. It
 serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions.
 
 - **One worker thread.** Every session call runs on one thread, a piece at a time (§2);
   the event loop only serves the connection.
-- **Tools** are operations: `get` (§4.3), `list` (§4.4, with `query`) and `check` (§4.2)
-  read; `create`, `update`, `remove` (§4.9), `use_template` (§4.10) and `new_requirement`
+- **Tools** are operations: `get` (§4.3), `list` (§4.4, with `query`), `check` (§4.2)
+  and `context_for_change` (§4.16) read; `create`, `update`, `remove` (§4.9), `use_template` (§4.10) and `new_requirement`
   (§4.8) write. Each has an input schema, and an output schema that is the operation's
   result schema from §9 with the definitions it uses. A result carries the API's JSON as
   structured content and the CLI's text (cli.md §5) as its text content, not the JSON twice.
@@ -574,8 +614,8 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **The project** is found as the CLI finds it: from the directory the server starts in,
   or `-C`. The MCP roots capability is deprecated as of 2026-07-28 (SEP-2577) and isn't
   used.
-- **Results stay small:** `depth` and pagination bound them. `context_for_change`
-  (ADR 0028 §2) will bound its own size.
+- **Results stay small:** `depth` and pagination bound them, and `context_for_change`
+  bounds its own size (§4.16).
 
 ## 9. Result schemas
 

@@ -21,6 +21,7 @@ from pernocta.api.errors import UsageError
 from pernocta.api.names import NAME_TYPES
 from pernocta.api.results import (
     CheckResult,
+    ContextResult,
     GetResult,
     ListResult,
     NewRequirementResult,
@@ -133,7 +134,7 @@ class Tool:
     params: Mapping[str, Param]
     result: str  # its schema in `pernocta.api.schemas.DEFS`
     run: Callable[[Session, Json, Actor], Result]
-    lines: Callable[[Result, text.FindingLine, Path], list[str]]
+    lines: Callable[[Result, text.FindingLine, Path, Path], list[str]]  # pernocta/, here
     read_only: bool = True
     destructive: bool = False
     defaults: Mapping[str, object] = field(default_factory=dict[str, object])
@@ -209,6 +210,10 @@ def _check(session: Session, a: Json, _: Actor) -> Result:
 PROPOSED = "proposed"  # an agent's elements, for a person to accept (ADR 0019, ADR 0028 §1)
 
 
+def _context(session: Session, a: Json, _: Actor) -> Result:
+    return session.context_for_change(a["ref"], a["limit"])
+
+
 def _create(session: Session, a: Json, actor: Actor) -> Result:
     fields = dict(a["fields"])
     if a["record_type"] == "element" and a["context"] == "model":
@@ -235,7 +240,9 @@ def _new_requirement(session: Session, a: Json, actor: Actor) -> Result:
     return session.new_requirement(a["title"], a["kind"], a.get("parent"), actor)
 
 
-def _write_lines(result: Result, finding: text.FindingLine, pernocta_dir: Path) -> list[str]:
+def _write_lines(
+    result: Result, finding: text.FindingLine, pernocta_dir: Path, _: Path
+) -> list[str]:
     written = cast(WriteResult, result)
     return [
         *text.write_lines(written, finding),
@@ -269,7 +276,7 @@ TOOLS: tuple[Tool, ...] = (
         },
         result="GetResult",
         run=_get,
-        lines=lambda r, f, _: text.get_lines(cast(GetResult, r), f),
+        lines=lambda r, f, d, h: text.get_lines(cast(GetResult, r), f),
         defaults={"depth": 1},
     ),
     Tool(
@@ -309,7 +316,7 @@ TOOLS: tuple[Tool, ...] = (
         },
         result="ListResult",
         run=_list,
-        lines=lambda r, f, _: text.list_lines(cast(ListResult, r)),
+        lines=lambda r, f, d, h: text.list_lines(cast(ListResult, r)),
         defaults={"context": "model", "limit": 100},
     ),
     Tool(
@@ -336,7 +343,42 @@ TOOLS: tuple[Tool, ...] = (
         },
         result="CheckResult",
         run=_check,
-        lines=lambda r, f, _: text.check_lines(cast(CheckResult, r), f),
+        lines=lambda r, f, d, h: text.check_lines(cast(CheckResult, r), f),
+    ),
+    Tool(
+        name="context_for_change",
+        title="Context for a change",
+        description=(
+            "Everything a change to one element needs, in one call: its record; the "
+            "requirements it satisfies, as links to their files and sections (read a file "
+            "when you need its text); the invariants it takes part in, stated as sentences "
+            "with whether they hold; the findings on it; its ports with their connections; "
+            "its neighbours' ports, the interfaces the change must keep working with; where "
+            "its code is, with line ranges; the templates it follows; and its children. Give "
+            "a requirement to get this for each element that satisfies it, or a view for each "
+            "element it draws. Call it before changing code. The result stays within "
+            "`limit` characters of JSON, and lists what it left out and how to ask for it."
+        ),
+        params={
+            "ref": Param(
+                {**STRING, "description": "An element, a requirement or a view. " + REFERENCE},
+                _text,
+                required=True,
+            ),
+            "limit": Param(
+                {
+                    "type": "integer",
+                    "minimum": 2_000,
+                    "default": 30_000,
+                    "description": "At most this many characters of JSON.",
+                },
+                _count(2_000),
+            ),
+        },
+        result="ContextResult",
+        run=_context,
+        lines=lambda r, f, d, h: text.context_lines(cast(ContextResult, r), f, d, h),
+        defaults={"limit": 30_000},
     ),
     Tool(
         name="create",
@@ -485,7 +527,7 @@ TOOLS: tuple[Tool, ...] = (
         },
         result="NewRequirementResult",
         run=_new_requirement,
-        lines=lambda r, f, _: text.requirement_lines(cast(NewRequirementResult, r)),
+        lines=lambda r, f, d, h: text.requirement_lines(cast(NewRequirementResult, r)),
         read_only=False,
     ),
 )
