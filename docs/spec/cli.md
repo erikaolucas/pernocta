@@ -193,6 +193,58 @@ findings:
 - **Exit code:** 0, whatever changed; 2 outside a git repository, without a commit, or
   when the project doesn't load at `HEAD` (such as files of another format version).
 
+### 5.3b `pernocta diff [<base>] [<head>] [--format text|json]`
+
+Two states of the project compared by structure and intent (ADR 0029): the git revision
+`<base>`, `HEAD` by default, and the revision `<head>`, or the working tree when there is
+none. `pernocta diff` is `status` with a first line naming both states; `pernocta diff
+origin/main` is a branch's change; `pernocta diff v1 v2`, two releases'.
+
+```
+from HEAD~1 (94f0574edcaf) to HEAD (96cbecbc6808)
+
+records:
+  changed  element pernocta.operations.status (E-80J0YRG7): lifecycle_status, binds, description
+
+lifecycle:
+  pernocta.operations.status: proposed → implementation
+```
+
+- **Sections** are `status`'s (§5.3a), with `nothing changed` when there are none.
+- **JSON** is the `diff` result (api.md §4.13.1); the MCP tool `diff` returns the same, with
+  this text.
+- **Exit code:** 0, whatever changed; 2 when a revision names no commit or the project
+  doesn't load at one.
+- **Later** (ADR 0029 §3, ADR 0034 §2): `--format markdown` for pull requests, then
+  LikeC4 with `--view`; proposals and `pernocta apply`.
+
+### 5.3c `pernocta log [<ref>] [--limit <n>] [--format text|json]`
+
+The commits that changed a record, or its element's code, newest first (ADR 0034 §2);
+without `<ref>`, every commit that changed records. `--limit` (default 20) keeps the newest.
+
+```
+log of element pernocta.operations.status (E-80J0YRG7)
+
+96cbecbc6808 2026-11-17 Erika Lucas: status command
+  changed: lifecycle_status, binds, description
+  code src/pernocta/operations/status/__init__.py
+6fcde4f46c41 2026-11-16 Erika Lucas: Accept VSA ADR, apply slices and allow invariants over element kinds
+  changed: description
+```
+
+- **A record's change** is its table's, compared with the commit's first parent: `added`,
+  `removed`, or `changed` with the fields that changed (`text` for a requirement's text).
+  Without `<ref>`, each record is named by type, and by its path where the working tree
+  still has it; at most 10 under a commit, then a count.
+- **Code** is listed by file: a commit that changed a file the element's code, or its
+  descendants', is in, by the bindings the working tree has. A file renamed since isn't
+  followed.
+- **Older formats read:** history is read as TOML tables, not loaded, so commits from
+  before the current format version are listed like the rest.
+- **Exit code:** 0; 2 outside a git repository, or for a reference that names nothing in the
+  working tree.
+
 ### 5.4 `pernocta format [--check] [--format text|json]`
 
 Rewrites the project's model and template files in canonical form (record-format §5): what

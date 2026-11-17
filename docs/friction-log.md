@@ -718,3 +718,40 @@ Each entry records:
     base; noted for the log to ask.
   - **Whether `status` is run before commits** (ADR 0034's measure) can only be logged from
     here on.
+
+## 2026-11-17: `pernocta diff` (ADR 0034, step 5)
+
+- **Done:** the `diff` slice, on the command line and as an MCP tool; the comparison's text
+  in `pernocta.text`, shared with `status`. 3 new tests.
+- **Records:** 265; `pernocta.operations.diff` implemented and bound, and two `requires`
+  edges, `status` and `diff` to `pernocta.text`.
+- **Measures:** rule 3 held for the slice itself; sharing text with `status` touched three
+  files outside it, which rule 1 asks for.
+- **Found on the way:**
+  - **`diff` on this repository, before its own binding,** listed its three files as
+    unmapped, and the files the shared text moved through as code changed: `status`,
+    `core.api` and `pernocta.text`. Read from the structure, the change was what it was
+    meant to be.
+  - **Ordering:** code changed is listed by element ID, so `pernocta.operations.status`
+    came before `pernocta.core.api`. Paths would read better in text, as cycles already do.
+  - **Whether agents call `diff` after editing,** and whether their out-of-scope edits fall
+    (ADR 0029's measure), can be logged from here on, through the MCP tool.
+
+## 2026-11-17: `pernocta log` (ADR 0034, step 5)
+
+- **Done:** the `log` slice; `gittree.history` and `gittree.Objects`;
+  `requirements.parts`. 7 new tests. docs/TODO.md started, for what the project owner
+  wants to come back to: the command line's syntax first.
+- **Records:** 265; `pernocta.operations.log` implemented and bound. No element of pernocta
+  is planned any more.
+- **Found on the way:**
+  - **Reading tables, not projects, made old history free:** `log` lists commits from
+    before ADR 0035, which `diff` can't load. The two answer different questions, and the
+    cheaper one turned out the more robust.
+  - **IDs alone don't read:** the first text named records by ID; looking each up in the
+    working tree gives the path where the record still exists, at no cost.
+  - **File-level code history is coarse:** `log pernocta.core.store` lists every commit
+    that touched a store file, though most changed other definitions in it. Precise
+    matching by definition would parse at every commit; not until the friction log asks.
+  - **Markdown for `diff` was put aside** by the project owner, with the command line's
+    syntax to revisit (docs/TODO.md).

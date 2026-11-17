@@ -46,7 +46,8 @@ written as `format` in every file and read exactly, the core API `0.1.0` and the
 `0.0.0`); `status`, `diff` and `log` (ADR 0029, step 5; done: the project at a git
 revision, `Session.at` and `show <ref>@<rev>`; two states compared, all of ADR 0029 §2's
 parts, `pernocta.api.compare` and `Session.state`, and coupling, `pernocta.metrics`, in
-`check --stats`; `pernocta status`); ADR 0030's import edges,
+`check --stats`; `pernocta status`; `pernocta diff` and the MCP tool `diff`; `pernocta log`; Markdown and LikeC4 diffs to
+come); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
@@ -79,6 +80,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - [docs/phases/phase-2-engine-cli-mcp.md](docs/phases/phase-2-engine-cli-mcp.md): core engine, CLI, MCP server, guided integration
 - [docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md): the GUI, paused by ADR 0027 and kept as history
 - [docs/friction-log.md](docs/friction-log.md): dated entries on what using pernocta was like; the input to every new ADR (ADR 0031)
+- [docs/TODO.md](docs/TODO.md): what the project owner wants to come back to, without a date
 - [docs/test-repos.md](docs/test-repos.md): how test repositories are chosen and used
 - `docs/decisions/`: ADRs, named `NNNN-short-title.md`
 - `docs/spec/`: format specification and JSON Schemas (Phase 1 output):

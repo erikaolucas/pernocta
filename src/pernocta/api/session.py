@@ -174,7 +174,7 @@ class Session:
         if rev is None:
             return states.state(self.load())
         with self.at(rev) as snapshot:
-            return states.state(snapshot.project)
+            return states.state(snapshot.project, snapshot.revision())
 
     def _snapshot(self, rev: str) -> tuple[gittree.Tree, ProjectResult | None]:
         try:

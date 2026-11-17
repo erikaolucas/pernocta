@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from pernocta import files
-from pernocta.gittree import GitError, Tree, commit_of
+from pernocta.gittree import GitError, Objects, Tree, commit_of, history
 from tests.support import commit_all
 
 
@@ -84,3 +84,33 @@ def test_revisions_name_commits(tmp_path: Path) -> None:
     for rev in ("nothing", "-x", "HEAD~5"):
         with pytest.raises(GitError):
             commit_of(root, rev)
+
+
+def test_objects_by_name(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    first = _history(root)
+    objects = Objects(root)
+    assert objects.read(f"{first}:a/b/one.txt") == b"one\n"
+    assert objects.read(f"{first}:new.txt") is None
+    assert objects.read(f"{first}:a") is None  # a tree, not a blob
+    assert objects.read("nothing") is None
+    objects.close()
+    assert objects.read(f"{first}:top.txt") == b"top\n"  # started again
+    objects.close()
+
+
+def test_history(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    first = _history(root)
+    second = commit_all(root, "second")
+    (root / "top.txt").write_text("changed\n", "utf-8")
+    third = commit_all(root, "third")
+    commits = list(history(root, ["a"]))
+    assert [(c.sha, c.parent, c.subject) for c in commits] == [
+        (second, first, "second"),
+        (first, None, "first"),
+    ]
+    assert commits[0].files == (("M", "a/b/one.txt"), ("D", "a/two.txt"))  # only under `a`
+    assert commits[1].files == (("A", "a/b/one.txt"), ("A", "a/two.txt"))
+    assert [c.sha for c in history(root, ["top.txt"])] == [third, first]
+    assert commits[0].author == "tester" and commits[0].date[:4].isdigit()

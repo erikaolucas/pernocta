@@ -35,7 +35,7 @@ from pernocta.metrics import Coupling, Edge, coupling, reachable
 from pernocta.model.model import Model
 from pernocta.problems import Finding, Severity
 from pernocta.project import ProjectResult
-from pernocta.requirements import BLOCK_BEGIN, BLOCK_END, Requirement
+from pernocta.requirements import Requirement, parts
 from pernocta.sets.logic import Answer
 from pernocta.vocabulary import PROJECT
 
@@ -296,7 +296,7 @@ def records(base: ProjectResult | None, head: ProjectResult | None) -> Records:
     for key in sorted(now_r.keys() & was_r.keys()):
         old, new = was_r[key], now_r[key]
         fields = _fields(dict(old.front_matter), dict(new.front_matter))
-        body = _body(old.text) != _body(new.text)
+        body = parts(old.text)[1] != parts(new.text)[1]
         if fields or body:
             changed.append(RecordChange(_requirement(key), fields, body))
     removed += [_requirement(k) for k in sorted(was_r.keys() - now_r.keys())]
@@ -317,23 +317,6 @@ def _fields(before: Json, after: Json) -> tuple[FieldChange, ...]:
         for key in order
         if before.get(key) != after.get(key)
     )
-
-
-def _body(text: str) -> str:
-    """A requirement's text without its front matter and its generated block, which
-    pernocta writes from the model (record-format §7.2)."""
-    lines = text.split("\n")
-    end = next((i for i in range(1, len(lines)) if lines[i].rstrip("\r") == "---"), 0)
-    body: list[str] = []
-    inside = False
-    for line in lines[end + 1 :]:
-        if line.strip() == BLOCK_BEGIN:
-            inside = True
-        if not inside:
-            body.append(line)
-        if line.strip() == BLOCK_END:
-            inside = False
-    return "\n".join(body)
 
 
 def _requirement(key: str) -> Ref:

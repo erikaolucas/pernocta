@@ -78,6 +78,13 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-3JVPWAG3"
+from = "P-CMVZGH6M"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[connection]]
 id = "C-3VAV1CY1"
 from = "P-TYW38ASF"
 to = "P-DVZ0S0H8"
@@ -807,6 +814,13 @@ to = "P-X6QM92GX"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-Z5DSKRNT"
+from = "P-JMBN58XB"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[connection]]
 id = "C-ZTDN4M4W"

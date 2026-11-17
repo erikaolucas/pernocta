@@ -13,7 +13,8 @@ from __future__ import annotations
 import os
 import subprocess
 import weakref
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Literal
 
@@ -63,10 +64,89 @@ def commit_of(root: Path, rev: str) -> str:
     return found.strip()
 
 
+@dataclass(frozen=True)
+class Commit:
+    sha: str
+    parent: str | None  # its first parent; None for a root commit
+    author: str
+    date: str  # the author's, ISO 8601
+    subject: str
+    files: tuple[tuple[str, str], ...]  # (status: A, M, D or T; path from the root)
+
+
+def history(root: Path, paths: Iterable[str]) -> Iterator[Commit]:
+    """The commits reachable from `HEAD` that changed any of `paths` (from the root, with
+    `/`), newest first, each with the files among them it changed against its first
+    parent. A rename is a removal and an addition."""
+    listed = run(
+        root,
+        "log",
+        "--format=%x1e%H%x1f%P%x1f%an%x1f%aI%x1f%s",
+        "--name-status",
+        "--no-renames",
+        "--diff-merges=first-parent",
+        "-z",
+        "--end-of-options",
+        "HEAD",
+        "--",
+        *paths,
+    )
+    for chunk in listed.split(b"\x1e")[1:]:
+        header, _, rest = chunk.partition(b"\0")
+        sha, parents, author, date, subject = header.decode("utf-8", "replace").split("\x1f", 4)
+        tokens = [x.decode("utf-8", "surrogateescape") for x in rest.lstrip(b"\n").split(b"\0")]
+        changed = tuple(
+            (tokens[i], tokens[i + 1]) for i in range(0, len(tokens) - 1, 2) if tokens[i]
+        )
+        yield Commit(sha, parents.split()[0] if parents else None, author, date, subject, changed)
+
+
 def normal(path: Path) -> Path:
     """An absolute path without `.` or `..`, not resolving links: paths in a commit may not
     exist on disk."""
     return Path(os.path.normpath(os.path.abspath(path)))
+
+
+class Objects:
+    """git objects by name (a SHA, `<commit>:<path>`), through one `git cat-file --batch` kept
+    open while it is used, and started again when it is read after `close`."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._process: subprocess.Popen[bytes] | None = None
+        self._finalizer = weakref.finalize(self, _stop, [None])
+
+    def read(self, name: str) -> bytes | None:
+        """The contents of the blob `name` names; None if it names nothing, or no blob."""
+        if "\n" in name:
+            return None
+        stdin, stdout = _pipes(self._cat_file())
+        stdin.write(name.encode("utf-8", "surrogateescape") + b"\n")
+        stdin.flush()
+        header = stdout.readline().split()
+        if len(header) != 3:
+            return None  # `<name> missing`, or ambiguous
+        data = stdout.read(int(header[2]))
+        stdout.read(1)  # the newline after the contents
+        return data if header[1] == b"blob" else None
+
+    def _cat_file(self) -> subprocess.Popen[bytes]:
+        if self._process is None or self._process.poll() is not None:
+            self._process = subprocess.Popen(
+                ["git", "cat-file", "--batch"],
+                cwd=self.root,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+            self._finalizer.detach()
+            self._finalizer = weakref.finalize(self, _stop, [self._process])
+        return self._process
+
+    def close(self) -> None:
+        """Stop `git cat-file`."""
+        self._finalizer()
+        self._process = None
 
 
 class Tree:
@@ -93,8 +173,7 @@ class Tree:
             self._add(path)
         for names in self._listings.values():
             names.sort()
-        self._process: subprocess.Popen[bytes] | None = None
-        self._finalizer = weakref.finalize(self, _stop, [None])
+        self._objects = Objects(self.root)
 
     def _add(self, path: str) -> None:
         parent, _, name = path.rpartition("/")
@@ -129,34 +208,14 @@ class Tree:
         if blob is None:
             message = "Is a directory" if relative in self._listings else "No such file"
             raise FileNotFoundError(f"{message} in commit {self.commit[:12]}: {relative}")
-        process = self._cat_file()
-        stdin, stdout = _pipes(process)
-        stdin.write(blob.encode("ascii") + b"\n")
-        stdin.flush()
-        header = stdout.readline().split()
-        if len(header) != 3 or header[1] != b"blob":
+        data = self._objects.read(blob)
+        if data is None:
             raise OSError(f"git cat-file can't read {relative} in commit {self.commit[:12]}")
-        data = stdout.read(int(header[2]))
-        stdout.read(1)  # the newline after the contents
         return data
-
-    def _cat_file(self) -> subprocess.Popen[bytes]:
-        if self._process is None or self._process.poll() is not None:
-            self._process = subprocess.Popen(
-                ["git", "cat-file", "--batch"],
-                cwd=self.root,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
-            )
-            self._finalizer.detach()
-            self._finalizer = weakref.finalize(self, _stop, [self._process])
-        return self._process
 
     def close(self) -> None:
         """Stop `git cat-file`; it starts again if the tree is read again."""
-        self._finalizer()
-        self._process = None
+        self._objects.close()
 
 
 def _pipes(process: subprocess.Popen[bytes]) -> tuple[IO[bytes], IO[bytes]]:

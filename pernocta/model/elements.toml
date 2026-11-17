@@ -373,18 +373,24 @@ id = "E-F992AP7Y"
 kinds = { exact = ["custom.slice"] }
 name = "log"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "The commits that changed a record or its element's bound code, newest first (ADR 0034 §2). New. Intended home: `src/pernocta/operations/log/`."
+binds = [
+  "path:src/pernocta/operations/log/**/*.py",
+]
+description = "The commits that changed a record or its element's code, newest first; without a reference, the commits that changed records (ADR 0034 §2). Reads history from git, one commit against its first parent, without loading the project. The command line's only."
 
 [[element]]
 id = "E-GF4XDY3X"
 kinds = { exact = ["custom.slice"] }
 name = "diff"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Structural diffs between two states, and proposals applied as one batch: `pernocta diff` and `apply`, the MCP tools `diff` and `apply`, the prompt `propose_structure` (ADR 0029). New. Intended home: `src/pernocta/operations/diff/`."
+binds = [
+  "path:src/pernocta/operations/diff/**/*.py",
+]
+description = "Structural diffs between two states, a git revision and another or the working tree: `pernocta diff` and the MCP tool `diff` (ADR 0029). Proposals, `apply` and the prompt `propose_structure` are planned (ADR 0029 §4)."
 
 [[element]]
 id = "E-H1DCTE6N"
@@ -564,5 +570,5 @@ phases = [
 binds = [
   "path:src/pernocta/text.py",
 ]
-description = "Text both interfaces and several slices share: findings and references as they read. Each operation's own text is its slice's."
+description = "Text both interfaces and several slices share: findings and references as they read, and two states compared (`status`, `diff`). Each operation's own text is its slice's."
 attrs.technology = "Python module"

@@ -120,6 +120,8 @@ write transaction (`pernocta.api.writes.commit`).
 | `Session.watch(stop=None, step_ms=100)` | core | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
 | `Session.at(rev)`, `Session.state(rev=None)`, `compare(base, head)` | core (§2, §4.13.1) | no | `Snapshot`, `State`, `Comparison` | `show <ref>@<rev>`, `status` | tool `get` with `<ref>@<rev>` |
 | `status(session)` | `status` | no | `StatusResult` | `status` | (none: an agent compares with `diff`) |
+| `diff(session, base="HEAD", head=None)` | `diff` | no | `DiffResult` | `diff` | tool `diff` |
+| `log(session, ref=None, limit=20)` | `log` | no | `LogResult` | `log` | (none) |
 | `check(session, refs=(), select=(), ignore=(), stats=False)` | `check` | no | `CheckResult` | `check` | tool `check`; prompt `review_drift`; resource `findings` |
 | `context_for_change(session, ref, limit=30000)` | `context` | no | `ContextResult` | `context` | tool `context_for_change`; prompt `scope_change` |
 | `format(session, check_only=False, actor)` | `format` | unless `check_only` | `FormatResult` | `format` | (none) |
@@ -608,6 +610,34 @@ Its JSON, everything sorted by ID within each record type:
 **`status(session)`** (the `status` slice) is the working tree against `HEAD`:
 `{"api": …, "base": {"rev": "HEAD", "commit": "<full SHA>"}, "comparison": {…}}`.
 
+**`diff(session, base="HEAD", head=None)`** (the `diff` slice, ADR 0029) compares the git
+revision `base` with the revision `head`, or with the working tree when `head` is `None`:
+`{"api": …, "base": {"rev": …, "commit": …}, "head": {"rev": …, "commit": …} | null,
+"comparison": {…}}`. A revision naming no commit raises `UsageError`; a project that doesn't
+load at one raises `ProjectLoadError`. Proposals, a list of changes applied in memory as a
+third kind of state, and `apply` come later (ADR 0029 §4).
+
+**`log(session, ref=None, limit=20)`** (the `log` slice, ADR 0034 §2) reads history from
+git, each commit against its first parent, without loading the project at any commit: a
+commit's records are its record files' TOML tables, compared by key, and a requirement is
+its front matter and text, so commits of any format version read. With `ref`, resolved in
+the working tree, the commits that changed that record, or changed a file the code of that
+element or its descendants is in (the files its bindings name in the working tree, as `git
+log -- <file>`); without, the commits that changed records:
+
+```json
+{"api": "0.1.0", "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
+ "entries": [{"commit": "<full SHA>", "author": "…", "date": "2026-11-17T16:05:16-05:00", "subject": "…",
+              "records": [{"record_type": "element", "key": "E-4V92381F", "context": "model", "path": "quakelog.sync",
+                           "change": "changed", "fields": ["description"]}],
+              "code": ["src/quakelog/sync.py"]}],
+ "more": false}
+```
+
+`path` is the record's in the working tree, `null` where it has none there; `code` paths
+are from the repository's root; `more` says older commits were left out for `limit`. Outside
+a git repository, `UsageError`.
+
 ### 4.14 Kinds, types and domains
 
 `get` of a registry name gives, as `record`, its table as its file holds it (record-format
@@ -753,7 +783,7 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **One worker thread.** Every session call runs on one thread, a piece at a time (§2);
   the event loop only serves the connection.
 - **Tools** are operations: `get` (§4.3), `list` (§4.4, with `query`), `check` (§4.2)
-  and `context_for_change` (§4.16) read; `create`, `update`, `remove` (§4.9), `use_template` (§4.10) and `new_requirement`
+  `context_for_change` (§4.16) and `diff` (§4.13.1) read; `create`, `update`, `remove` (§4.9), `use_template` (§4.10) and `new_requirement`
   (§4.8) write. Each has an input schema, and an output schema that is the operation's
   result schema from §9 with the definitions it uses. A result carries the API's JSON as
   structured content and the CLI's text (cli.md §5) as its text content, not the JSON twice.

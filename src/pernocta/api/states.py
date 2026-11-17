@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from pernocta import files
+from pernocta.api.results import Json
 from pernocta.code.index import matching_files
 from pernocta.code.syntax import Range
 from pernocta.project import ProjectResult
@@ -38,6 +39,7 @@ class Bound:
 @dataclass(frozen=True)
 class State:
     project: ProjectResult | None  # None: the project isn't there
+    revision: Json | None = None  # `rev` and `commit` for a git revision; None: working tree
     bindings: Mapping[tuple[str, str], Bound] = field(
         default_factory=dict[tuple[str, str], Bound]
     )  # (element ID, binding) → what it names
@@ -52,10 +54,10 @@ class State:
         return found
 
 
-def state(project: ProjectResult | None) -> State:
+def state(project: ProjectResult | None, revision: Json | None = None) -> State:
     """`project` and its code, read now: for a revision, within `Session.at`."""
     if project is None:
-        return State(None)
+        return State(None, revision)
     root = project.project.config.root
     index = project.code
     texts: dict[str, bytes | None] = {}
@@ -90,7 +92,7 @@ def state(project: ProjectResult | None) -> State:
             }
             bindings[element.id, binding] = Bound(resolution.answer.value, units)
     included = sorted({f for paths in (index.files.values() if index else ()) for f in paths})
-    return State(project, bindings, {f: digest(read(f)) for f in included})
+    return State(project, revision, bindings, {f: digest(read(f)) for f in included})
 
 
 def _span(data: bytes | None, span: Range) -> bytes | None:

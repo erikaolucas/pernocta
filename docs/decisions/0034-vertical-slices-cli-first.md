@@ -669,3 +669,41 @@ findings resource, which `check` now registers itself.
 - **Not handled:** a repository without commits, where `HEAD` names nothing, exits 2 as an
   unknown revision. `git status` says "No commits yet"; whether `status` should compare
   with an empty project there is left until the friction log asks.
+
+**Step 5, fifth part (2026-11-17):** `pernocta diff` and the MCP tool `diff`.
+
+- **`src/pernocta/operations/diff/`:** `diff(session, base="HEAD", head=None)` compares a
+  revision with another, or with the working tree; the command takes both as optional
+  arguments, and the tool as optional strings. Text and JSON; Markdown and LikeC4 follow
+  (ADR 0029 §3).
+- **Rule 1 at work:** `diff` prints a comparison as `status` does, and a sibling can't use
+  `status`'s text, so the comparison's text moved to `pernocta.text`, which several slices
+  already share; both slices now require it in the model. A `State` also carries the
+  revision it was read at, so neither slice reaches for `Session.at` itself.
+- **Rule 3, measured:** the slice alone touched nothing outside it but the system test's
+  lists. The text it shares with `status` touched `pernocta.text`, `status` and the core's
+  `State`: the cost of the second user, paid once, as rule 1 says it should be.
+- **The tool's description tells an agent its use** (ADR 0029 §5.2): after editing, call it
+  without arguments, and the elements it lists are the ones the change touched.
+- **An optional argument's metavar** hid its brackets in the usage line; leaving it out lets
+  Click name the arguments `[BASE] [HEAD]` from the parameters.
+
+**Step 5, sixth part (2026-11-17):** `pernocta log`; step 5's three slices are in.
+
+- **`src/pernocta/operations/log/`:** history read from git without loading the project at
+  any commit. `gittree.history` gives the commits that changed some paths, with the files
+  each changed against its first parent (one `git log`), and `gittree.Objects` reads files
+  at any commit through one `git cat-file --batch`, which `Tree` now uses too.
+- **Records are compared as TOML tables,** by key, and requirements as front matter and
+  text (`requirements.parts`, which `compare` now uses as well). Files of any format
+  version read, so `log` lists this repository's history from before ADR 0035.
+- **Code is matched by file,** as `git log -- <file>`: a commit is in an element's log
+  when it changed a file its code, or its descendants', is in, by the working tree's
+  bindings. Matching definitions would mean parsing the code at every commit; renames
+  aren't followed.
+- **Rule 3, measured:** the slice touched outside it the system test's list, and the core
+  for what it shares: `gittree` (history, objects) and `requirements.parts`, which
+  `compare` uses too.
+- **On this repository:** 54 commits; `log` lists the 13 that changed records, and 46 for
+  `pernocta.core`, each in about 1.2 to 1.5 s.
+- **Markdown output for `diff` is skipped for now** (docs/TODO.md), with LikeC4 after it.

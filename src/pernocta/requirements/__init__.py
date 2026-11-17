@@ -245,6 +245,31 @@ def _reference_lines(front: list[str], references: list[str]) -> dict[str, int]:
     return found
 
 
+def parts(text: str) -> tuple[Mapping[str, Any] | None, str]:
+    """A requirement file's front matter, None where there is none to read, and its text
+    after it without the generated block (§7.2), which pernocta writes from the model. For
+    comparing files of any format version, as history holds them."""
+    lines = text.split("\n")
+    end = next((i for i in range(1, len(lines)) if lines[i].rstrip("\r") == "---"), 0)
+    front: Mapping[str, Any] | None = None
+    if lines[0].rstrip("\r") == "---" and end:
+        try:
+            data: object = _yaml().load("\n".join(lines[1:end]))  # pyright: ignore[reportUnknownMemberType]
+        except YAMLError:
+            data = None
+        front = cast(dict[str, Any], data) if isinstance(data, dict) else None
+    body: list[str] = []
+    inside = False
+    for line in lines[end + 1 :] if end else lines:
+        if line.strip() == BLOCK_BEGIN:
+            inside = True
+        if not inside:
+            body.append(line)
+        if line.strip() == BLOCK_END:
+            inside = False
+    return front, "\n".join(body)
+
+
 def _yaml() -> YAML:
     """YAML 1.2, safe: plain data only."""
     return YAML(typ="safe", pure=True)
