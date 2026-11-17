@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pernocta = "pernocta.cli:main"
+pernocta = "pernocta.main:main"
 
 [dependency-groups]
 dev = [

@@ -43,6 +43,14 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-1HC0NCK0"
+element = "E-69E8HRWY"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-1P3XCC8A"
 element = "E-PFZ8KPVS"
 name = "provides"
@@ -415,6 +423,14 @@ affected_by.data = [
 affected_by.trigger = [
   "unmodelled",
 ]
+
+[[port]]
+id = "P-J51ZQY9H"
+element = "E-EQW4W2C8"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-JB46CRNH"

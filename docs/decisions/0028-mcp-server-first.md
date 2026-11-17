@@ -2,7 +2,8 @@
 
 **Status:** accepted (2026-11-10, project owner, who set the priority on 2026-10-30).
 **Amended:** 2026-11-16 by [ADR 0034](0034-vertical-slices-cli-first.md): the command line is the
-primary interface and the MCP server the second; the order of work is ADR 0034 §9's.
+primary interface and the MCP server the second; the order of work is ADR 0034 §9's. `init --mcp`
+(§3) is now `pernocta mcp register`, without the prompt: a dry run unless `--yes`.
 **Amends:** [phase 2](../phases/phase-2-engine-cli-mcp.md) (its MCP milestone M2.3 moves
 first); [phase 3](../phases/phase-3-gui.md) (the MCP server no longer waits for the GUI);
 core-architecture §6a (the slice order).

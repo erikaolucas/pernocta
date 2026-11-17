@@ -87,6 +87,33 @@
     },
     {
       "$ref": "#/$defs/WriteResult"
+    },
+    {
+      "$ref": "#/$defs/WrittenResult"
+    },
+    {
+      "$ref": "#/$defs/FormatResult"
+    },
+    {
+      "$ref": "#/$defs/InitResult"
+    },
+    {
+      "$ref": "#/$defs/RegistrationChange"
+    },
+    {
+      "$ref": "#/$defs/RegistrationResult"
+    },
+    {
+      "$ref": "#/$defs/FetchResult"
+    },
+    {
+      "$ref": "#/$defs/InstallResult"
+    },
+    {
+      "$ref": "#/$defs/PacksResult"
+    },
+    {
+      "$ref": "#/$defs/LockResult"
     }
   ],
   "$defs": {
@@ -1224,6 +1251,371 @@
         "files",
         "findings_added",
         "findings_resolved"
+      ],
+      "additionalProperties": false
+    },
+    "WrittenResult": {
+      "type": "object",
+      "title": "WrittenResult",
+      "properties": {
+        "format": {
+          "type": "string"
+        },
+        "out": {
+          "type": "string"
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "format",
+        "out",
+        "written"
+      ],
+      "additionalProperties": false
+    },
+    "FormatResult": {
+      "type": "object",
+      "title": "FormatResult",
+      "properties": {
+        "rewritten": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canonical": {
+          "type": "boolean"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "rewritten",
+        "canonical"
+      ],
+      "additionalProperties": false
+    },
+    "InitResult": {
+      "type": "object",
+      "title": "InitResult",
+      "properties": {
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "written"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationChange": {
+      "type": "object",
+      "title": "RegistrationChange",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "create",
+            "update",
+            "delete",
+            "unchanged"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "action",
+        "reason",
+        "diff"
+      ],
+      "additionalProperties": false
+    },
+    "RegistrationResult": {
+      "type": "object",
+      "title": "RegistrationResult",
+      "properties": {
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RegistrationChange"
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "applied": {
+          "type": "boolean"
+        },
+        "written": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "title": "Written",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "verification": {
+          "anyOf": [
+            {
+              "type": "object",
+              "title": "Verification",
+              "properties": {
+                "ok": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "project",
+        "changes",
+        "notes",
+        "applied",
+        "written",
+        "verification"
+      ],
+      "additionalProperties": false
+    },
+    "FetchResult": {
+      "type": "object",
+      "title": "FetchResult",
+      "properties": {
+        "fetched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "present": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "fetched",
+        "present",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "InstallResult": {
+      "type": "object",
+      "title": "InstallResult",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "replaced": {
+          "type": "boolean"
+        },
+        "already": {
+          "type": "boolean"
+        },
+        "hash": {
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "path",
+        "replaced",
+        "already",
+        "hash"
+      ],
+      "additionalProperties": false
+    },
+    "PacksResult": {
+      "type": "object",
+      "title": "PacksResult",
+      "properties": {
+        "packs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "title": "PackStatus",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "range": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "locked": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "installed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "current": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "range",
+              "locked",
+              "installed",
+              "current"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "packs"
+      ],
+      "additionalProperties": false
+    },
+    "LockResult": {
+      "type": "object",
+      "title": "LockResult",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "title": "Locked",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "hash"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Finding"
+          }
+        },
+        "api": {
+          "$ref": "#/$defs/ApiVersion"
+        }
+      },
+      "required": [
+        "changed",
+        "locked",
+        "findings"
       ],
       "additionalProperties": false
     }

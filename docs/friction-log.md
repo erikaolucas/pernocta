@@ -450,3 +450,75 @@ Each entry records:
     warning, waits for a model where it matters.
   - **A kind selection in a template** selects the whole model's elements once copied, not
     the instance's. No template uses one yet.
+
+## 2026-11-16: registration and dispatch (ADR 0034, step 4)
+
+- **Done:**
+  - **`pernocta.api.operations`:** `Operation`, `Param`, `Terminal`, `Agent`, argument
+    checks, discovery of `pernocta.operations`, and dispatch.
+  - **Both interfaces present what is registered.**
+  - **`format` is the first operation slice.**
+  - **Tests:** a sample package of one slice, presented by both interfaces.
+  - **The model:** the `format` slice is bound to its directory, as `implementation`.
+- **Records:** 241, 12.4 per thousand lines.
+- **Found on the way:**
+  - **Registering by declaring, not by calling:** a module-level `OPERATIONS` that
+    discovery collects keeps registration free of import order, and lets tests discover a
+    package of their own. A `register()` filling a global would have needed both undone in
+    every test.
+  - **The text needs no interface.** One `lines` per operation serves the command line's
+    output and the MCP server's text content; only the first line's bold, in `show` and
+    `context`, is the command line's own, and will have to become data or go.
+  - **Output schemas need the registration's own schemas,** not only the API's table: the
+    first test of a tool from a test package failed on exactly that.
+  - **A hand-written command and a registered one can't share a name.** That is checked
+    at start, so moving an operation means deleting its hand-written command in the same
+    change.
+
+## 2026-11-16: the entry point, and `pernocta mcp register` (ADR 0034, step 4)
+
+- **Done:**
+  - **`pernocta.main`:** the program's entry point.
+  - **`mcp_registration`:** a slice with `pernocta mcp register`, replacing `init --mcp`.
+  - **`Invocation`:** operations get one, for those that need no project.
+  - **The model:** the entry point is in it, and the sibling dependency is gone. `check`
+    reports no findings.
+- **Records:** 246, 12.5 per thousand lines.
+- **Found on the way:**
+  - **A flag on one command was a dependency between two slices.** `init --mcp` made
+    `init` know about MCP; the invariant over slices found it once it could be stated.
+  - **Confirmation was interface behaviour,** asking at a terminal. Making the dry run
+    the default and `--yes` the confirmation needs nothing from the interfaces, and is
+    what an agent would do anyway.
+  - **Click decides `no_args_is_help` when a group is created,** so making an existing
+    group serve when bare needed both flags set. The first try printed help instead of
+    serving, and the registration test's verify step caught it.
+  - **The driver stops at the first error,** and a rerun of the whole batch created a
+    second `main`. S3 and D8 reported it at once, and it was removed. Batches that stop
+    partway want to be resumable, or idempotent: `apply` (ADR 0029) should say how far
+    it got.
+
+## 2026-11-16: every operation in a slice (ADR 0034, step 4)
+
+- **Done:**
+  - **Nine more slices:** `init`, `packs`, `new_requirement`, `check`, `show`, `context`,
+    `export_likec4` and `authoring` join `format` and `mcp_registration`.
+  - **Hand-written commands and tools deleted:** the command line and the MCP server
+    present only what is registered.
+  - **Every slice is bound in the model.** `check` reports no findings.
+- **Records:** 250, 12.5 per thousand lines. Three slices are planned: `status`, `diff`
+  and `log`.
+- **Found on the way:**
+  - **Each move asked registration for one more piece of data:** stderr notes, option
+    names, flags for an `enum`, headlines, group help, `say`. Each was small, and each is
+    used by more than one slice already, except `say`.
+  - **The CLI and the MCP tools never had the same shape for authoring,** so one slice
+    registering twice, once per interface, was simpler than one registration made to fit
+    both.
+  - **A missing required flag** first said "port_add needs direction", the operation's
+    own name and parameter. The presenter now names the flags.
+  - **The deletion test found a generated file** that lists every slice: the committed
+    API schema. Tests that build fixtures with another slice's command (`pack lock`) are
+    the other dependency between slices that the code's imports don't show.
+  - **D4 caught each new slice before its binding:** "no element binds" on its files,
+    which is the drift report doing its job during a refactor.

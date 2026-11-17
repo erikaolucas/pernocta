@@ -106,6 +106,10 @@ Records in results are referred to the same way, by a **reference object**:
 | `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
 | `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
 
+Operations move into slices that register themselves (§10, ADR 0034); `format` is the
+first. A registered operation is offered on the interfaces it registers for, whatever this
+table says.
+
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), several changes applied as one
 (`apply`, ADR 0029) and `diff` (ADR 0029).
@@ -669,9 +673,9 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 - **Instructions** sent at initialisation say what pernocta holds, when to use each tool,
   and that model files change only through the tools while requirement files are edited by
   hand.
-- **Registration** is the CLI's, not an operation: `pernocta init --mcp` writes `.mcp.json`
-  and a section for agents in `CLAUDE.md` or `AGENTS.md`, then verifies by starting the
-  server (cli.md §5.1).
+- **Registration** is an operation the command line presents, not a tool: `pernocta mcp
+  register` writes `.mcp.json` and a section for agents in `CLAUDE.md` or `AGENTS.md`, then
+  verifies by starting the server (cli.md §5.10).
 - **The project** is found as the CLI finds it: from the directory the server starts in,
   or `-C`. The MCP roots capability is deprecated as of 2026-07-28 (SEP-2577) and isn't
   used.
@@ -683,7 +687,52 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 [`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes every result,
 one `$defs` entry each, from `pernocta.api.schemas`; regenerate it with
 `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`. MCP's output schemas are
-taken from it ([ADR 0028](../decisions/0028-mcp-server-first.md)).
+taken from it ([ADR 0028](../decisions/0028-mcp-server-first.md)). Registered operations
+add the schemas of their own results (§10), and the file includes them.
 
 The API was served over HTTP to the web app by `pernocta serve` (ADR 0023) until
 2026-11-10, when the GUI was removed ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)).
+
+## 10. Registration
+
+*(ADR 0034 §3.)* `pernocta.api.operations` is the API between the interfaces (the command
+line, the MCP server) and the operations. An operation slice is a module, or a package, of
+`pernocta.operations` that declares what it offers in a module-level `OPERATIONS`: a tuple of
+`Operation`s. Nothing lists the slices: `registered()` imports every module of the package,
+in name order, and collects their operations. Two that claim one operation name, command
+or tool are refused.
+
+| `Operation` field | Meaning |
+|---|---|
+| `name` | Unique among operations |
+| `params` | `Param`s: a name, a JSON Schema (its `default` and `description` are the default and the help), a check that returns the value or raises `UsageError`, whether it is required, and, for the command line, whether it is positional, the option's name where it isn't the parameter's, its metavar, and whether an `enum`'s values are flags of their own (`--produces`, `--consumes`) |
+| `result` | The name of its result's schema, among §9's or those in `schemas` |
+| `schemas` | The schemas it adds, built with `pernocta.api.schemas`' helpers |
+| `run(invocation, arguments)` | The operation, given checked arguments with defaults filled in. The `Invocation` is where it runs (`-C`, or where the server is), as whom, the session, opened when first asked for, so an operation that needs no project (`init`, `mcp register`) never opens one, and `say`, for lines shown while it runs (`export likec4 --serve`) |
+| `lines(result, finding, pernocta_dir, here)` | Its text, which the command line prints and the MCP server returns as text content |
+| `notes(…)` | What to tell the person besides the result, which the command line writes to standard error, keeping standard output for the result, and the MCP server adds to the text |
+| `writes` | Whether it writes |
+| `terminal` | For the command line, if it presents the operation: its command's words, its help, its exit code from the result and the arguments, whether its text's first line is a headline (bold), and the help of the group its words name |
+| `agent` | For the MCP server, if it presents it: the tool's name, title, description, and whether it is read-only or destructive |
+
+`Operation.call(invocation, arguments)` checks the arguments (unknown ones, missing
+required ones, each value's check) and runs the operation; both interfaces dispatch
+through it.
+
+**The command line** builds each command from the registration: a positional parameter is
+an argument (an array one takes any number), a boolean an `--option` flag, an array a
+repeatable option, an object an option taking JSON, an `enum` a choice, an integer a range
+from `minimum` and `maximum`; every command takes `--format text|json`. Its help is the
+registered help and the parameters' descriptions, and Click completes its commands and
+options.
+
+**The MCP server** makes each a tool: the parameters' schemas as its input schema, the
+result's schema with the definitions it needs as its output schema. A write gains the
+`model` argument, the agent's model, recorded as the actor: that is the server's own
+concern, not the operation's.
+
+**One slice may register for each interface separately** where their shapes differ:
+`authoring` registers a command for each sort of change for the command line (`element
+add`, `link`, …) and four tools in the records' own shape for the MCP server (`create`,
+`update`, `remove`, `use_template`), all writing through the session. Neither interface has
+an operation of its own.

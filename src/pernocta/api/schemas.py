@@ -7,6 +7,8 @@ Each result type's JSON form is declared here, next to `results.py`, and the tes
 real results against these schemas, so the two can't drift apart. One file holds them all,
 under `$defs`, each with a `title` that names its generated type. They cover what the web
 app uses so far; the others come as frontends need them (MCP's output schemas too).
+Registered operations add their own (`pernocta.api.operations`, ADR 0034 §4), built with
+`result`, `obj`, `array`, `nullable`, `ref` and the constants here.
 """
 
 from __future__ import annotations
@@ -283,15 +285,27 @@ DEFS: dict[str, Schema] = {
 }
 
 
+# For operation slices declaring their results' schemas.
+result = _result
+obj = _object
+array = _array
+nullable = _nullable
+ref = _ref
+
+
 def schema() -> Schema:
-    """Every result, as one schema: any of them, each named by its `title`."""
+    """Every result, as one schema: any of them, each named by its `title`, with those
+    registered operations add."""
+    from pernocta.api.operations import definitions
+
+    defs = definitions()
     return {
         "$schema": DRAFT,
         "$id": f"urn:pernocta:schema:api:v{API_VERSION}",
         "title": "Api",
         "description": "pernocta's API results, version 0 (docs/spec/api.md).",
-        "anyOf": [_ref(name) for name in DEFS if name != "ApiVersion"],
-        "$defs": DEFS,
+        "anyOf": [_ref(name) for name in defs if name != "ApiVersion"],
+        "$defs": defs,
     }
 
 

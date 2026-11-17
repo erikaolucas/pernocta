@@ -39,9 +39,12 @@ id = "E-11FK0YG4"
 kinds = { exact = ["custom.slice"] }
 name = "format"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Rewriting model and template files in canonical form: `pernocta format`. Today in `api.session` and `cli`. Intended home: `src/pernocta/operations/format/`."
+binds = [
+  "path:src/pernocta/operations/format/**/*.py",
+]
+description = "Rewriting model and template files in canonical form: `pernocta format`. The first operation slice: it declares its operation in `OPERATIONS`, and the command line presents it. The work is still `Session.format`."
 
 [[element]]
 id = "E-1AP5B3HZ"
@@ -116,9 +119,12 @@ id = "E-41RJ1ENG"
 kinds = { exact = ["custom.slice"] }
 name = "context"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "What a change to an element or requirement needs: `pernocta context`, the MCP tool `context_for_change` and the prompt `scope_change`. Today in `api.context`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/context/`."
+binds = [
+  "path:src/pernocta/operations/context/**/*.py",
+]
+description = "What a change to an element or requirement needs: `pernocta context` and the MCP tool `context_for_change`. The prompt `scope_change` is still the MCP server's. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-62GV8D0B"
@@ -225,9 +231,12 @@ id = "E-8933RS26"
 kinds = { exact = ["custom.slice"] }
 name = "show"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Reading records: `pernocta show`, the MCP tools `get` and `list`, and the operation the MCP host serves resources with. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/show/`."
+binds = [
+  "path:src/pernocta/operations/show/**/*.py",
+]
+description = "Reading records: `pernocta show` and the MCP tools `get` and `list`. The MCP server still serves resources itself. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-98JBC8YC"
@@ -259,9 +268,12 @@ id = "E-CY5XF7GX"
 kinds = { exact = ["custom.slice"] }
 name = "authoring"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Writing elements, ports, connections, invariants, views and template instances: `pernocta element`, `port`, `link`, `unlink`, `invariant`, `view` and `template use`; the MCP tools `create`, `update`, `remove` and `use_template`. Today in `api.writes`, `authoring`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/authoring/`."
+binds = [
+  "path:src/pernocta/operations/authoring/**/*.py",
+]
+description = "Writing elements, ports, connections, invariants, views and template instances: a command for each sort of change on the command line (`element`, `port`, `link`, `unlink`, `invariant`, `view`, `template use`), and the MCP tools `create`, `update`, `remove` and `use_template` in the records' own shape. The writes are the `Session`'s, which checks a change before writing it."
 
 [[element]]
 id = "E-CZ2ZXHWS"
@@ -317,13 +329,29 @@ description = "The library both entry points run: the core API and everything be
 attrs.technology = "Python package"
 
 [[element]]
+id = "E-EQW4W2C8"
+kinds = { exact = ["custom.component"] }
+name = "main"
+parent = "E-3V8Z7XSA"
+lifecycle_status = "implementation"
+language = "python"
+binds = [
+  "path:src/pernocta/main.py",
+]
+description = "The entry point, above the interface layer (ADR 0034 §4): a bare `pernocta mcp` starts the MCP server, and everything else is the command line. The one place that knows both interfaces."
+attrs.technology = "click"
+
+[[element]]
 id = "E-F3YK5FKN"
 kinds = { exact = ["custom.slice"] }
 name = "export_likec4"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "The model as a LikeC4 workspace, and LikeC4's server on it: `pernocta export likec4 [--serve]`. Today in `export`, `cli.serve` and `api.session`. Intended home: `src/pernocta/operations/export_likec4/`."
+binds = [
+  "path:src/pernocta/operations/export_likec4/**/*.py",
+]
+description = "The model as a LikeC4 workspace, and LikeC4's server on it: `pernocta export likec4 [--serve]`, for the command line only. The exporter itself is still `core.export`, through `Session.export`."
 
 [[element]]
 id = "E-F992AP7Y"
@@ -387,27 +415,36 @@ id = "E-PFZ8KPVS"
 kinds = { exact = ["custom.slice"] }
 name = "init"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Creates a project: `pernocta init`. Today in `api.session.init` and `cli`. Intended home: `src/pernocta/operations/init/`."
+binds = [
+  "path:src/pernocta/operations/init/**/*.py",
+]
+description = "Creates a project: `pernocta init`. Needs no project to run in. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-QV0DHYRT"
 kinds = { exact = ["custom.slice"] }
 name = "new_requirement"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Writing a requirement's Markdown file: `pernocta req new` and the MCP tool `new_requirement`. Today in `api.session`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/new_requirement/`."
+binds = [
+  "path:src/pernocta/operations/new_requirement/**/*.py",
+]
+description = "Writing a requirement's Markdown file: `pernocta req new` and the MCP tool `new_requirement`. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-RNSFNJAW"
 kinds = { exact = ["custom.slice"] }
 name = "packs"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "The packs a project uses: `pernocta pack lock`, `install`, `fetch` and `list`. Today in `api.session`, `api.install` and `cli`. Intended home: `src/pernocta/operations/packs/`."
+binds = [
+  "path:src/pernocta/operations/packs/**/*.py",
+]
+description = "The packs a project uses: `pernocta pack lock`, `install`, `fetch` and `list`, for the command line only. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-T4A62MJY"
@@ -464,18 +501,24 @@ id = "E-YBWRMJRZ"
 kinds = { exact = ["custom.slice"] }
 name = "check"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Every finding, and the project's numbers with `--stats`: `pernocta check`, the MCP tool `check` and the prompt `review_drift`. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/check/`."
+binds = [
+  "path:src/pernocta/operations/check/**/*.py",
+]
+description = "Every finding, and the project's numbers with `--stats`: `pernocta check` and the MCP tool `check`. The prompt `review_drift` is still the MCP server's. Its work is still the `Session`'s."
 
 [[element]]
 id = "E-YD6EMARP"
 kinds = { exact = ["custom.slice"] }
 name = "mcp_registration"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "Registering the MCP server with an agent host: `pernocta init --mcp` writes `.mcp.json` and the instruction section, verifies, and removes. Today in `mcpserver.registration` and `cli`. Intended home: `src/pernocta/operations/mcp_registration/`."
+binds = [
+  "path:src/pernocta/operations/mcp_registration/**/*.py",
+]
+description = "Registering the MCP server with an agent host: `pernocta mcp register [--remove] [--yes]` shows, then writes, `.mcp.json` and the instruction section, and verifies by starting the server. A dry run unless `--yes`."
 
 [[element]]
 id = "E-YP6YCSEM"

@@ -360,3 +360,103 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   form §3's rule 2 keeps. It reports one violation today, `cli` requiring `mcp` for
   `pernocta mcp` and `init --mcp`, which step 4's entry point and `mcp_registration`
   remove.
+
+**Step 4, first part (2026-11-16):** registration and dispatch (api.md §10).
+
+- **Registering is declaring:** a module of `pernocta.operations` lists its operations in a
+  module-level `OPERATIONS`, and `pernocta.api.operations.registered()` imports every module
+  of the package and collects them. No registry is filled as a side effect of importing,
+  so what is registered doesn't depend on what was imported first, and a test can point
+  discovery at a package of its own. `pernocta.operations` is a namespace package, with no
+  `__init__.py`, so the layer has no file of its own to bind.
+- **An `Operation`** is §3's data:
+  - its parameters, as JSON Schema with a check each;
+  - its result's schema, and the schemas it adds;
+  - `run` and its text;
+  - whether it writes;
+  - `Terminal` for the command line: its command's words, help and exit code;
+  - `Agent` for the MCP server: the tool's name, title, description and hints.
+
+  `Operation.call` checks the arguments and runs it, and both interfaces dispatch through
+  it.
+- **The command line builds a command from each registration.** Arguments, options,
+  types, defaults, help and `--format` come from the parameters' schemas, and Click's
+  completion covers commands and options. Completing values, such as references, is a
+  field for the registration to gain when it is wanted. A command written by hand under a
+  registered name is refused at start.
+- **The MCP server makes each a tool,** with the output schema from the registration's
+  schemas. Its hand-written tools now use the API's argument checks.
+- **`format` is the first slice** (`src/pernocta/operations/format/`), presented by the
+  command line only, as §4's table says. Its operation is still `Session.format`. Moving
+  the work out of `Session` is part of moving each operation. "every file is canonical"
+  now goes to standard output with the rest of its text, and `format` gained `--format
+  json`.
+
+**Step 4, second part (2026-11-16):** the entry point and `mcp_registration`.
+
+- **`pernocta.main` is the entry point** (`[project.scripts]`). A bare `pernocta mcp`
+  serves, importing the server only then, so the command line starts without the MCP
+  SDK. `pernocta mcp <command>` is the command line's: the entry point makes the `mcp`
+  group that registered commands live in serve when no command follows.
+- **`init --mcp` is `pernocta mcp register [--remove] [--yes] [--name]`,** the operation
+  slice `mcp_registration`. It holds the registration module, which moved there from the
+  MCP server and uses only the SDK's client. `init` no longer knows MCP.
+- **No prompt:** without `--yes` it is a dry run, at a terminal or not, and says so.
+  Confirming is running it again with `--yes`, the same for a person and an agent, so
+  registrations need no notion of asking. `--dry-run` went with the prompt. Its diffs are
+  no longer coloured: the text is the operation's, and colour would be an interface's.
+- **Operations get an `Invocation`,** not a session: the directory, the actor, and the
+  session, opened the first time it is asked for. That is how an operation that needs no
+  project (`mcp register`, later `init`) runs.
+- **The section's first line** now says `pernocta mcp register`. A section is found by the
+  marker's start, so one written by `init --mcp` is brought up to date, as this
+  repository's was.
+- **The slice invariant holds:** `cli` no longer requires `mcp`. The model gained
+  `pernocta.main`, requiring both interfaces and the API.
+
+**Step 4, third part (2026-11-16):** every operation registered.
+
+- **Eleven operation slices now exist:**
+  - **One operation each:** `init`, `check`, `context`, `new_requirement`, `format`,
+    `export_likec4` and `mcp_registration`.
+  - **Several:** `show` (`get`, `list`), `packs` (`pack lock`, `install`, `fetch`,
+    `list`) and `authoring` (sixteen commands and four tools).
+  - **Still planned:** `status`, `diff` and `log`.
+- **The interfaces hold no operation.** The command line is 241 lines, from 1,012: its
+  global options, its conventions and the presenter. The MCP tools module is 172 lines,
+  from 555.
+- **What registration had to gain on the way:**
+  - **`notes`:** what the command line writes to standard error, so standard output stays
+    the result, as git keeps it.
+  - **Option names where they differ:** `--select-findings` for `select`.
+  - **Flags for an `enum`:** `--produces` and `--consumes`.
+  - **A headline** for `show` and `context`.
+  - **A group's help.**
+  - **`Invocation.say`**, for `export likec4 --serve`, which runs until stopped.
+- **Registrations per interface.** `authoring` registers its commands and its tools
+  separately, because their shapes differ. `--as PART=REF` repeated is one thing on the
+  command line, and `assign` as an object another for an agent. Both write through the
+  same session operations.
+- **The `model` argument of writes** is the MCP server's to add, not each operation's.
+- **Small changes in behaviour:**
+  - `init` names what it created relative to the project's directory.
+  - `pack install` checks its source itself.
+  - The order of the MCP tools is the operations' names in order, which nothing relied
+    on.
+  - A write's text says "no change" when it changed nothing.
+- **Not yet moved:**
+  - **The operations' work** is still `Session`'s.
+  - **Their renderers** are still `pernocta.text`'s, which the MCP prompts use too.
+  - **The prompts and resources** are still the MCP server's.
+
+  Moving those is the next part. A slice then owns its work, its text and its prompts,
+  and `Session` keeps loading, caching, revisions, resolution and write transactions.
+- **The deletion test, on `export_likec4`:** with its directory gone, `export` disappears
+  from the command line and 473 of the other tests pass. The one that fails checks that the
+  committed API schema file is current. That file is generated from every registered
+  operation, so it is like a lock file: it is regenerated when a slice is added or
+  removed. Whether it should instead be per slice, or not committed, is open.
+- **Tests that set up through another slice's command** are coupling of their own:
+  `test_cli_authoring` locks packs with `pack lock` to make its fixture. Deleting `packs`
+  would fail tests that aren't `packs`'s. Test layout by slice (§4) needs fixtures that
+  call the session, not another slice's command.

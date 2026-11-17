@@ -1,4 +1,4 @@
-"""Registering the MCP server (ADR 0028 §3, cli.md §5.1): `pernocta init --mcp` detects,
+"""Registering the MCP server (ADR 0028 §3, cli.md §5.10): `pernocta mcp register` detects,
 proposes, applies, verifies and removes, and touches nothing but its two files."""
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ import pytest
 from click.testing import CliRunner, Result
 
 from pernocta import api
-from pernocta.cli import main
-from pernocta.mcpserver import registration
-from pernocta.mcpserver.registration import BEGIN, END, SECTION, SERVER
+from pernocta.main import main
+from pernocta.operations.mcp_registration import registration
+from pernocta.operations.mcp_registration.registration import BEGIN, END, SECTION, SERVER
 
 NOTES = "# My project\n\nSome notes.\n"
 
@@ -136,13 +136,13 @@ def test_verify(tmp_path: Path) -> None:
 # ---- the command
 
 
-def _init(root: Path, *arguments: str, answer: str | None = None) -> Result:
-    return CliRunner().invoke(main, ["init", str(root), *arguments], input=answer)
+def _register(root: Path, *arguments: str) -> Result:
+    return CliRunner().invoke(main, ["-C", str(root), "mcp", "register", *arguments])
 
 
-def test_init_mcp_is_a_dry_run_away_from_a_terminal(tmp_path: Path) -> None:
+def test_register_is_a_dry_run_without_yes(tmp_path: Path) -> None:
     (tmp_path / "CLAUDE.md").write_text(NOTES)
-    shown = _init(tmp_path, "--mcp", "--name", "demo")
+    shown = _register(tmp_path, "--name", "demo")
     assert shown.exit_code == 0, shown.output
     lines = shown.stdout.splitlines()
     assert lines[:2] == [
@@ -151,52 +151,39 @@ def test_init_mcp_is_a_dry_run_away_from_a_terminal(tmp_path: Path) -> None:
     ]
     assert "update CLAUDE.md: adds a section on pernocta at the end" in lines
     assert "  +## pernocta" in lines
-    assert lines[-1].startswith("nothing written: not at a terminal")
+    assert lines[-1] == "dry run: nothing written; --yes writes it"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["CLAUDE.md"]
-    dry = _init(tmp_path, "--mcp", "--dry-run")
-    assert dry.stdout.splitlines()[-1] == "dry run: nothing written"
 
 
-def test_init_mcp_writes_verifies_and_removes(tmp_path: Path) -> None:
-    written = _init(tmp_path, "--mcp", "--yes", "--name", "demo")
+def test_register_writes_verifies_and_removes(tmp_path: Path) -> None:
+    written = _register(tmp_path, "--yes", "--name", "demo")
     assert written.exit_code == 0, written.output
     lines = written.stdout.splitlines()
     assert "created pernocta/pernocta.toml" in lines
     assert "wrote .mcp.json" in lines and "wrote CLAUDE.md" in lines
     assert "verified: `pernocta mcp` started and serves 9 tools" in lines
     assert 'name = "demo"' in (tmp_path / "pernocta" / "pernocta.toml").read_text()
-    again = _init(tmp_path, "--mcp", "--dry-run")
+    again = _register(tmp_path)
     assert "nothing to write" in again.stdout.splitlines()
-    removed = _init(tmp_path, "--mcp", "--remove", "--yes")
+    removed = _register(tmp_path, "--remove", "--yes")
     assert removed.exit_code == 0, removed.output
     assert "deleted .mcp.json" in removed.stdout.splitlines()
     # The project is the person's data, not part of the registration: it stays.
     assert sorted(p.name for p in tmp_path.iterdir()) == ["pernocta"]
 
 
-def test_init_mcp_asks_at_a_terminal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import pernocta.cli as cli
-
-    monkeypatch.setattr(cli, "_interactive", lambda: True)
-    declined = _init(tmp_path, "--mcp", answer="n\n")
-    assert "nothing written" in declined.stdout and not (tmp_path / "pernocta").exists()
-    accepted = _init(tmp_path, "--mcp", answer="y\n")
-    assert accepted.exit_code == 0, accepted.output
-    assert (tmp_path / ".mcp.json").is_file()
-
-
-def test_init_mcp_fails_when_it_cant_verify(tmp_path: Path) -> None:
+def test_register_fails_when_it_cant_verify(tmp_path: Path) -> None:
     api.init(tmp_path, "demo")
     broken = {"command": "no-such-command-pernocta", "args": ["mcp"]}
     (tmp_path / ".mcp.json").write_text(json.dumps({"mcpServers": {"pernocta": broken}}))
-    result = _init(tmp_path, "--mcp", "--yes")
+    result = _register(tmp_path, "--yes")
     assert result.exit_code == 1
     assert result.stdout.splitlines()[-1].startswith("not verified: `no-such-command-pernocta")
 
 
-def test_init_flags(tmp_path: Path) -> None:
-    alone = _init(tmp_path, "--yes")
-    assert alone.exit_code == 2 and "go with --mcp" in alone.stderr
-    both = _init(tmp_path, "--mcp", "--yes", "--dry-run")
-    assert both.exit_code == 2 and "can't go together" in both.stderr
-    assert list(tmp_path.iterdir()) == []
+def test_an_older_section_is_found(tmp_path: Path) -> None:
+    # Sections written by `pernocta init --mcp`, before ADR 0034, are brought up to date.
+    older = SECTION.replace(BEGIN, "<!-- pernocta:begin (written by `pernocta init --mcp`) -->")
+    (tmp_path / "CLAUDE.md").write_text(NOTES + "\n" + older)
+    (change,) = [c for c in registration.plan(tmp_path).changes if c.path == "CLAUDE.md"]
+    assert (change.action, change.after) == ("update", NOTES + "\n" + SECTION)

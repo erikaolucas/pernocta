@@ -81,7 +81,7 @@ def test_tools_are_listed_with_their_schemas(root: Path) -> None:
     async def test() -> None:
         async with Client(_server(root).server) as client:
             tools = (await client.list_tools()).tools
-            assert [t.name for t in tools] == NAMES
+            assert sorted(t.name for t in tools) == sorted(NAMES)
             for tool in tools:
                 assert tool.output_schema is not None
                 jsonschema.Draft202012Validator.check_schema(tool.output_schema)
@@ -405,7 +405,7 @@ def test_templates_and_requirements(root: Path) -> None:
             )
             file = requirement.structured_content["file"]
             assert (root / "pernocta" / file).is_file()
-            assert _text(requirement).startswith("created requirement R-")
+            assert "created requirement R-" in _text(requirement)
 
     _run(test)
 
@@ -415,6 +415,8 @@ def test_writes_are_the_agents() -> None:
     seen: list[api.Actor] = []
 
     class Recording:
+        dir = Path("pernocta")  # where the tool's invocation runs: its parent
+
         def create(self, *args: Any) -> Any:
             seen.append(args[3])
             return None
@@ -574,7 +576,7 @@ def test_pernocta_mcp_over_stdio(root: Path) -> None:
 
     async def test() -> None:
         async with Client(parameters, mode="legacy") as client:
-            assert [t.name for t in (await client.list_tools()).tools] == NAMES
+            assert sorted(t.name for t in (await client.list_tools()).tools) == sorted(NAMES)
             assert len((await client.list_prompts()).prompts) == 2
             result = await _call(client, "get", {"ref": "quakelog.sync", "depth": 0})
             assert result.structured_content["ref"]["path"] == "quakelog.sync"

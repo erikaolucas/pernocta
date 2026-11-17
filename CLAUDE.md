@@ -32,15 +32,16 @@ is a tree, template instances are `T-` records, views keep no positions, and rec
 (`get`, `list`, `check`), the write tools (`create`, `update`, `remove`, `use_template`,
 `new_requirement`), `context_for_change` (also `pernocta context`), the resources and change
 notifications, the prompts `scope_change` and `review_drift`, and registration with
-`pernocta init --mcp` (steps 1–6); and pernocta models itself in `pernocta/`, with the
+`pernocta init --mcp`, now `pernocta mcp register` (steps 1–6); and pernocta models itself in `pernocta/`, with the
 server registered in `.mcp.json` (step 7). Done since: `pernocta check --stats` (ADR 0031
 §2), the LikeC4 exporter (ADR 0027: `pernocta export likec4`), and ADR 0030's `requires`
 kind, with pernocta's dependency graph lifted by hand. Then, in order (ADR 0034 §9,
 accepted 2026-11-16): pernocta's slices modelled in two layers, interfaces and operations
 (step 2, done); invariants over element kinds (step 3, done: `kind:<element kind>`,
 record-format revision 17); the outer ring refactored into the
-entry point, the API's registration and dispatch, the two interfaces and the operation
-slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
+entry point, the API's registration and dispatch (done: `pernocta.api.operations`, api.md
+§10, and every operation in a slice of
+`pernocta.operations`; their work, text and prompts move next), the two interfaces and the operation slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
@@ -152,7 +153,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - Prefer adopting existing standards and tools (MCP, Tree-sitter, SCIP, LikeC4, Mermaid,
   SARIF, Agent Trace, SPDX) over building new ones.
 
-<!-- pernocta:begin (written by `pernocta init --mcp`) -->
+<!-- pernocta:begin (written by `pernocta mcp register`) -->
 ## pernocta
 
 This repository's intended structure is modelled with pernocta, in `pernocta/`: elements,

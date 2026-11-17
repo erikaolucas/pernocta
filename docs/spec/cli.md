@@ -73,7 +73,7 @@ writes pack files.
 
 ## 5. Commands
 
-### 5.1 `pernocta init [<dir>] [--name <name>] [--mcp [--remove] [--yes | --dry-run]]`
+### 5.1 `pernocta init [<dir>] [--name <name>]`
 
 Creates a new, empty project in `<dir>` (default: the current directory), whatever else is
 there:
@@ -91,39 +91,6 @@ there:
   proposing a seeded model is the guided `init` of phase 2.
 - If `<dir>/pernocta/` exists, nothing is written and the command fails (exit 2).
 - `check` on the new project reports nothing.
-
-**`--mcp`** registers the MCP server (§5.10) for agents working in `<dir>`, following P5
-([ADR 0028](../decisions/0028-mcp-server-first.md) §3). It creates the project first if
-`<dir>/pernocta/` doesn't exist, and otherwise leaves the project alone. It writes two files
-and reads nothing else:
-
-- **`.mcp.json`** gains `"pernocta": {"command": "pernocta", "args": ["mcp"]}` under
-  `mcpServers`, beside any servers already there. An existing `pernocta` entry is left as
-  it is, since a person may have changed its command. A `.mcp.json` that isn't a JSON
-  object with an object `mcpServers` is refused (exit 2). The file is written back with
-  two-space indentation.
-- **A section for agents**, between `<!-- pernocta:begin … -->` and `<!-- pernocta:end -->`
-  lines, saying what the tools are for and when to call `context_for_change` and `check`.
-  Wherever the section already is, it is brought up to date in place; otherwise it is added
-  after a blank line at the end of `CLAUDE.md`, else of `AGENTS.md`, else in a new
-  `CLAUDE.md`.
-
-It proceeds in P5's steps:
-
-1. **Detect and propose.** It prints what it would do to each file, with a unified diff,
-   and notes what the person should know, such as `pernocta` not being on `PATH`.
-2. **Apply** only after confirmation: at a terminal it asks; elsewhere it is a dry run
-   unless `--yes` is given. `--dry-run` always stops here. If a file changed after it was
-   shown, nothing is written (exit 2).
-3. **Verify.** It starts the registered command in `<dir>`, as a host would, and lists its
-   tools. Failing to is exit 1, with the reason. With nothing to write, it verifies what is
-   there.
-4. **Remove.** `--remove` takes out the `pernocta` entry, and the section. A file left with
-   nothing else in it is deleted. A section added at the end of a file is removed with the
-   blank line before it, so the file is as it was, with a final newline. The project stays.
-
-`--remove`, `--yes` and `--dry-run` go with `--mcp` only. The full integration runner
-(`pernocta integration`, §6) replaces these flags when a second integration needs it.
 
 ### 5.2 `pernocta check [<ref>…] [--format text|json] [--select-findings <codes>] [--ignore-findings <codes>] [--stats]`
 
@@ -179,12 +146,13 @@ Then the findings located on the record, as `check` prints them. `--depth <n>` (
 1) sets how far the neighbourhood reaches. JSON: the result of `get`
 ([api.md §4.3](api.md#43-get)).
 
-### 5.4 `pernocta format [--check]`
+### 5.4 `pernocta format [--check] [--format text|json]`
 
 Rewrites the project's model and template files in canonical form (record-format §5): what
 S1 reports after a hand edit or a git merge. Records are unchanged; only their text is.
-Prints the files it rewrote. With `--check`, writes nothing and exits 1 if any file isn't
-canonical, for CI. Pack files are never rewritten.
+Prints the files it rewrote, or that every file is canonical. With `--check`, writes
+nothing and exits 1 if any file isn't canonical, for CI. Pack files are never rewritten.
+The first command built from its operation's registration (api.md §10, ADR 0034).
 
 ### 5.5 `pernocta pack install`, `pack lock`, `pack fetch` and `pack list`
 
@@ -283,12 +251,52 @@ repository, or with `-C <dir>`; `--packs-dir` and `PERNOCTA_PACKS_DIR` work as f
 command. It finds the project as every command does, and exits 2 if there is none; once it
 runs, a project that stops loading is reported by each tool, not by exiting. Nothing is
 written to stdout but the protocol; warnings go to stderr. Its tools, prompts and resources
-are api.md §8's. `pernocta init --mcp` (§5.1) registers it; for Claude Code, `.mcp.json`
+are api.md §8's. `pernocta mcp register` registers it; for Claude Code, `.mcp.json`
 holds:
 
 ```json
 {"mcpServers": {"pernocta": {"command": "pernocta", "args": ["mcp"]}}}
 ```
+
+A bare `pernocta mcp` is the entry point's, which starts the server; `pernocta mcp
+<command>` is the command line's (ADR 0034 §4).
+
+**`pernocta mcp register [--remove] [--yes] [--name <name>] [--format text|json]`**
+registers the server for agents working in the directory (`-C`, or here), following P5
+([ADR 0028](../decisions/0028-mcp-server-first.md) §3); it is the operation slice
+`mcp_registration` ([ADR 0034](../decisions/0034-vertical-slices-cli-first.md) §4),
+`init --mcp` until 2026-11-16. It creates the project first, named `--name`, if
+`pernocta/` doesn't exist, and otherwise leaves the project alone. It writes two files
+and reads nothing else:
+
+- **`.mcp.json`** gains `"pernocta": {"command": "pernocta", "args": ["mcp"]}` under
+  `mcpServers`, beside any servers already there. An existing `pernocta` entry is left as
+  it is, since a person may have changed its command. A `.mcp.json` that isn't a JSON
+  object with an object `mcpServers` is refused (exit 2). The file is written back with
+  two-space indentation.
+- **A section for agents**, between `<!-- pernocta:begin … -->` and `<!-- pernocta:end -->`
+  lines, saying what the tools are for and when to call `context_for_change` and `check`.
+  Wherever the section already is, it is brought up to date in place; otherwise it is added
+  after a blank line at the end of `CLAUDE.md`, else of `AGENTS.md`, else in a new
+  `CLAUDE.md`.
+
+It proceeds in P5's steps:
+
+1. **Detect and propose.** It prints what it would do to each file, with a unified diff,
+   and notes what the person should know, such as `pernocta` not being on `PATH`.
+2. **Apply** only with `--yes`. Without it the command is a dry run, at a terminal or not,
+   and says so: confirming is running it again with `--yes`, the same for a person and an
+   agent. If a file changed after it was shown, nothing is written (exit 2).
+3. **Verify.** It starts the registered command in the directory, as a host would, and
+   lists its tools. Failing to is exit 1, with the reason. With nothing to write, it verifies what is
+   there.
+4. **Remove.** `--remove` takes out the `pernocta` entry, and the section. A file left with
+   nothing else in it is deleted. A section added at the end of a file is removed with the
+   blank line before it, so the file is as it was, with a final newline. The project stays.
+
+A section written by `init --mcp`, whose first line says so, is found and brought up to
+date. The full integration runner (`pernocta integration`, §6) takes this over when a
+second integration needs it.
 
 ### 5.11 `pernocta export likec4 [--view <name>] [--out <dir>] [--serve [--port <n>]]`
 

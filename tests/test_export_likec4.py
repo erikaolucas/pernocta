@@ -24,8 +24,8 @@ from conftest import REPO, copy_example
 
 from pernocta import api
 from pernocta.cli import main
-from pernocta.cli import serve as serving
 from pernocta.export import likec4
+from pernocta.operations.export_likec4 import serve as serving
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 EXPECTED = REPO / "tests" / "exports" / "likec4" / "example.c4"

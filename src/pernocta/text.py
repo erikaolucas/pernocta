@@ -16,7 +16,6 @@ from pernocta.api.results import (
     ContextResult,
     GetResult,
     ListResult,
-    NewRequirementResult,
     WriteResult,
     counted,
     counts,
@@ -150,10 +149,6 @@ def file_lines(files: tuple[str, ...], pernocta_dir: Path) -> list[str]:
     return [
         f"wrote {path}" if (pernocta_dir / path).exists() else f"removed {path}" for path in files
     ]
-
-
-def requirement_lines(result: NewRequirementResult) -> list[str]:
-    return [result.summary()]
 
 
 def list_lines(result: ListResult) -> list[str]:

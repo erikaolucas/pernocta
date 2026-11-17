@@ -101,6 +101,14 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-3YJWXN1F"
+from = "P-6WQNCY41"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-47E2K9S3"
 from = "P-EA8PP2EG"
 to = "P-FM2AARRH"
@@ -149,6 +157,14 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-68G64086"
+from = "P-J51ZQY9H"
+to = "P-1HC0NCK0"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-70DRC2Y5"
 from = "P-VKYNWW9B"
 to = "P-D9EJAN0K"
@@ -175,6 +191,14 @@ phase = "load"
 id = "C-7VDGJJRP"
 from = "P-KFP9TWJ7"
 to = "P-9K6HCFCP"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-890V73CB"
+from = "P-J51ZQY9H"
+to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -442,6 +466,14 @@ phase = "run"
 description = "The file watcher: the one path from the core back to a frontend, since the core's writes are files."
 
 [[connection]]
+id = "C-KQ2V00XB"
+from = "P-32CQQHDJ"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-KXR2Q3WG"
 from = "P-5FXSVY75"
 to = "P-XWSFTM3C"
@@ -571,6 +603,14 @@ phase = "run"
 description = "Imported inside functions, so that the cycle with requirements doesn't arise at load."
 
 [[connection]]
+id = "C-PM8Z4F2K"
+from = "P-H6WE8943"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-PTK4B6JE"
 from = "P-JKPWWRYJ"
 to = "P-DVZ0S0H8"
@@ -611,12 +651,28 @@ type = { exact = "custom.grammar" }
 phase = "run"
 
 [[connection]]
+id = "C-S97B09D9"
+from = "P-CYHW4JE1"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-SPECBTK0"
 from = "P-K2S2TAHN"
 to = "P-N2BSVX7K"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-SWB5ARX3"
+from = "P-J51ZQY9H"
+to = "P-GFBZDDNR"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "run"
 
 [[connection]]
 id = "C-T2K9GV3X"
@@ -659,15 +715,6 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.grammar" }
 phase = "run"
 description = "`pernocta pack fetch`."
-
-[[connection]]
-id = "C-WHG182JT"
-from = "P-H998EAKN"
-to = "P-GFBZDDNR"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "run"
-description = "Imported inside the commands that need it, so other commands don't load the MCP SDK."
 
 [[connection]]
 id = "C-WKF2PDJD"

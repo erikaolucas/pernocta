@@ -1,5 +1,5 @@
-"""Registering the MCP server with an agent host (ADR 0028 §3, cli.md §5.1): what
-`pernocta init --mcp` writes, following P5's detect, propose, apply, verify and remove.
+"""Registering the MCP server with an agent host (ADR 0028 §3, cli.md §5.10): what
+`pernocta mcp register` writes, following P5's detect, propose, apply, verify and remove.
 
 - **`.mcp.json`** gains a `pernocta` server, `pernocta mcp`, beside any others. An entry
   already there is left as it is, since a person may have changed its command.
@@ -29,7 +29,8 @@ MCP_JSON = ".mcp.json"
 INSTRUCTION_FILES = ("CLAUDE.md", "AGENTS.md")
 SERVER_NAME = "pernocta"
 SERVER: dict[str, Any] = {"command": "pernocta", "args": ["mcp"]}
-BEGIN = "<!-- pernocta:begin (written by `pernocta init --mcp`) -->"
+BEGIN = "<!-- pernocta:begin (written by `pernocta mcp register`) -->"
+MARK = "<!-- pernocta:begin"  # how a section is found, whatever wrote its first line
 END = "<!-- pernocta:end -->"
 SECTION = f"""\
 {BEGIN}
@@ -181,7 +182,7 @@ def entry(directory: Path) -> dict[str, Any] | None:
 
 def _instructions(directory: Path, remove: bool) -> list[Change]:
     texts = {name: _read(directory / name) for name in INSTRUCTION_FILES}
-    marked = [name for name, text in texts.items() if text is not None and BEGIN in text]
+    marked = [name for name, text in texts.items() if text is not None and MARK in text]
     if remove:
         if not marked:
             first = INSTRUCTION_FILES[0]
@@ -203,7 +204,7 @@ def _instructions(directory: Path, remove: bool) -> list[Change]:
 
 def _span(name: str, text: str) -> tuple[int, int]:
     """Where the section is: from its first marker to the end of the line of its last."""
-    start = text.index(BEGIN)
+    start = text.index(MARK)
     end = text.find(END, start)
     if end < 0:
         raise UsageError(f"{name} has the start of pernocta's section but not its end: fix it")
