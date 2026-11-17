@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from pernocta.api import names, reading
 from pernocta.api.operations import Listed
+from pernocta.api.uris import uri
 from pernocta.requirements import render_html
 
 if TYPE_CHECKING:
@@ -36,9 +37,9 @@ def requirement_html(session: Session, key: str) -> str:
 
 def requirements(session: Session) -> list[Listed]:
     items = session.list("requirement", "model", None, 10_000).items
-    return [Listed(f"pernocta://requirement/{i['id']}", i["id"], i.get("title")) for i in items]
+    return [Listed(uri("requirement", i["id"]), i["id"], i.get("title")) for i in items]
 
 
 def views(session: Session) -> list[Listed]:
     items = session.list("view", "model", None, 10_000).items
-    return [Listed(f"pernocta://view/{i['id']}", i.get("name", i["id"])) for i in items]
+    return [Listed(uri("view", i["id"]), i.get("name", i["id"])) for i in items]

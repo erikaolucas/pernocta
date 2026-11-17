@@ -19,6 +19,15 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 
 [[port]]
+id = "P-0JPD5MHF"
+element = "E-8933RS26"
+name = "resources"
+direction = "consumes"
+kinds = { exact = ["custom.links"] }
+type = { exact = "nothing" }
+description = "The `pernocta://` URIs its MCP resources answer: records, registry names, icons and requirements."
+
+[[port]]
 id = "P-0JQKH8X7"
 element = "E-YBWRMJRZ"
 name = "provides"
@@ -164,6 +173,15 @@ name = "provides"
 direction = "consumes"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
+
+[[port]]
+id = "P-96H22TWV"
+element = "E-41RJ1ENG"
+name = "links"
+direction = "produces"
+kinds = { exact = ["custom.links"] }
+type = { exact = "nothing" }
+description = "`context_for_change` links each requirement as `pernocta://requirement/…`."
 
 [[port]]
 id = "P-9K6HCFCP"
@@ -526,6 +544,15 @@ name = "requires"
 direction = "produces"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
+
+[[port]]
+id = "P-MM7VPWTA"
+element = "E-YP6YCSEM"
+name = "links"
+direction = "produces"
+kinds = { exact = ["custom.links"] }
+type = { exact = "nothing" }
+description = "`get`'s neighbourhoods link the requirements an element satisfies and a kind's icon by URI."
 
 [[port]]
 id = "P-N2BSVX7K"

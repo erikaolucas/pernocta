@@ -563,3 +563,19 @@ belong to, which settles the divergence from §4 recorded in the fourth part.
   `pernocta://requirement/…` links, which only `show`'s resources answer. Without `show`,
   `context`'s links name nothing; each still carries the file's path. This is a dependency
   between sibling slices that no import shows, and is still to be decided (rule 1).
+
+**Step 4, seventh part (2026-11-17):** links by URI.
+
+- **The URI scheme is the core's** (`pernocta.api.uris`): a URI is a reference, like an ID
+  or a path. The core, `context`, and the slices that register resources all build URIs
+  with `uri(...)`, so no slice spells out the URIs another slice answers.
+- **Who answers a link is modelled with `custom.links`,** a connection kind of the
+  project's own. It has its own graph, so rule 1, which is about `requires`, doesn't apply.
+  A link is not a dependency: without its target, the source loads and runs, and its
+  links name nothing.
+  - `context:links` → `show:resources`: `context_for_change` links requirements.
+  - `core.api:links` → `show:resources`: `get` links requirements and icons.
+- **The kind stays the project's** until another project needs it (ADR 0031). Promoting it
+  to the core, or to a pack, would take an ADR.
+- **Still to measure:** whether agents follow these links, or read the file path each one
+  also carries. If they read the path, the links and these edges can go.

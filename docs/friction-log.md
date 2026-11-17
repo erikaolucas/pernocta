@@ -600,3 +600,17 @@ Each entry records:
     only `show` answers. Imports don't show it, the model doesn't declare it, and rule 1
     would forbid it as a `requires`. Asks for a decision: a new connection kind, or an
     exception for a fundamental slice.
+
+## 2026-11-17: links by URI (ADR 0034, step 4)
+
+- **Done:**
+  - **One function builds every resource URI** (`pernocta.api.uris.uri`).
+  - **`custom.links`, a project connection kind,** has two edges into `show:resources`.
+- **Records:** 252.
+- **Found on the way:**
+  - **The core links to a slice, not only `context`:** `get` hands out requirement and
+    icon URIs. Treating the scheme as the core's makes that a reference, not a layering
+    inversion. The link edge records who answers it.
+  - **A connection kind is what it took to say "not a dependency".** The relation needed no
+    new record type and no exception to rule 1: a kind of the project's own, in its own
+    graph. `context_for_change` on `show` now lists what links to it.

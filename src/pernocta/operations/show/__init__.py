@@ -15,6 +15,7 @@ from pernocta.api import operations, schemas
 from pernocta.api.names import NAME_TYPES
 from pernocta.api.reading import SPECS
 from pernocta.api.results import GetResult, ListResult
+from pernocta.api.uris import uri
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
@@ -197,7 +198,7 @@ def _views(session: Session) -> list[operations.Listed]:
 
 RESOURCES = (
     *(
-        operations.Resource(f"pernocta://{name}/{{id}}", name, description, JSON, _record)
+        operations.Resource(uri(name, "{id}"), name, description, JSON, _record)
         for name, description in (
             ("element", "An element and its neighbourhood"),
             ("port", "A port and its connections"),
@@ -207,26 +208,26 @@ RESOURCES = (
         )
     ),
     operations.Resource(
-        "pernocta://view/{id}", "view", "A view: what it draws", JSON, _record, listed=_views
+        uri("view", "{id}"), "view", "A view: what it draws", JSON, _record, listed=_views
     ),
     operations.Resource(
-        "pernocta://template/{owner}/{id}",
+        uri("template", "{owner}", "{id}"),
         "template_record",
         "A record of a template context: `custom` or a pack's ID",
         JSON,
         _template_record,
     ),
     *(
-        operations.Resource(f"pernocta://{name}/{{name}}", name, description, JSON, _named)
+        operations.Resource(uri(name, "{name}"), name, description, JSON, _named)
         for name, description in (
             ("kind", "A kind, from the project, a pack or the core"),
             ("type", "A named type"),
             ("domain", "A domain a pack declares"),
         )
     ),
-    operations.Resource("pernocta://icon/{kind}", "icon", "A kind's icon", "image/svg+xml", _icon),
+    operations.Resource(uri("icon", "{kind}"), "icon", "A kind's icon", "image/svg+xml", _icon),
     operations.Resource(
-        "pernocta://requirement/{id}",
+        uri("requirement", "{id}"),
         "requirement",
         "A requirement file",
         "text/markdown",

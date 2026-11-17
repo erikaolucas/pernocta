@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from pernocta.api import operations, schemas
 from pernocta.api.results import CheckResult
+from pernocta.api.uris import uri
 from pernocta.problems import Finding, Severity
 
 if TYPE_CHECKING:
@@ -203,7 +204,7 @@ def _findings(session: Session, uri: str, values: Mapping[str, str]) -> str:
 
 RESOURCES = (
     operations.Resource(
-        "pernocta://findings",
+        uri("findings"),
         "findings",
         "Every finding, as `check` gives them",
         "application/json",

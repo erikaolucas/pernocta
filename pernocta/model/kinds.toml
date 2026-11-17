@@ -26,6 +26,13 @@ applies_to = [
 description = "A parent whose children are slices, crossed only through its API: siblings never require siblings, and each registers itself (ADR 0034 §3)."
 
 [[kind]]
+name = "custom.links"
+applies_to = [
+  "connection",
+]
+description = "A link by URI: the source's results name `pernocta://` URIs (api.md §5) that the target's MCP resources answer. Not a dependency: without the target the source loads and runs, and its links name nothing. Its own graph, so the rule that siblings never require siblings (ADR 0034 §3) doesn't apply to it."
+
+[[kind]]
 name = "custom.person"
 applies_to = [
   "element",

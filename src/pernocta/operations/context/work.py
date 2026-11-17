@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from pernocta.api import reading
 from pernocta.api.errors import UsageError
 from pernocta.api.results import Ref, Result, finding_json
+from pernocta.api.uris import uri
 from pernocta.check.invariants import members
 from pernocta.model.model import Model
 from pernocta.model.names import selected_kind
@@ -163,7 +164,7 @@ class _Builder:
 
     def requirement_link(self, key: str, sections: Iterable[str] = ()) -> Json:
         found = self.project.project.requirements.get(key)
-        link: Json = {"id": key, "uri": f"pernocta://requirement/{key}"}
+        link: Json = {"id": key, "uri": uri("requirement", key)}
         if found is None:
             return {**link, "title": None, "kind": None, "file": None, "sections": []}
         slugs = found.slugs

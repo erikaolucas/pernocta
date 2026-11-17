@@ -92,6 +92,13 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-3ZHT7T97"
+from = "P-96H22TWV"
+to = "P-0JPD5MHF"
+kinds = { exact = ["custom.links"] }
+type = { exact = "nothing" }
+
+[[connection]]
 id = "C-47E2K9S3"
 from = "P-EA8PP2EG"
 to = "P-FM2AARRH"
@@ -439,6 +446,13 @@ kinds = { exact = ["trigger"] }
 type = { exact = "nothing" }
 phase = "run"
 description = "The file watcher: the one path from the core back to a frontend, since the core's writes are files."
+
+[[connection]]
+id = "C-KKX16M04"
+from = "P-MM7VPWTA"
+to = "P-0JPD5MHF"
+kinds = { exact = ["custom.links"] }
+type = { exact = "nothing" }
 
 [[connection]]
 id = "C-KQ2V00XB"

@@ -316,7 +316,9 @@ as without; anything else is a `UsageError`.
 
 What MCP exposes as resources, and any frontend can read through `read_resource`. Each is
 registered by the slice it belongs to (§10): `findings` by `check`, the rest by `show`,
-whose `get` links to them.
+whose `get` links to them. The scheme is the core's: a URI is a reference, as an ID or a
+path is (§3), and results hand URIs out whatever answers them. `pernocta.api.uris.uri`
+builds every one, and the slices' templates too.
 
 | URI | Content | Type |
 |---|---|---|

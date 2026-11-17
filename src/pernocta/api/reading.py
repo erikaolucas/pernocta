@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pernocta.api import names, viewing
 from pernocta.api.errors import UnknownReference, UsageError
 from pernocta.api.results import GetResult, Json, ListResult, Ref
+from pernocta.api.uris import uri
 from pernocta.check.invariants import members
 from pernocta.code.index import matching_files
 from pernocta.code.syntax import Range
@@ -246,7 +247,7 @@ def _neighbourhood(
             found["children"] = _children(model, context, record.id, depth)
             found["ports"] = [_port(model, context, p) for p in model.ports_of(record.id)]
             found["requirements"] = [
-                {"ref": r, "uri": f"pernocta://requirement/{r.split('#')[0]}"}
+                {"ref": r, "uri": uri("requirement", r.split("#")[0])}
                 for r in sorted(record.satisfies)
             ]
             found["code"] = [code_locations(project, b) for b in sorted(record.binds)]

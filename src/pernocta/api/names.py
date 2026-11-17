@@ -13,6 +13,7 @@ from typing import Any
 
 from pernocta.api.errors import UnknownReference, UsageError
 from pernocta.api.results import GetResult, Json, ListResult, Ref, ResourceResult, location_json
+from pernocta.api.uris import uri
 from pernocta.model.ids import is_id
 from pernocta.project import ProjectResult
 from pernocta.registry.registry import Origin, Use
@@ -156,7 +157,7 @@ def _kind(project: ProjectResult, name: str) -> Json:
         },
         "icon": None
         if found is None
-        else {"uri": f"pernocta://icon/{name}", "from": ref("kind", found[0]).object()},
+        else {"uri": uri("icon", name), "from": ref("kind", found[0]).object()},
     }
 
 
