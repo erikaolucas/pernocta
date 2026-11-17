@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from pernocta.api.errors import AlreadyExists, InvalidChange, UsageError
-from pernocta.api.results import InstallResult
+from pernocta.operations.packs.results import InstallResult
 from pernocta.problems import LoadError, Problem, Severity
 from pernocta.registry.code import load_code
 from pernocta.registry.directory import default_packs_dir

@@ -8,35 +8,42 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from pernocta.api import operations, schemas
-from pernocta.api.results import FetchResult, InstallResult, LockResult, PacksResult
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
+    from pernocta.operations.packs.results import (
+        FetchResult,
+        InstallResult,
+        LockResult,
+        PacksResult,
+    )
 
 type _Lines = operations.FindingLine
 
 
 def _lock(invocation: operations.Invocation, _: operations.Json) -> Result:
-    return invocation.session().lock(invocation.actor)
+    from pernocta.operations.packs import work
+
+    return work.lock(invocation.session(), invocation.actor)
 
 
 def _lock_lines(result: Result, finding: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
-    locked = cast(LockResult, result)
+    locked = cast("LockResult", result)
     return [f"{e.id} {e.version}" for e in locked.locked] + [finding(f) for f in locked.findings]
 
 
 def _lock_notes(result: Result, _: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
-    return ["packs.lock written" if cast(LockResult, result).changed else "packs.lock unchanged"]
+    return ["packs.lock written" if cast("LockResult", result).changed else "packs.lock unchanged"]
 
 
 def _install(invocation: operations.Invocation, a: operations.Json) -> Result:
-    from pernocta.api.install import install_pack
+    from pernocta.operations.packs.install import install_pack
 
     return install_pack(Path(a["source"]), invocation.packs_dir, a["force"])
 
 
 def _install_notes(result: Result, _: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
-    installed = cast(InstallResult, result)
+    installed = cast("InstallResult", result)
     if installed.already:
         return []
     trust = ["the pack has code: installing it means trusting it (pack-api.md §2)"]
@@ -45,28 +52,32 @@ def _install_notes(result: Result, _: _Lines, pernocta_dir: Path, here: Path) ->
 
 
 def _fetch(invocation: operations.Invocation, _: operations.Json) -> Result:
-    return invocation.session().fetch()
+    from pernocta.operations.packs import work
+
+    return work.fetch(invocation.session())
 
 
 def _fetch_lines(result: Result, _: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
-    fetched = cast(FetchResult, result)
+    fetched = cast("FetchResult", result)
     return [f"fetched {n}" for n in fetched.fetched] + [
         f"already fetched {n}" for n in fetched.present
     ]
 
 
 def _fetch_notes(result: Result, _: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
-    fetched = cast(FetchResult, result)
+    fetched = cast("FetchResult", result)
     return [fetched.source if fetched.fetched or fetched.present else fetched.summary()]
 
 
 def _list(invocation: operations.Invocation, _: operations.Json) -> Result:
-    return invocation.session().packs()
+    from pernocta.operations.packs import work
+
+    return work.packs(invocation.session())
 
 
 def _list_lines(result: Result, _: _Lines, pernocta_dir: Path, here: Path) -> list[str]:
     lines: list[str] = []
-    for status in cast(PacksResult, result).packs:
+    for status in cast("PacksResult", result).packs:
         installed = ", ".join(status.installed) or "none"
         state = "current" if status.current else "not current"
         lines.append(
@@ -102,7 +113,7 @@ OPERATIONS = (
         terminal=operations.Terminal(
             ("pack", "lock"),
             "Pin the packs to the newest installed versions that fit, in packs.lock.",
-            lambda result, arguments: 1 if cast(LockResult, result).failed else 0,
+            lambda result, arguments: 1 if cast("LockResult", result).failed else 0,
             group="The packs a project uses.",
         ),
     ),

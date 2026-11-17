@@ -8,23 +8,25 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from pernocta.api import REQUIREMENT_KINDS, operations, schemas
-from pernocta.api.results import NewRequirementResult
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
+    from pernocta.operations.new_requirement.work import NewRequirementResult
 
 
 def _run(invocation: operations.Invocation, a: operations.Json) -> Result:
+    from pernocta.operations.new_requirement import work
+
     session = invocation.session()
-    return session.new_requirement(a["title"], a["kind"], a.get("parent"), invocation.actor)
+    return work.new_requirement(session, a["title"], a["kind"], a.get("parent"), invocation.actor)
 
 
 def _lines(result: Result, _: operations.FindingLine, pernocta_dir: Path, here: Path) -> list[str]:
-    return [os.path.relpath(pernocta_dir / cast(NewRequirementResult, result).file, here)]
+    return [os.path.relpath(pernocta_dir / cast("NewRequirementResult", result).file, here)]
 
 
 def _notes(result: Result, _: operations.FindingLine, pernocta_dir: Path, here: Path) -> list[str]:
-    return [f"created requirement {cast(NewRequirementResult, result).id}"]
+    return [f"created requirement {cast('NewRequirementResult', result).id}"]
 
 
 OPERATIONS = (
@@ -56,6 +58,11 @@ OPERATIONS = (
             ),
         ),
         result="NewRequirementResult",
+        schemas={
+            "NewRequirementResult": schemas.result(
+                "NewRequirementResult", id=schemas.STRING, file=schemas.STRING
+            )
+        },
         run=_run,
         lines=_lines,
         notes=_notes,

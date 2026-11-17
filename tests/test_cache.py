@@ -10,12 +10,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from conftest import EXAMPLE, REPO, copy_example
+from conftest import EXAMPLE, REPO, copy_example, locked
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from pernocta import api
 from pernocta.code import grammars
+from pernocta.operations.authoring.work import create, update
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
@@ -24,13 +25,13 @@ PERSON = api.Actor("person", "tester")
 def _example(root: Path) -> api.Session:
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
 def _everything(session: api.Session) -> dict[str, Any]:
     """All a frontend can ask a session, as JSON."""
-    seen: dict[str, Any] = {"check": session.check().to_json()}
+    seen: dict[str, Any] = {"check": api.CheckResult(session.load().findings).to_json()}
     for record_type in ("element", "port", "connection", "invariant", "view", "requirement"):
         items = session.list(record_type, limit=1000).items
         seen[record_type] = [session.get(item["id"]).to_json() for item in items]
@@ -44,11 +45,11 @@ def _same_as_fresh(session: api.Session) -> None:
 
 def test_an_unchanged_project_is_loaded_once(tmp_path: Path) -> None:
     session = _example(tmp_path / "repo")
-    first = session._load()  # pyright: ignore[reportPrivateUsage]
-    assert session._load() is first  # pyright: ignore[reportPrivateUsage]
-    session.check()
+    first = session.load()  # pyright: ignore[reportPrivateUsage]
+    assert session.load() is first  # pyright: ignore[reportPrivateUsage]
+    session.load()
     session.get("quakelog.sync")
-    assert session._load() is first  # pyright: ignore[reportPrivateUsage]
+    assert session.load() is first  # pyright: ignore[reportPrivateUsage]
 
 
 def test_what_invalidates(tmp_path: Path) -> None:
@@ -57,7 +58,7 @@ def test_what_invalidates(tmp_path: Path) -> None:
     pernocta = root / "pernocta"
     edits: list[tuple[str, Callable[[], object]]] = [
         ("a model file by hand", lambda: _append(pernocta / "model" / "elements.toml", "\n")),
-        ("a write", lambda: session.update("quakelog.sync", set={"name": "syncer"})),
+        ("a write", lambda: update(session, "quakelog.sync", set={"name": "syncer"})),
         (
             "a requirement",
             lambda: _append(
@@ -76,21 +77,21 @@ def test_what_invalidates(tmp_path: Path) -> None:
         ),
     ]
     for what, edit in edits:
-        before = session._load()  # pyright: ignore[reportPrivateUsage]
+        before = session.load()  # pyright: ignore[reportPrivateUsage]
         edit()
-        assert session._load() is not before, what  # pyright: ignore[reportPrivateUsage]
+        assert session.load() is not before, what  # pyright: ignore[reportPrivateUsage]
         _same_as_fresh(session)
 
 
 def test_the_grammars_available(tmp_path: Path) -> None:
     session = _example(tmp_path / "repo")
-    assert "D9" not in {f.code for f in session.check().findings}
+    assert "D9" not in {f.code for f in session.load().findings}
     previous = grammars.use(grammars.Preloaded({}))
     try:
-        assert "D9" in {f.code for f in session.check().findings}
+        assert "D9" in {f.code for f in session.load().findings}
     finally:
         grammars.use(previous)
-    assert "D9" not in {f.code for f in session.check().findings}
+    assert "D9" not in {f.code for f in session.load().findings}
 
 
 def test_a_change_within_one_clock_tick(tmp_path: Path) -> None:
@@ -100,22 +101,22 @@ def test_a_change_within_one_clock_tick(tmp_path: Path) -> None:
     session = _example(tmp_path / "repo")
     path = tmp_path / "repo" / "src" / "quakelog" / "store.py"
     path.write_text(path.read_text("utf-8"), "utf-8")  # recent, as an edit would be
-    session.check()
+    session.load()
     stat = path.stat()
     text = path.read_text("utf-8")
     path.write_text(text.replace("EventStore", "EventStorX"), "utf-8")
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
-    assert "D1" in {f.code for f in session.check().findings}
+    assert "D1" in {f.code for f in session.load().findings}
 
 
 def test_a_project_that_stops_loading_and_recovers(tmp_path: Path) -> None:
     session = _example(tmp_path / "repo")
     elements = tmp_path / "repo" / "pernocta" / "model" / "elements.toml"
     good = elements.read_text("utf-8")
-    session.check()
+    session.load()
     elements.write_text("not toml [", "utf-8")
     try:
-        session.check()
+        session.load()
     except api.ProjectLoadError:
         pass
     else:
@@ -147,10 +148,10 @@ def _edit(root: Path, session: api.Session, operation: str, n: int) -> None:
             elements = session.list("element").items
             target = elements[n % len(elements)]["id"]
             with contextlib.suppress(api.PernoctaError):  # a name another sibling has
-                session.update(target, set={"name": f"renamed_{n}"})
+                update(session, target, set={"name": f"renamed_{n}"})
         case "create":
             # By ID: a "write" may have renamed quakelog.
-            session.create("element", {"name": f"new_{n}", "parent": QUAKELOG}, actor=PERSON)
+            create(session, "element", {"name": f"new_{n}", "parent": QUAKELOG}, actor=PERSON)
         case "hand":
             _append(pernocta / "model" / "ports.toml", "\n" * (n % 2 + 1))
         case "requirement":
@@ -176,7 +177,7 @@ def test_cached_equals_fresh(steps: list[tuple[str, int]]) -> None:
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory) / "repo"
         session = _example(root)
-        session.check()
+        session.load()
         for operation, n in steps:
             _edit(root, session, operation, n)
             _same_as_fresh(session)
@@ -194,5 +195,5 @@ def test_synthetic_projects_are_deterministic(tmp_path: Path) -> None:
     for name in ("elements", "ports", "connections"):
         path = Path("model") / f"{name}.toml"
         assert (first / path).read_bytes() == (second / path).read_bytes()
-    findings = api.open_project(tmp_path / "a", tmp_path / "packs").check().findings
+    findings = api.open_project(tmp_path / "a", tmp_path / "packs").load().findings
     assert not [f for f in findings if str(f.severity) == "error"]

@@ -533,3 +533,28 @@ Each entry records:
     It was the one thing the deletion test broke outside the deleted slice.
   - **Review loses a diff of result shapes.** Comparing a release with the last one
     published is the publishing mechanism's job, which is not designed yet.
+
+## 2026-11-17: each slice owns its work (ADR 0034, step 4)
+
+- **Done:**
+  - **Work, text, results and prompts moved into their slices.** `Session` went from 987
+    lines to 211, and `pernocta.text` from 321 to 65.
+  - **Prompts are registered,** like operations.
+  - **The LikeC4 exporter is in its slice.** `core.export` is removed from the model.
+- **Records:** 246, 12.1 per thousand lines. No findings.
+- **Found on the way:**
+  - **"Shared means core" decided every hard case.** `get` and `list` (the resources read
+    them), `init` (`mcp register` creates projects), scope and code locations (`check`
+    and `context`), the write transaction. Nothing needed judgement beyond asking who
+    else calls it.
+  - **ADR 0034 §4 said resources read through `show`;** the code says they read the core.
+    The first divergence of the code from the ADR, recorded there for a decision.
+  - **The deletion test now passes for every slice** in the source: type-checks and both
+    interfaces start. The tests don't: `authoring` is the fixture for nine other test
+    files.
+  - **The model now under-declares.** Moving work out of `Session` turned one dependency
+    (`core.api`) into several per slice (`store`, `model`, `registry`, …). Only
+    `export_likec4`'s are declared. Step 6's extracted imports are the way to see them,
+    not more edges by hand.
+  - **Rewriting about 220 test calls was mechanical,** because the slice functions kept the
+    methods' signatures with the session first. pyright's errors located every call.

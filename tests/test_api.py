@@ -6,9 +6,15 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
+from pernocta.mcpserver.resources import read as read_resource
+from pernocta.operations.check.work import check
+from pernocta.operations.format import work as format_work
+from pernocta.operations.format.work import format as format_project
+from pernocta.operations.packs.work import lock
+from pernocta.operations.packs.work import packs as pack_status
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 
@@ -18,7 +24,7 @@ def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(api.Actor("person", "tester"))
+    locked(session)
     return session
 
 
@@ -48,7 +54,7 @@ def test_init(tmp_path: Path) -> None:
         ],
     }
     assert 'name = "quakelog"' in (tmp_path / "pernocta" / "pernocta.toml").read_text()
-    assert api.open_project(tmp_path).check().to_json() == {
+    assert check(api.open_project(tmp_path)).to_json() == {
         "api": 0,
         "findings": [],
         "counts": {"error": 0, "warning": 0, "info": 0},
@@ -87,17 +93,17 @@ def test_references(example: api.Session) -> None:
 
 
 def test_check_scopes_and_filters(example: api.Session) -> None:
-    everything = example.check()
+    everything = check(example)
     assert not everything.failed
     assert everything.to_json()["counts"] == {"error": 0, "warning": 12, "info": 9}
-    scoped = example.check(["quakelog.sync"])
+    scoped = check(example, ["quakelog.sync"])
     assert {f.location.record for f in scoped.findings} == {
         "C-E1KWA3JN",
         "C-KQBMMYT2",
         "C-Z7X2D8M4",
     }
-    assert {f.code for f in example.check(select={"G6"}).findings} == {"G6"}
-    assert "K11" not in {f.code for f in example.check(ignore={"K11", "K13"}).findings}
+    assert {f.code for f in check(example, select={"G6"}).findings} == {"G6"}
+    assert "K11" not in {f.code for f in check(example, ignore={"K11", "K13"}).findings}
 
 
 def test_get(example: api.Session) -> None:
@@ -184,12 +190,14 @@ def test_format(example: api.Session) -> None:
     ports = example.dir / "model" / "ports.toml"
     canonical = ports.read_text(encoding="utf-8")
     ports.write_text(canonical.replace('name = "results"', 'name   =   "results"'), "utf-8")
-    checked = example.format(check_only=True)
+    checked = format_project(example, check_only=True)
     assert checked.to_json() == {"api": 0, "rewritten": ["model/ports.toml"], "canonical": False}
     assert ports.read_text(encoding="utf-8") != canonical  # nothing written
-    assert example.format(actor=api.Actor("person", "tester")).rewritten == ("model/ports.toml",)
+    assert format_project(example, actor=api.Actor("person", "tester")).rewritten == (
+        "model/ports.toml",
+    )
     assert ports.read_text(encoding="utf-8") == canonical
-    assert example.format().canonical
+    assert format_project(example).canonical
 
 
 def test_format_never_overwrites_unseen_changes(
@@ -198,14 +206,18 @@ def test_format_never_overwrites_unseen_changes(
     ports = example.dir / "model" / "ports.toml"
     ports.write_text(ports.read_text("utf-8").replace('name = "results"', 'name  = "results"'))
     snapshots = iter([{Path("model/ports.toml"): "before"}, {Path("model/ports.toml"): "after"}])
-    monkeypatch.setattr(example, "_files", lambda: next(snapshots))
+
+    def files(pernocta_dir: Path) -> dict[Path, str]:
+        return next(snapshots)
+
+    monkeypatch.setattr(format_work, "_files", files)
     with pytest.raises(api.StaleWrite) as raised:
-        example.format()
+        format_project(example)
     assert raised.value.files == ("model/ports.toml",)
 
 
 def test_packs(example: api.Session) -> None:
-    packs = example.packs().to_json()["packs"]
+    packs = pack_status(example).to_json()["packs"]
     assert [p["id"] for p in packs] == [
         "c4",
         "git",
@@ -218,33 +230,33 @@ def test_packs(example: api.Session) -> None:
         "sql",
     ]
     assert all(p["current"] and p["locked"] == "0.1.0" for p in packs)
-    lock = example.lock(api.Actor("person", "tester"))
-    assert not lock.changed and len(lock.locked) == 9
+    result = lock(example, api.Actor("person", "tester"))
+    assert not result.changed and len(result.locked) == 9
 
 
 def test_resources(example: api.Session) -> None:
-    element = example.read_resource("pernocta://element/E-4V92381F")
+    element = read_resource(example, "pernocta://element/E-4V92381F")
     assert element.mime_type == "application/json"
     assert json.loads(element.text)["ref"]["path"] == "quakelog.sync"
-    instance = json.loads(example.read_resource("pernocta://instance/T-5WQX2E9N").text)
+    instance = json.loads(read_resource(example, "pernocta://instance/T-5WQX2E9N").text)
     assert instance["record"]["template"] == "custom:usgs_fdsn_event"
-    template = example.read_resource("pernocta://template/custom/E-6Q2CA7KX")
+    template = read_resource(example, "pernocta://template/custom/E-6Q2CA7KX")
     assert json.loads(template.text)["ref"]["context"] == "custom"
-    findings = json.loads(example.read_resource("pernocta://findings").text)
+    findings = json.loads(read_resource(example, "pernocta://findings").text)
     assert findings["api"] == 0 and "counts" in findings
-    requirement = example.read_resource("pernocta://requirement/R-EY9YGQ5V")
+    requirement = read_resource(example, "pernocta://requirement/R-EY9YGQ5V")
     assert requirement.mime_type == "text/markdown"
     with pytest.raises(api.UnknownReference):
-        example.read_resource("pernocta://requirement/R-0000000Z")
+        read_resource(example, "pernocta://requirement/R-0000000Z")
     with pytest.raises(api.UnknownReference):
-        example.read_resource("https://example.com")
+        read_resource(example, "https://example.com")
 
 
 def test_a_project_that_cant_load(tmp_path: Path) -> None:
     api.init(tmp_path)
     (tmp_path / "pernocta" / "model" / "elements.toml").write_text("not toml [", "utf-8")
     with pytest.raises(api.ProjectLoadError) as raised:
-        api.open_project(tmp_path).check()
+        check(api.open_project(tmp_path))
     error = raised.value.to_json()["error"]
     assert error["type"] == "ProjectLoadError"
     assert error["problems"][0]["location"]["file"] == "model/elements.toml"

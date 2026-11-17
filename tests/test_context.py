@@ -7,10 +7,13 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.cli import main
+from pernocta.operations.authoring.work import create
+from pernocta.operations.check.work import check
+from pernocta.operations.context.work import context_for_change
 from pernocta.views import drawn
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
@@ -23,7 +26,7 @@ def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -32,7 +35,7 @@ def _paths(refs: list[dict[str, str]]) -> list[str]:
 
 
 def test_an_element(example: api.Session) -> None:
-    result = example.context_for_change("quakelog.sync")
+    result = context_for_change(example, "quakelog.sync")
     assert result.requirement is None and result.omitted == ()
     (sync,) = result.elements
     assert sync["ref"]["id"] == SYNC and sync["parent"]["path"] == "quakelog"
@@ -74,13 +77,14 @@ def test_an_element(example: api.Session) -> None:
         ("custom:call", "T-3MCS7Q1B"),
         ("custom:call", "T-3MCS7Q1C"),
     ]
-    scoped = {f.location.record for f in example.check(["quakelog.sync"]).findings}
+    scoped = {f.location.record for f in check(example, ["quakelog.sync"]).findings}
     assert {f["location"]["record"] for f in sync["findings"]} == scoped
     assert result.size == len(json.dumps(result.body(), ensure_ascii=False))
 
 
 def test_an_invariant_that_names_it_and_is_violated(example: api.Session) -> None:
-    database = example.create(
+    database = create(
+        example,
         "port",
         {
             "element": "quakelog.database",
@@ -89,7 +93,8 @@ def test_an_invariant_that_names_it_and_is_violated(example: api.Session) -> Non
             "kinds": {"exact": ["trigger"]},
         },
     ).created[0]
-    cli = example.create(
+    cli = create(
+        example,
         "port",
         {
             "element": "quakelog.cli",
@@ -98,36 +103,36 @@ def test_an_invariant_that_names_it_and_is_violated(example: api.Session) -> Non
             "kinds": {"exact": ["trigger"]},
         },
     ).created[0]
-    example.create(
-        "connection", {"from": database.id, "to": cli.id, "kinds": {"exact": ["trigger"]}}
+    create(
+        example, "connection", {"from": database.id, "to": cli.id, "kinds": {"exact": ["trigger"]}}
     )
-    (cli_context,) = example.context_for_change("quakelog.cli").elements
+    (cli_context,) = context_for_change(example, "quakelog.cli").elements
     (invariant,) = cli_context["invariants"]
     assert (invariant["relation"], invariant["status"]) == ("names it", "violated")
     assert any(f["code"] == "G10" for f in cli_context["findings"])
 
 
 def test_a_requirement_and_a_view(example: api.Session) -> None:
-    result = example.context_for_change("R-EY9YGQ5V")
+    result = context_for_change(example, "R-EY9YGQ5V")
     assert result.requirement is not None
     assert [s["slug"] for s in result.requirement["sections"]] == ["acceptance-criteria"]
     assert "text" not in json.dumps(result.requirement).replace('"text": "Acceptance', "")
-    model = api.open_project(example.dir.parent, PACKS)._load().project.model  # pyright: ignore[reportPrivateUsage]
+    model = api.open_project(example.dir.parent, PACKS).load().project.model  # pyright: ignore[reportPrivateUsage]
     satisfying = sorted(
         e.id
         for e in model.elements.values()
         if any(s.startswith("R-EY9YGQ5V") for s in e.satisfies)
     )
     assert [e["ref"]["id"] for e in result.elements] == satisfying
-    view = example.context_for_change("view:context", 200_000)
+    view = context_for_change(example, "view:context", 200_000)
     assert {e["ref"]["id"] for e in view.elements} == drawn(model, model.views["V-ZGK2HC7T"])
 
 
 def test_the_limit(example: api.Session) -> None:
-    whole = example.context_for_change("view:context", 200_000)
+    whole = context_for_change(example, "view:context", 200_000)
     assert whole.omitted == ()
     for limit in (4_000, 8_000, 16_000):
-        cut = example.context_for_change("view:context", limit)
+        cut = context_for_change(example, "view:context", limit)
         assert cut.size <= limit
         assert cut.size == len(json.dumps(cut.body(), ensure_ascii=False))
         assert cut.omitted
@@ -139,19 +144,19 @@ def test_the_limit(example: api.Session) -> None:
             listed = [r["id"] for r in left[0]["refs"]]
             assert kept + listed == [e["ref"]["id"] for e in whole.elements]
     # The first element's record is always there, even when it can't fit.
-    tight = example.context_for_change("quakelog", 2_000)
+    tight = context_for_change(example, "quakelog", 2_000)
     assert tight.elements[0]["record"]["name"] == "quakelog"
 
 
 def test_refusals(example: api.Session) -> None:
     with pytest.raises(api.UsageError, match="2000 characters or more"):
-        example.context_for_change("quakelog.sync", 100)
+        context_for_change(example, "quakelog.sync", 100)
     with pytest.raises(api.UsageError, match="not a port"):
-        example.context_for_change("quakelog.sync:fetch")
+        context_for_change(example, "quakelog.sync:fetch")
     with pytest.raises(api.UsageError, match="model's elements"):
-        example.context_for_change("custom:E-6Q2CA7KX")
+        context_for_change(example, "custom:E-6Q2CA7KX")
     with pytest.raises(api.UnknownReference):
-        example.context_for_change("quakelog.nothing")
+        context_for_change(example, "quakelog.nothing")
 
 
 def test_the_cli(example: api.Session) -> None:
@@ -178,7 +183,8 @@ def test_the_cli(example: api.Session) -> None:
 
 def test_an_invariant_over_a_kind(example: api.Session) -> None:
     # ADR 0034 §3: an invariant over a kind names every element of it.
-    created = example.create(
+    created = create(
+        example,
         "invariant",
         {
             "kind": "trigger",
@@ -187,7 +193,7 @@ def test_an_invariant_over_a_kind(example: api.Session) -> None:
             "to": ["quakelog.cli"],
         },
     ).created[0]
-    (cli_context,) = example.context_for_change("quakelog.cli").elements
+    (cli_context,) = context_for_change(example, "quakelog.cli").elements
     statements = [i["statement"] for i in cli_context["invariants"] if i["relation"] == "names it"]
     assert any("every element of kind `c4.component`" in s for s in statements)
     assert example.get(created.id).neighbourhood["from"] == [{"kind": "c4.component"}]

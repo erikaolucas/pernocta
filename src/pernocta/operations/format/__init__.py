@@ -7,24 +7,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from pernocta.api import operations, schemas
-from pernocta.api.results import FormatResult
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
+    from pernocta.operations.format.work import FormatResult
 
 
 def _run(invocation: operations.Invocation, arguments: operations.Json) -> Result:
-    return invocation.session().format(arguments["check"], invocation.actor)
+    from pernocta.operations.format import work
+
+    return work.format(invocation.session(), arguments["check"], invocation.actor)
 
 
 def _lines(result: Result, _: operations.FindingLine, pernocta_dir: Path, here: Path) -> list[str]:
-    formatted = cast(FormatResult, result)
+    formatted = cast("FormatResult", result)
     verb = "not canonical" if formatted.checked_only else "rewrote"
     return [f"{verb}: {path}" for path in formatted.rewritten] or ["every file is canonical"]
 
 
 def _exit(result: Result, arguments: operations.Json) -> int:
-    return 1 if arguments["check"] and not cast(FormatResult, result).canonical else 0
+    return 1 if arguments["check"] and not cast("FormatResult", result).canonical else 0
 
 
 OPERATIONS = (

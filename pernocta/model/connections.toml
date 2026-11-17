@@ -10,15 +10,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-05HMAVFX"
-from = "P-3T8ZBG7P"
-to = "P-2H6XASBX"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-description = "For `Stats`, which every view's description shows."
-
-[[connection]]
 id = "C-0DR157QR"
 from = "P-5FXSVY75"
 to = "P-TEWRWRVZ"
@@ -52,14 +43,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-1GFFJJE8"
-from = "P-3T8ZBG7P"
-to = "P-486J8R5B"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-1QKKWJA4"
 from = "P-HWM4J795"
 to = "P-2CESX9AY"
@@ -77,9 +60,9 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-39HHCAWM"
-from = "P-3T8ZBG7P"
-to = "P-JB46CRNH"
+id = "C-34YDBRHT"
+from = "P-JQBBHPNJ"
+to = "P-TEWRWRVZ"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -112,14 +95,6 @@ phase = "load"
 id = "C-47E2K9S3"
 from = "P-EA8PP2EG"
 to = "P-FM2AARRH"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-4EBGQHW3"
-from = "P-3T8ZBG7P"
-to = "P-K90JKBG7"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -498,6 +473,14 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-MB4CRBF3"
+from = "P-JQBBHPNJ"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-MCAAP10X"
 from = "P-JE15EJ5W"
 to = "P-GENGRV51"
@@ -530,14 +513,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-NHM1V069"
-from = "P-5FXSVY75"
-to = "P-MWJVDBFA"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-NV1J2XH0"
 from = "P-Y8HRBHT4"
 to = "P-5M3NYAPG"
@@ -549,14 +524,6 @@ phase = "run"
 id = "C-NVNK72KB"
 from = "P-K2S2TAHN"
 to = "P-486J8R5B"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-P0N13YMM"
-from = "P-3T8ZBG7P"
-to = "P-TEWRWRVZ"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -651,6 +618,14 @@ type = { exact = "custom.grammar" }
 phase = "run"
 
 [[connection]]
+id = "C-S2B8C557"
+from = "P-JQBBHPNJ"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-S97B09D9"
 from = "P-CYHW4JE1"
 to = "P-FM2AARRH"
@@ -741,6 +716,14 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-XBQTZ61F"
+from = "P-JQBBHPNJ"
+to = "P-2H6XASBX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-Y99Y4GZ7"
 from = "P-WPFGPQD0"
 to = "P-XWSFTM3C"
@@ -768,6 +751,14 @@ phase = "load"
 id = "C-Z4SGMMES"
 from = "P-M0B6WKDA"
 to = "P-X6QM92GX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-ZTDN4M4W"
+from = "P-JQBBHPNJ"
+to = "P-JB46CRNH"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"

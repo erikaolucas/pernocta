@@ -138,12 +138,6 @@ DEFS: dict[str, Schema] = {
         findings=_array(_ref("Finding")),
         counts=_ref("Counts"),
     ),
-    "ExportResult": _result(
-        "ExportResult",
-        format=STRING,
-        out=STRING,
-        files={"type": "object", "additionalProperties": STRING},
-    ),
     "GetResult": _result(
         "GetResult",
         ref=_ref("RefObject"),
@@ -152,98 +146,6 @@ DEFS: dict[str, Schema] = {
         findings=_array(_ref("Finding")),
     ),
     "ListResult": _result("ListResult", items=_array(_ref("ListItem")), next=_nullable(STRING)),
-    "NewRequirementResult": _result("NewRequirementResult", id=STRING, file=STRING),
-    # ---- context for a change (api.md §4.16)
-    "Section": _object("Section", slug=STRING, text=STRING, line=INTEGER),
-    "RequirementLink": _object_of(
-        "RequirementLink",
-        {
-            "id": STRING,
-            "uri": STRING,
-            "title": _nullable(STRING),
-            "kind": _nullable(STRING),
-            "file": _nullable(STRING),
-            "sections": _array(_ref("Section")),
-        },
-    ),
-    "RequirementFocus": _object_of(
-        "RequirementFocus",
-        {
-            "id": STRING,
-            "uri": STRING,
-            "title": _nullable(STRING),
-            "kind": _nullable(STRING),
-            "file": _nullable(STRING),
-            "sections": _array(_ref("Section")),
-            "parent": _nullable(_ref("RequirementLink")),
-            "children": _array(_ref("RequirementLink")),
-        },
-    ),
-    "InvariantStatement": _object(
-        "InvariantStatement",
-        ref=_ref("RefObject"),
-        relation={"enum": ["names it", "same graph"]},
-        status={"enum": ["holds", "possibly violated", "violated"]},
-        statement=STRING,
-    ),
-    "PortSummary": _object(
-        "PortSummary",
-        optional={"kinds": OBJECT, "type": OBJECT, "description": STRING},
-        ref=_ref("RefObject"),
-        direction={"enum": ["produces", "consumes"]},
-    ),
-    "PortContext": _object(
-        "PortContext",
-        optional={"kinds": OBJECT, "type": OBJECT, "description": STRING},
-        ref=_ref("RefObject"),
-        direction={"enum": ["produces", "consumes"]},
-        connections=_array(_object("ConnectionEnd", ref=_ref("RefObject"), peer=_ref("RefObject"))),
-    ),
-    "Neighbour": _object(
-        "Neighbour",
-        optional={"description": STRING},
-        ref=_ref("RefObject"),
-        lifecycle_status=_nullable(STRING),
-        ports=_array(_ref("PortSummary")),
-    ),
-    "TemplateFollowed": _object(
-        "TemplateFollowed",
-        of=_ref("RefObject"),
-        instance=STRING,
-        template=_nullable(STRING),
-        **{"with": _array(_ref("RefObject"))},
-    ),
-    "ElementContext": _object(
-        "ElementContext",
-        ref=_ref("RefObject"),
-        record=OBJECT,
-        parent=_nullable(_ref("RefObject")),
-        requirements=_array(_ref("RequirementLink")),
-        invariants=_array(_ref("InvariantStatement")),
-        findings=_array(_ref("Finding")),
-        ports=_array(_ref("PortContext")),
-        neighbours=_array(_ref("Neighbour")),
-        code=_array(OBJECT),
-        templates=_array(_ref("TemplateFollowed")),
-        children=_array(_ref("RefObject")),
-    ),
-    "Omitted": _object(
-        "Omitted",
-        element=_nullable(_ref("RefObject")),
-        what=STRING,
-        count=INTEGER,
-        refs=_array(_ref("RefObject")),
-        ask=STRING,
-    ),
-    "ContextResult": _result(
-        "ContextResult",
-        ref=_ref("RefObject"),
-        limit=INTEGER,
-        size=INTEGER,
-        requirement=_nullable(_ref("RequirementFocus")),
-        elements=_array(_ref("ElementContext")),
-        omitted=_array(_ref("Omitted")),
-    ),
     "ResolveResult": _result(
         "ResolveResult",
         ref=_nullable(STRING),
@@ -286,6 +188,7 @@ DEFS: dict[str, Schema] = {
 # For operation slices declaring their results' schemas.
 result = _result
 obj = _object
+obj_of = _object_of
 array = _array
 nullable = _nullable
 ref = _ref

@@ -8,6 +8,7 @@ the tests with `PERNOCTA_UPDATE_EXPORTS=1`.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import shutil
@@ -20,12 +21,14 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.cli import main
-from pernocta.export import likec4
+from pernocta.operations.authoring import work
+from pernocta.operations.export_likec4 import likec4
 from pernocta.operations.export_likec4 import serve as serving
+from pernocta.operations.export_likec4.work import export
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 EXPECTED = REPO / "tests" / "exports" / "likec4" / "example.c4"
@@ -37,7 +40,7 @@ def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -47,7 +50,7 @@ def tricky(tmp_path: Path) -> api.Session:
     root = tmp_path / "tricky"
     api.init(root, name="tricky")
     session = api.open_project(root, PACKS)
-    create = session.create
+    create = functools.partial(work.create, session)
     create(
         "kind",
         {
@@ -100,7 +103,7 @@ def tricky(tmp_path: Path) -> api.Session:
 
 
 def test_the_example(example: api.Session) -> None:
-    result = example.export("likec4")
+    result = export(example)
     assert result.out == (example.dir / ".cache" / "likec4").resolve()
     assert sorted(result.files) == ["likec4.config.json", "pernocta.c4"]
     assert json.loads(result.files["likec4.config.json"])["name"] == "quakelog"
@@ -109,11 +112,11 @@ def test_the_example(example: api.Session) -> None:
         EXPECTED.parent.mkdir(parents=True, exist_ok=True)
         EXPECTED.write_text(text, encoding="utf-8", newline="\n")
     assert text == EXPECTED.read_text(encoding="utf-8")
-    assert example.export("likec4").files == result.files  # canonical
+    assert export(example).files == result.files  # canonical
 
 
 def test_names_and_connections_likec4_refuses(tricky: api.Session) -> None:
-    text = tricky.export("likec4").files["pernocta.c4"]
+    text = export(tricky).files["pernocta.c4"]
     assert 'views_ = box "views" {' in text
     assert 'this_ = box "this"' in text
     assert "views_.this_ -[trigger]-> ok {" in text
@@ -143,7 +146,7 @@ def pair(tmp_path: Path) -> api.Session:
     (root / "pernocta" / "icons").mkdir()
     (root / "pernocta" / "icons" / "box.svg").write_text(SVG, encoding="utf-8")
     session = api.open_project(root, PACKS)
-    create = session.create
+    create = functools.partial(work.create, session)
     create(
         "kind", {"name": "custom.box", "applies_to": ["element"], "icon": "pernocta/icons/box.svg"}
     )
@@ -190,7 +193,7 @@ def pair(tmp_path: Path) -> api.Session:
 
 
 def test_opposite_connections_are_one_relation(pair: api.Session) -> None:
-    text = pair.export("likec4").files["pernocta.c4"]
+    text = export(pair).files["pernocta.c4"]
     # Each end's head is its own connection's: filled for data and trigger, hollow for data.
     # Which end comes first follows the connections' IDs.
     heads = "head normal\n      tail onormal", "head onormal\n      tail normal"
@@ -205,7 +208,7 @@ def test_opposite_connections_are_one_relation(pair: api.Session) -> None:
 
 
 def test_icons_and_findings(pair: api.Session) -> None:
-    files = pair.export("likec4").files
+    files = export(pair).files
     assert files["icons/custom_box.svg"] == SVG
     text = files["pernocta.c4"]
     assert "icon ./icons/custom_box.svg" in text
@@ -222,17 +225,15 @@ def test_icons_and_findings(pair: api.Session) -> None:
 
 
 def test_one_view(tricky: api.Session) -> None:
-    text = tricky.export("likec4", view="of").files["pernocta.c4"]
+    text = export(tricky, view="of").files["pernocta.c4"]
     assert "view of_ of views_" in text and "view index" not in text
     with pytest.raises(api.UnknownReference):
-        tricky.export("likec4", view="nothing")
-    with pytest.raises(api.UsageError):
-        tricky.export("svg")
+        export(tricky, view="nothing")
 
 
 def test_requirement_links_are_relative_to_the_output(example: api.Session) -> None:
     out = example.dir.parent / "docs" / "diagrams"
-    text = example.export("likec4", out=out).files["pernocta.c4"]
+    text = export(example, out=out).files["pernocta.c4"]
     assert "link ../../pernocta/requirements/R-EY9YGQ5V-fetch-window.md " in text
 
 
@@ -265,7 +266,7 @@ def test_likec4_accepts_it(project: str, request: pytest.FixtureRequest, tmp_pat
     assert version.stdout.strip() == likec4.VERSION
     out = tmp_path / "out"
     out.mkdir()
-    for name, content in session.export("likec4", out=out).files.items():
+    for name, content in export(session, out=out).files.items():
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(content, encoding="utf-8")
     checked = subprocess.run(
@@ -322,7 +323,8 @@ def test_serve_exports_again_on_changes(example: api.Session, tmp_path: Path) ->
         _until(args.exists)
         out = example.dir / ".cache" / "likec4"
         assert json.loads(args.read_text("utf-8")) == ["start", str(out.resolve())]
-        api.open_project(root, PACKS).create("element", {"name": "parser", "parent": "quakelog"})
+        fields = {"name": "parser", "parent": "quakelog"}
+        work.create(api.open_project(root, PACKS), "element", fields)
         exported = out / "pernocta.c4"
         _until(lambda: 'parser = unit "parser"' in exported.read_text("utf-8"))
     finally:

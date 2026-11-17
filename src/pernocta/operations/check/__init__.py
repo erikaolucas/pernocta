@@ -1,30 +1,112 @@
 """`pernocta check` and the MCP tool `check` (cli.md §5.2, api.md §4.2): every finding, graded,
-with the project's numbers if asked (ADR 0031 §2)."""
+with the project's numbers if asked (ADR 0031 §2); and the MCP prompt `review_drift`, the
+findings walked one by one, each with a fix for a person to accept."""
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from pernocta import text
 from pernocta.api import operations, schemas
 from pernocta.api.results import CheckResult
+from pernocta.problems import Finding, Severity
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
+    from pernocta.api.session import Session
+
+# What review_drift lists stays within this many characters, as context_for_change's
+# result does by default (api.md §4.16).
+FINDINGS_LIMIT = 30_000
+_ORDER = {Severity.ERROR: 0, Severity.WARNING: 1, Severity.INFO: 2}
 
 
 def _run(invocation: operations.Invocation, a: operations.Json) -> Result:
-    session = invocation.session()
-    return session.check(
-        a.get("refs", ()), set(a.get("select", ())), set(a.get("ignore", ())), a["stats"]
+    from pernocta.operations.check import work
+
+    return work.check(
+        invocation.session(),
+        a.get("refs", ()),
+        set(a.get("select", ())),
+        set(a.get("ignore", ())),
+        a["stats"],
     )
 
 
 def _lines(
     result: Result, finding: operations.FindingLine, pernocta_dir: Path, here: Path
 ) -> list[str]:
+    from pernocta.operations.check import text
+
     return text.check_lines(cast(CheckResult, result), finding)
+
+
+def _refs(scope: str) -> list[str]:
+    return [r for r in re.split(r"[\s,]+", scope) if r]
+
+
+def _review_drift(
+    session: Session, arguments: Mapping[str, str], finding: operations.FindingLine, here: Path
+) -> str:
+    from pernocta.api.results import counted, counts
+    from pernocta.operations.check import work
+
+    scope = _refs(arguments.get("scope", ""))
+    found = sorted(work.check(session, scope).findings, key=lambda f: _ORDER[f.severity])
+    within = f" within {', '.join(f'`{r}`' for r in scope)}" if scope else ""
+    if not found:
+        return (
+            f"pernocta reports no findings{within}: the code and the structure agree as far "
+            "as it can tell. Tell the person so; there is nothing to review."
+        )
+    listed, left = _bounded(found, finding)
+    lines = [
+        f"Review the findings pernocta reports{within}, and propose a fix for each, for "
+        "the person to accept. Apply nothing until they do.",
+        "",
+        "For each finding, or each group of findings with one cause:",
+        "",
+        "1. Say what it means and where. Read the code, or the record it names (`get` on "
+        "its ID), before judging it.",
+        "2. Decide which side is wrong: the code drifted from the structure, or the "
+        "structure no longer says what the code rightly does. When it's unclear, the "
+        "requirements decide: `context_for_change` on the element links them.",
+        "3. Propose one fix: a change to the code, or to the structure through `create`, "
+        "`update`, `remove` or `use_template`, described but not yet called. Some findings, "
+        "information about what pernocta can't know, need nothing: say so.",
+        "",
+        "Give the proposals as a list, most severe first, and wait for the person to "
+        "accept, change or reject each. After applying the ones they accept, call `check` "
+        "again and report what was resolved and what remains.",
+        "",
+        "```",
+        *listed,
+        "",
+        counted(counts(tuple(found))),
+        "```",
+    ]
+    if left:
+        lines += [
+            "",
+            f"{left} more findings are left out, to stay within {FINDINGS_LIMIT} "
+            "characters: call `check` for them once these are dealt with.",
+        ]
+    return "\n".join(lines)
+
+
+def _bounded(found: list[Finding], finding: operations.FindingLine) -> tuple[list[str], int]:
+    """The findings' lines while they fit in FINDINGS_LIMIT, and how many were left out."""
+    lines: list[str] = []
+    size = 0
+    for index, f in enumerate(found):
+        line = finding(f)
+        size += len(line) + 1
+        if size > FINDINGS_LIMIT and lines:
+            return lines, len(found) - index
+        lines.append(line)
+    return lines, 0
 
 
 OPERATIONS = (
@@ -90,5 +172,24 @@ OPERATIONS = (
             "connections), or to finding codes with `select` and `ignore`. Run it after "
             "changing code or structure.",
         ),
+    ),
+)
+
+PROMPTS = (
+    operations.Prompt(
+        name="review_drift",
+        title="Review drift",
+        description=(
+            "Walk pernocta's findings, most severe first, and propose a fix for each, in the "
+            "code or the structure, for you to accept before anything is applied."
+        ),
+        arguments=(
+            operations.Argument(
+                "scope",
+                "Only the findings on these elements or records, separated by spaces or "
+                "commas. Without it, every finding.",
+            ),
+        ),
+        render=_review_drift,
     ),
 )

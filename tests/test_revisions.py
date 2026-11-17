@@ -7,10 +7,11 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.api import revisions
+from pernocta.operations.authoring.work import update
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
@@ -20,7 +21,7 @@ PERSON = api.Actor("person", "tester")
 def session(tmp_path: Path) -> api.Session:
     copy_example(tmp_path / "repo")
     session = api.open_project(tmp_path / "repo", PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -40,7 +41,7 @@ def test_revisions_follow_changes(session: api.Session) -> None:
     assert [f.code for f in code.findings_added] == ["D4"]
     assert (code.added, code.changed, code.removed) == ((), (), ())
 
-    written = session.update("quakelog.sync", set={"lifecycle_status": "testing"}, actor=PERSON)
+    written = update(session, "quakelog.sync", set={"lifecycle_status": "testing"}, actor=PERSON)
     assert written.revision == 3
     write = session.revision()
     assert write.number == 3
@@ -63,7 +64,7 @@ def test_a_project_that_stops_loading(session: api.Session) -> None:
     assert broken is not None and not broken.loadable and broken.problems
     assert session.refresh() is None  # the same problems again: no new revision
     with pytest.raises(api.ProjectLoadError):
-        session.check()
+        session.load()
     elements.write_text(good.replace('name = "decoder"', 'name = "decoder2"'), "utf-8")
     fixed = session.refresh()
     assert fixed is not None and fixed.loadable

@@ -7,8 +7,9 @@ uses (`Terminal` for the command line, `Agent` for the MCP server). Each interfa
 every registered operation from that data, and no interface names an operation.
 
 Registering is declaring: a module of the operations package (`pernocta.operations`) lists
-what it offers in a module-level `OPERATIONS`. `registered()` imports every such module, in
-name order (P7), and collects them. No list of operations is kept anywhere, so adding an
+what it offers in a module-level `OPERATIONS`, and the prompts it offers agents in `PROMPTS`.
+`registered()` and `prompts()` import every such module, in name order (P7), and collect
+them. No list of operations is kept anywhere, so adding an
 operation adds a module, and removing one deletes it. A module registers cheaply: what an
 operation needs to run, it imports when it runs.
 """
@@ -267,28 +268,86 @@ def refs(schema: object) -> list[str]:
     return found
 
 
+# ---- prompts
+
+
+@dataclass(frozen=True)
+class Argument:
+    """One of a prompt's arguments: always text."""
+
+    name: str
+    description: str
+    required: bool = False
+
+
+# A prompt's message, from the session, its checked arguments, how to show a finding, and
+# where the person or agent is.
+type Render = Callable[["Session", Mapping[str, str], FindingLine, Path], str]
+
+
+@dataclass(frozen=True)
+class Prompt:
+    """A workflow a person starts (MCP prompts, ADR 0028 §1): one message that says what to
+    do and carries what pernocta knows for it. Only the MCP server presents prompts."""
+
+    name: str
+    title: str
+    description: str
+    arguments: tuple[Argument, ...]
+    render: Render
+
+    def text(
+        self, session: Session, arguments: Mapping[str, str], finding: FindingLine, here: Path
+    ) -> str:
+        """The prompt's message, after checking its arguments."""
+        known = {a.name for a in self.arguments}
+        unknown = sorted(set(arguments) - known)
+        if unknown:
+            raise UsageError(f"`{self.name}` takes no argument {', '.join(unknown)}")
+        given = {k: v.strip() for k, v in arguments.items() if v.strip()}
+        missing = [a.name for a in self.arguments if a.required and a.name not in given]
+        if missing:
+            raise UsageError(f"`{self.name}` needs {', '.join(missing)}")
+        return self.render(session, given, finding, here)
+
+
 # ---- registration
+
+
+def _declared(package: str, attribute: str) -> list[Any]:
+    """What the modules of `package` declare in `attribute`, module by module in name order."""
+    root = importlib.import_module(package)
+    found: list[Any] = []
+    for module in sorted(pkgutil.iter_modules(root.__path__), key=lambda m: m.name):
+        declared = getattr(importlib.import_module(f"{package}.{module.name}"), attribute, ())
+        found += cast(Iterable[Any], declared)
+    return found
 
 
 @functools.cache
 def registered(package: str = PACKAGE) -> tuple[Operation, ...]:
     """Every operation the modules of `package` declare in `OPERATIONS`, by name. Raises
     ValueError when two claim one name, command or tool."""
-    root = importlib.import_module(package)
-    found: list[Operation] = []
-    for module in sorted(pkgutil.iter_modules(root.__path__), key=lambda m: m.name):
-        declared = getattr(importlib.import_module(f"{package}.{module.name}"), "OPERATIONS", ())
-        found += cast(Iterable[Operation], declared)
+    found = cast(list[Operation], _declared(package, "OPERATIONS"))
     _unique("operation", [o.name for o in found])
     _unique("command", [" ".join(o.terminal.command) for o in found if o.terminal])
     _unique("tool", [o.agent.tool for o in found if o.agent])
     return tuple(sorted(found, key=lambda o: o.name))
 
 
+@functools.cache
+def prompts(package: str = PACKAGE) -> tuple[Prompt, ...]:
+    """Every prompt the modules of `package` declare in `PROMPTS`, by name. Raises
+    ValueError when two claim one name."""
+    found = cast(list[Prompt], _declared(package, "PROMPTS"))
+    _unique("prompt", [p.name for p in found])
+    return tuple(sorted(found, key=lambda p: p.name))
+
+
 def _unique(what: str, names: list[str]) -> None:
     repeated = sorted({n for n in names if names.count(n) > 1})
     if repeated:
-        raise ValueError(f"more than one operation registers the {what} {', '.join(repeated)}")
+        raise ValueError(f"more than one slice registers the {what} {', '.join(repeated)}")
 
 
 @functools.cache

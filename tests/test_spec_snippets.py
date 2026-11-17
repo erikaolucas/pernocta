@@ -9,6 +9,7 @@ import pytest
 from conftest import REPO
 
 from pernocta import api
+from pernocta.operations.format.work import format as format_project
 from pernocta.store import ModelStore
 from pernocta.store.files import HEADER
 
@@ -50,5 +51,5 @@ def test_snippet_loads_in_canonical_form(snippet: str, empty_project: Path) -> N
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(HEADER + "\n" + body, encoding="utf-8")
     _requirement_stubs(snippet, empty_project)
-    api.open_project(empty_project).format()  # writes the stubs' generated blocks
+    format_project(api.open_project(empty_project))  # writes the stubs' generated blocks
     assert ModelStore(empty_project).load().findings == ()

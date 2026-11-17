@@ -12,10 +12,12 @@ from typing import Any
 import pytest
 import tree_sitter
 import tree_sitter_python
+from conftest import locked
 
 from pernocta import api
 from pernocta.code import grammars
 from pernocta.code.syntax import Grammar, Position, Range
+from pernocta.operations.packs.work import fetch
 from pernocta.registry.code import Registrar, load_code
 from pernocta.sets.domain import DomainFailure
 from pernocta.store.packs import load_pack
@@ -256,7 +258,7 @@ def test_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         config.read_text("utf-8").replace("[packs]\n", '[packs]\npyprobe = "*"\n'), "utf-8"
     )
     session = api.open_project(tmp_path / "repo", pack.parents[1])
-    session.lock(api.Actor("person", "tester"))
+    locked(session)
     downloads: list[list[str]] = []
 
     def download(names: list[str]) -> None:
@@ -265,7 +267,7 @@ def test_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(grammars.language_pack, "download", download)
     previous = grammars.use(grammars.LanguagePack(tmp_path / "cache"))
     try:
-        result = session.fetch()
+        result = fetch(session)
     finally:
         grammars.use(previous)
     assert (result.fetched, result.present, downloads) == (("python",), (), [["python"]])
@@ -273,6 +275,6 @@ def test_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(api.UsageError, match="given, not fetched"):
         grammars.use(grammars.Preloaded({}))
         try:
-            session.fetch()
+            fetch(session)
         finally:
             grammars.use(previous)

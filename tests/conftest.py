@@ -8,10 +8,18 @@ import pytest
 import tree_sitter
 import tree_sitter_python
 
+from pernocta.api import Session
 from pernocta.code import grammars
+from pernocta.project import lock_packs
 
 REPO = Path(__file__).resolve().parent.parent
 EXAMPLE = REPO / "docs" / "spec" / "examples" / "records" / "pernocta"
+
+
+def locked(session: Session) -> None:
+    """Lock the project's packs, as a fixture does: through the core, not the `packs` slice,
+    so a slice's tests don't depend on another slice (ADR 0034 §8)."""
+    lock_packs(session.dir, session.packs_dir)
 
 
 def copy_example(root: Path) -> Path:

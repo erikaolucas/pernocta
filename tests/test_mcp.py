@@ -14,14 +14,23 @@ import anyio
 import jsonschema
 import mcp_types as types
 import pytest
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 from mcp.shared.exceptions import MCPError
 
 from pernocta import api, text
+from pernocta.api.results import counted, counts
 from pernocta.mcpserver import PernoctaServer, prompts
 from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
+from pernocta.operations import check as check_slice
+from pernocta.operations.authoring import work as authoring_work
+from pernocta.operations.authoring.work import update
+from pernocta.operations.check.work import check
+from pernocta.operations.context import text as context_text
+from pernocta.operations.context.work import context_for_change
+from pernocta.operations.new_requirement.work import new_requirement
+from pernocta.operations.show import text as show_text
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
@@ -44,7 +53,7 @@ READS = {"get", "list", "check", "context_for_change"}
 def root(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     copy_example(root)
-    api.open_project(root, PACKS).lock(PERSON)
+    locked(api.open_project(root, PACKS))
     return root
 
 
@@ -103,7 +112,7 @@ def test_get_gives_json_and_the_cli_text(root: Path) -> None:
             jsonschema.validate(result.structured_content, TOOLS_BY_NAME["get"].output_schema())
             assert result.structured_content["ref"]["id"] == "E-4V92381F"
             session = api.open_project(root, PACKS)
-            expected = text.get_lines(
+            expected = show_text.get_lines(
                 session.get("quakelog.sync"), text.plain_findings(session.dir, root)
             )
             assert _text(result) == "\n".join(expected)
@@ -178,8 +187,8 @@ def test_context_for_change(root: Path) -> None:
             schema = TOOLS_BY_NAME["context_for_change"].output_schema()
             jsonschema.validate(result.structured_content, schema)
             session = api.open_project(root, PACKS)
-            expected = text.context_lines(
-                session.context_for_change("quakelog.sync"),
+            expected = context_text.context_lines(
+                context_for_change(session, "quakelog.sync"),
                 text.plain_findings(session.dir, root),
                 session.dir,
                 root,
@@ -208,7 +217,7 @@ def test_prompts_are_listed(root: Path) -> None:
     async def test() -> None:
         async with Client(_server(root).server) as client:
             listed = (await client.list_prompts()).prompts
-            assert [p.name for p in listed] == ["scope_change", "review_drift"]
+            assert [p.name for p in listed] == ["review_drift", "scope_change"]
             arguments = {p.name: [(a.name, a.required) for a in p.arguments or ()] for p in listed}
             assert arguments == {
                 "scope_change": [("ref", True), ("task", False)],
@@ -228,8 +237,8 @@ def test_scope_change_carries_the_context(root: Path) -> None:
             assert "The task: retry failed fetches" in message
             assert '`refs` ["quakelog.sync"]' in message
             session = api.open_project(root, PACKS)
-            context = text.context_lines(
-                session.context_for_change("quakelog.sync"),
+            context = context_text.context_lines(
+                context_for_change(session, "quakelog.sync"),
                 text.plain_findings(session.dir, root),
                 session.dir,
                 root,
@@ -252,13 +261,13 @@ def test_review_drift_lists_the_findings_most_severe_first(root: Path) -> None:
             )
             assert "within `quakelog.sync`, `quakelog.fetcher`" in scoped
             session = api.open_project(root, PACKS)
-            found = session.check(["quakelog.sync", "quakelog.fetcher"]).findings
+            found = check(session, ["quakelog.sync", "quakelog.fetcher"]).findings
             line = text.plain_findings(session.dir, root)
             listed = [x for x in scoped.splitlines() if x.startswith("pernocta/")]
             assert sorted(listed) == sorted(line(f) for f in found)
             severities = [x.split(": ", 1)[1].split()[0] for x in listed]
             assert severities == sorted(severities, key=["error", "warning", "info"].index)
-            assert text.counted(text.counts(found)) in scoped
+            assert counted(counts(found)) in scoped
             everything = _message(await client.get_prompt("review_drift"))
             assert " within " not in everything.splitlines()[0] and "K13" in everything
             quiet = _message(await client.get_prompt("review_drift", {"scope": "kind:trigger"}))
@@ -268,9 +277,9 @@ def test_review_drift_lists_the_findings_most_severe_first(root: Path) -> None:
 
 
 def test_review_drift_stays_bounded(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(prompts, "FINDINGS_LIMIT", 600)
+    monkeypatch.setattr(check_slice, "FINDINGS_LIMIT", 600)
     session = api.open_project(root, PACKS)
-    every = len(session.check().findings)
+    every = len(check(session).findings)
     message = prompts.PROMPTS_BY_NAME["review_drift"].text(
         session, {}, text.plain_findings(session.dir, root), root
     )
@@ -410,16 +419,17 @@ def test_templates_and_requirements(root: Path) -> None:
     _run(test)
 
 
-def test_writes_are_the_agents() -> None:
+def test_writes_are_the_agents(monkeypatch: pytest.MonkeyPatch) -> None:
     """The actor is the client's name and the model the agent gives (ADR 0028 §1)."""
     seen: list[api.Actor] = []
 
     class Recording:
         dir = Path("pernocta")  # where the tool's invocation runs: its parent
 
-        def create(self, *args: Any) -> Any:
-            seen.append(args[3])
-            return None
+    def create(session: object, *args: Any) -> Any:
+        seen.append(args[3])
+
+    monkeypatch.setattr(authoring_work, "create", create)
 
     tool = TOOLS_BY_NAME["create"]
     arguments = {"record_type": "view", "fields": {"name": "v"}, "model": "claude-test"}
@@ -485,7 +495,7 @@ def test_resources(root: Path) -> None:
 
 def _touch_sync(root: Path) -> None:
     """Another writer (a person, or the CLI) changes sync, and nothing near decoder."""
-    api.open_project(root, PACKS).update("quakelog.sync", {"lifecycle_status": "design"})
+    update(api.open_project(root, PACKS), "quakelog.sync", {"lifecycle_status": "design"})
 
 
 def test_resources_subscribed_the_earlier_way_are_followed(root: Path) -> None:
@@ -504,7 +514,7 @@ def test_resources_subscribed_the_earlier_way_are_followed(root: Path) -> None:
             await server.refresh()  # nothing changed: nothing said
             _touch_sync(root)
             await server.refresh()
-            api.open_project(root, PACKS).new_requirement("Report runs", "functional")
+            new_requirement(api.open_project(root, PACKS), "Report runs", "functional")
             await server.refresh()
             with anyio.fail_after(5):
                 while len(received) < 2:

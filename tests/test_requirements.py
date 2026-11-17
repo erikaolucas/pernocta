@@ -8,10 +8,13 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from conftest import EXAMPLE, REPO, copy_example
+from conftest import EXAMPLE, REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.cli import main
+from pernocta.mcpserver.resources import read as read_resource
+from pernocta.operations.format.work import format as format_project
+from pernocta.operations.new_requirement.work import new_requirement
 from pernocta.requirements import (
     headings,
     new_file_text,
@@ -29,7 +32,7 @@ def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -47,7 +50,7 @@ def _write(session: api.Session, name: str, text: str) -> Path:
 
 
 def _codes(session: api.Session) -> list[str]:
-    return [f.code for f in session.check().findings]
+    return [f.code for f in session.load().findings]
 
 
 # ---- parsing
@@ -99,7 +102,7 @@ def test_a_requirement_file() -> None:
 def test_malformed_files_stop_loading(fresh: api.Session, text: str, message: str) -> None:
     _write(fresh, "R-AAAAAAAA-x.md", text)
     with pytest.raises(api.ProjectLoadError) as raised:
-        fresh.check()
+        fresh.load()
     assert any(message in p.message for p in raised.value.problems)
 
 
@@ -108,14 +111,14 @@ def test_duplicate_ids_stop_loading(fresh: api.Session) -> None:
     _write(fresh, "R-AAAAAAAA-one.md", text)
     _write(fresh, "R-AAAAAAAA-two.md", text)
     with pytest.raises(api.ProjectLoadError) as raised:
-        fresh.check()
+        fresh.load()
     assert "duplicate id R-AAAAAAAA" in raised.value.problems[0].message
 
 
 def test_unknown_keys_and_misnamed_files(fresh: api.Session) -> None:
     text = "---\nid: R-AAAAAAAA\ntitle: t\nkind: quality\npriority: high\n---\n"
     _write(fresh, "R-BBBBBBBB-t.md", f"{text}\n{render_block([])}\n")
-    found = {f.code: f for f in fresh.check().findings}
+    found = {f.code: f for f in fresh.load().findings}
     assert found["RQ1"].location.field == "priority"
     assert found["RQ2"].location.record == "R-AAAAAAAA"
 
@@ -141,7 +144,7 @@ def test_missing_requirements_sections_and_parents(example: api.Session) -> None
         requirement.read_text(encoding="utf-8").replace("---\n", "---\nparent: R-0000000Y\n", 1),
         encoding="utf-8",
     )
-    d7 = sorted(f.message for f in example.check().findings if f.code == "D7")
+    d7 = sorted(f.message for f in example.load().findings if f.code == "D7")
     assert d7 == [
         "parent requirement R-0000000Y does not exist",
         "requirement R-0000000Z does not exist",
@@ -153,13 +156,13 @@ def test_parent_cycles(fresh: api.Session) -> None:
     _write(fresh, "R-AAAAAAAA-a.md", new_file_text("R-AAAAAAAA", "a", "functional", "R-BBBBBBBB"))
     _write(fresh, "R-BBBBBBBB-b.md", new_file_text("R-BBBBBBBB", "b", "functional", "R-AAAAAAAA"))
     _write(fresh, "R-CCCCCCCC-c.md", new_file_text("R-CCCCCCCC", "c", "functional", "R-AAAAAAAA"))
-    cycles = [f for f in fresh.check().findings if f.code == "RQ3"]
+    cycles = [f for f in fresh.load().findings if f.code == "RQ3"]
     assert [f.message for f in cycles] == ["`parent` cycle: R-AAAAAAAA → R-BBBBBBBB → R-AAAAAAAA"]
 
 
 def test_unsatisfied_requirements_are_info(fresh: api.Session) -> None:
     _write(fresh, "R-AAAAAAAA-a.md", new_file_text("R-AAAAAAAA", "a", "external", None))
-    (finding,) = fresh.check().findings
+    (finding,) = fresh.load().findings
     assert (finding.code, str(finding.severity)) == ("D6", "info")
 
 
@@ -167,12 +170,12 @@ def test_stale_blocks_are_reported_and_formatted(example: api.Session) -> None:
     path = example.dir / "requirements" / "R-EY9YGQ5V-fetch-window.md"
     original = path.read_text(encoding="utf-8")
     path.write_text(original.replace("- [E-Z8H0AMQJ]", "- [E-Z8H0AMQX]"), encoding="utf-8")
-    (stale,) = [f for f in example.check().findings if f.code == "RL2"]
+    (stale,) = [f for f in example.load().findings if f.code == "RL2"]
     assert (stale.location.line, str(stale.severity)) == (18, "warning")
-    checked = example.format(check_only=True)
+    checked = format_project(example, check_only=True)
     assert not checked.canonical
     assert list(checked.rewritten) == ["requirements/R-EY9YGQ5V-fetch-window.md"]
-    example.format(actor=PERSON)
+    format_project(example, actor=PERSON)
     assert path.read_text(encoding="utf-8") == original
 
 
@@ -180,7 +183,7 @@ def test_format_adds_a_missing_block(fresh: api.Session) -> None:
     text = "---\nid: R-AAAAAAAA\ntitle: a\nkind: functional\n---\n\nBody.\n"
     path = _write(fresh, "R-AAAAAAAA-a.md", text)
     assert "RL2" in _codes(fresh)
-    fresh.format(actor=PERSON)
+    format_project(fresh, actor=PERSON)
     assert path.read_text(encoding="utf-8") == f"{text}\n{render_block([])}\n"
     assert "RL2" not in _codes(fresh)
 
@@ -211,7 +214,7 @@ def test_stale_references_and_links(fresh: api.Session) -> None:
     _write(fresh, "R-AAAAAAAA-a.md", f"{front}{body}{render_block([])}\n")
     found = {
         (f.location.line, f.location.field, f.message)
-        for f in fresh.check().findings
+        for f in fresh.load().findings
         if f.code == "D7"
     }
     assert found == {
@@ -254,29 +257,29 @@ def test_list_and_read_requirements(example: api.Session) -> None:
     assert [i["id"] for i in page.items] == ["R-38JSYHRG", "R-3FC8JVSW", "R-EY9YGQ5V"]
     assert page.next == "R-SXTTFEN4"
     assert example.list("requirement", cursor=page.next).next is None
-    resource = example.read_resource("pernocta://requirement/R-EY9YGQ5V")
+    resource = read_resource(example, "pernocta://requirement/R-EY9YGQ5V")
     assert resource.mime_type == "text/markdown"
     path = example.dir / "requirements" / "R-EY9YGQ5V-fetch-window.md"
     assert resource.text == path.read_text(encoding="utf-8")
 
 
 def test_new_requirement(fresh: api.Session) -> None:
-    parent = fresh.new_requirement("Fetch a time window: of events", "functional", actor=PERSON)
+    parent = new_requirement(fresh, "Fetch a time window: of events", "functional", actor=PERSON)
     assert parent.file == f"requirements/{parent.id}-fetch-a-time-window-of-events.md"
     text = (fresh.dir / parent.file).read_text(encoding="utf-8")
     assert text.startswith(
         f"---\nid: {parent.id}\ntitle: 'Fetch a time window: of events'\nkind: functional\n---\n"
     )
-    child = fresh.new_requirement("At most a day", "constraint", parent.id.lower(), PERSON)
+    child = new_requirement(fresh, "At most a day", "constraint", parent.id.lower(), PERSON)
     assert fresh.get(child.id).record["parent"] == parent.id
     assert [c["id"] for c in fresh.get(parent.id).neighbourhood["children"]] == [child.id]
     assert _codes(fresh) == ["D6", "D6"]  # nothing else: the files are current
     with pytest.raises(api.UsageError):
-        fresh.new_requirement("t", "wish")
+        new_requirement(fresh, "t", "wish")
     with pytest.raises(api.UsageError):
-        fresh.new_requirement("two\nlines", "functional")
+        new_requirement(fresh, "two\nlines", "functional")
     with pytest.raises(api.UnknownReference):
-        fresh.new_requirement("t", "functional", "R-0000000Z")
+        new_requirement(fresh, "t", "functional", "R-0000000Z")
 
 
 # ---- the CLI
@@ -301,7 +304,7 @@ def test_req_new(tmp_path: Path) -> None:
 
 
 def test_requirements_as_html(example: api.Session) -> None:
-    made = example.new_requirement("Rendered safely", "functional", actor=PERSON)
+    made = new_requirement(example, "Rendered safely", "functional", actor=PERSON)
     path = example.dir / made.file
     path.write_text(
         path.read_text(encoding="utf-8")
@@ -310,13 +313,13 @@ def test_requirements_as_html(example: api.Session) -> None:
         encoding="utf-8",
     )
     uri = f"pernocta://requirement/{made.id}"
-    html = example.read_resource(uri, "text/html")
+    html = read_resource(example, uri, "text/html")
     assert html.mime_type == "text/html"
     assert '<h2 id="why-it-matters">' in html.text and '<h2 id="why-it-matters-1">' in html.text
     assert "<script>" not in html.text and "&lt;script&gt;" in html.text
     assert 'href="javascript' not in html.text  # left as text, not a link
     assert '<a href="https://example.com">good</a>' in html.text
     assert "title:" not in html.text  # no front matter
-    assert example.read_resource(uri, "text/markdown").text == path.read_text(encoding="utf-8")
+    assert read_resource(example, uri, "text/markdown").text == path.read_text(encoding="utf-8")
     with pytest.raises(api.UsageError):
-        example.read_resource("pernocta://findings", "text/html")
+        read_resource(example, "pernocta://findings", "text/html")

@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pernocta.api import reading
 from pernocta.api.results import ChangesResult, Ref, RevisionResult
 from pernocta.authoring import STEMS
 from pernocta.files import Recording
@@ -50,7 +51,7 @@ class Revisions:
             return
         changed_files = recording.changed(before) if recording else set[Path]()
         files = _display(session, changed_files, result.project.config.root)
-        added, changed, removed = _records(session, previous, result)
+        added, changed, removed = _records(previous, result)
         from pernocta.api.writes import findings_difference
 
         found, resolved = findings_difference(previous.findings, result.findings)
@@ -89,7 +90,7 @@ class Revisions:
 
 
 def _records(
-    session: Session, old: ProjectResult, new: ProjectResult
+    old: ProjectResult, new: ProjectResult
 ) -> tuple[tuple[Ref, ...], tuple[Ref, ...], tuple[Ref, ...]]:
     added: list[Ref] = []
     changed: list[Ref] = []
@@ -103,12 +104,12 @@ def _records(
             was: Mapping[str, Any] = getattr(before, stem)
             now: Mapping[str, Any] = getattr(after, stem)
             for key in sorted(now.keys() - was.keys()):
-                added.append(session._ref(after, context, record_type, key))  # pyright: ignore[reportPrivateUsage]
+                added.append(reading.reference(after, context, record_type, key))
             for key in sorted(now.keys() & was.keys()):
                 if now[key] != was[key]:
-                    changed.append(session._ref(after, context, record_type, key))  # pyright: ignore[reportPrivateUsage]
+                    changed.append(reading.reference(after, context, record_type, key))
             for key in sorted(was.keys() - now.keys()):
-                removed.append(session._ref(before, context, record_type, key))  # pyright: ignore[reportPrivateUsage]
+                removed.append(reading.reference(before, context, record_type, key))
     was_r, now_r = old.project.requirements, new.project.requirements
     added += [Ref(k, "requirement", "model", None) for k in sorted(now_r.keys() - was_r.keys())]
     changed += [

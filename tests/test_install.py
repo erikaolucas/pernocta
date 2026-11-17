@@ -12,6 +12,8 @@ from conftest import REPO
 
 from pernocta import api
 from pernocta.cli import main
+from pernocta.operations.packs.install import install_pack
+from pernocta.operations.packs.work import lock
 from pernocta.registry.lock import tree_hash
 
 PYTHON = REPO / "packs" / "python" / "0.1.0"
@@ -19,51 +21,51 @@ PYTHON = REPO / "packs" / "python" / "0.1.0"
 
 def test_install_then_use(tmp_path: Path) -> None:
     packs = tmp_path / "packs"
-    result = api.install_pack(PYTHON, packs)
+    result = install_pack(PYTHON, packs)
     assert (result.id, result.version, result.already) == ("python", "0.1.0", False)
     assert result.path == packs / "python" / "0.1.0"
     assert tree_hash(result.path) == tree_hash(PYTHON) == result.hash
     assert not list(result.path.rglob("__pycache__"))
-    assert api.install_pack(PYTHON, packs).already
+    assert install_pack(PYTHON, packs).already
 
     api.init(tmp_path / "repo")
     config = tmp_path / "repo" / "pernocta" / "pernocta.toml"
     config.write_text(config.read_text("utf-8").replace("[packs]\n", '[packs]\npython = "*"\n'))
     session = api.open_project(tmp_path / "repo", packs)
-    assert [(e.id, e.version) for e in session.lock(api.Actor("person", "t")).locked] == [
+    assert [(e.id, e.version) for e in lock(session, api.Actor("person", "t")).locked] == [
         ("python", "0.1.0")
     ]
 
 
 def test_a_different_pack_under_the_same_version(tmp_path: Path) -> None:
     packs = tmp_path / "packs"
-    api.install_pack(PYTHON, packs)
+    install_pack(PYTHON, packs)
     changed = tmp_path / "changed"
     shutil.copytree(PYTHON, changed)
     (changed / "pack.toml").write_text(
         (changed / "pack.toml").read_text("utf-8").replace('title = "Python"', 'title = "Py"')
     )
     with pytest.raises(api.AlreadyExists):
-        api.install_pack(changed, packs)
-    replaced = api.install_pack(changed, packs, force=True)
+        install_pack(changed, packs)
+    replaced = install_pack(changed, packs, force=True)
     assert replaced.replaced and tree_hash(replaced.path) == tree_hash(changed)
     assert sorted(p.name for p in (packs / "python").iterdir()) == ["0.1.0"]
 
 
 def test_what_is_refused(tmp_path: Path) -> None:
     with pytest.raises(api.UsageError, match="isn't a pack"):
-        api.install_pack(tmp_path, tmp_path / "packs")
+        install_pack(tmp_path, tmp_path / "packs")
     broken = tmp_path / "broken"
     shutil.copytree(PYTHON, broken)
     (broken / "pack.toml").write_text("format = 1\n", "utf-8")
     with pytest.raises(api.InvalidChange, match="can't be loaded"):
-        api.install_pack(broken, tmp_path / "packs")
+        install_pack(broken, tmp_path / "packs")
     forbidden = tmp_path / "forbidden"
     shutil.copytree(PYTHON, forbidden)
     code = forbidden / "code" / "python_code.py"
     code.write_text("import socket\n" + code.read_text("utf-8"), "utf-8")
     with pytest.raises(api.InvalidChange, match="code") as refused:
-        api.install_pack(forbidden, tmp_path / "packs")
+        install_pack(forbidden, tmp_path / "packs")
     assert "socket" in refused.value.problems[0].message
     assert not (tmp_path / "packs" / "python").exists()
 

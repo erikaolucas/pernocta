@@ -65,62 +65,80 @@ DEPTH = Param("depth", {**schemas.INTEGER, "minimum": 0}, operations.count(0))
 
 
 def _element_add(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     names = ("name", "parent", "kinds", "lifecycle_status", "binds", "satisfies", "description")
     record = fields(a, *names)
-    return i.session().create("element", record, a["context"], i.actor, view=a.get("view"))
+    return work.create(i.session(), "element", record, a["context"], i.actor, view=a.get("view"))
 
 
 def _element_edit(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "name", "kinds", "lifecycle_status", "satisfies", "description")
-    return i.session().update(a["ref"], record, a.get("unset", ()), i.actor)
+    return work.update(i.session(), a["ref"], record, a.get("unset", ()), i.actor)
 
 
 def _element_move(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     if ("parent" in a) == a["top_level"]:
         raise UsageError("give --parent or --top-level")
     if a["top_level"]:
-        return i.session().update(a["ref"], unset=["parent"], actor=i.actor)
-    return i.session().update(a["ref"], {"parent": a["parent"]}, actor=i.actor)
+        return work.update(i.session(), a["ref"], unset=["parent"], actor=i.actor)
+    return work.update(i.session(), a["ref"], {"parent": a["parent"]}, actor=i.actor)
 
 
 def _element_bind(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     session = i.session()
     current = cast(list[str], session.get(a["ref"], depth=0).record.get("binds", []))
     given = set(cast(list[str], a["bindings"]))
     wanted = set(current) - given if a["remove"] else set(current) | given
     if not wanted:
-        return session.update(a["ref"], unset=["binds"], actor=i.actor)
-    return session.update(a["ref"], {"binds": sorted(wanted)}, actor=i.actor)
+        return work.update(session, a["ref"], unset=["binds"], actor=i.actor)
+    return work.update(session, a["ref"], {"binds": sorted(wanted)}, actor=i.actor)
 
 
 def _remove(i: _I, a: _A) -> Result:
-    return i.session().remove(a["ref"], i.actor)
+    from pernocta.operations.authoring import work
+
+    return work.remove(i.session(), a["ref"], i.actor)
 
 
 # ---- ports and connections
 
 
 def _port_add(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "element", "name", "direction", "kinds", "type", "description")
-    return i.session().create("port", record, a["context"], i.actor)
+    return work.create(i.session(), "port", record, a["context"], i.actor)
 
 
 def _port_edit(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "name", "kinds", "type", "description")
-    return i.session().update(a["ref"], record, a.get("unset", ()), i.actor)
+    return work.update(i.session(), a["ref"], record, a.get("unset", ()), i.actor)
 
 
 def _link(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "kinds", "type", "phase", "description")
     record["from"], record["to"] = a["from"], a["to"]
-    return i.session().create("connection", record, a["context"], i.actor)
+    return work.create(i.session(), "connection", record, a["context"], i.actor)
 
 
 def _unlink(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     refs = cast(list[str], a["refs"])
     session = i.session()
     if len(refs) == 1:
-        return session.remove(refs[0], i.actor)
+        return work.remove(session, refs[0], i.actor)
     if len(refs) != 2:
         raise UsageError("give one connection, or two ports")
     from_id, to_id = session.resolve(refs[0]).id, session.resolve(refs[1]).id
@@ -132,30 +150,38 @@ def _unlink(i: _I, a: _A) -> Result:
             found.append(entry["ref"]["id"])
     if not found:
         raise UsageError(f"no connection from {refs[0]} to {refs[1]}")
-    return merged([session.remove(c, i.actor) for c in found])
+    return merged([work.remove(session, c, i.actor) for c in found])
 
 
 # ---- invariants, views and templates
 
 
 def _invariant_add(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     names = ("kind", "shape", "from", "to", "within", "unless_through", "satisfies", "description")
-    return i.session().create("invariant", fields(a, *names), a["context"], i.actor)
+    return work.create(i.session(), "invariant", fields(a, *names), a["context"], i.actor)
 
 
 def _view_add(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "name", "of", "depth", "elements")
     if a["primary"]:
         record["primary"] = True
-    return i.session().create("view", record, actor=i.actor)
+    return work.create(i.session(), "view", record, actor=i.actor)
 
 
 def _view_edit(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     record = fields(a, "name", "depth", "elements", "expanded", "hidden")
-    return i.session().update(a["ref"], record, a.get("unset", ()), i.actor)
+    return work.update(i.session(), a["ref"], record, a.get("unset", ()), i.actor)
 
 
 def _template_use(i: _I, a: _A) -> Result:
+    from pernocta.operations.authoring import work
+
     pairs: dict[str, str] = {}
     for item in cast(list[str], a.get("assign", [])):
         part, separator, ref = item.partition("=")
@@ -163,8 +189,8 @@ def _template_use(i: _I, a: _A) -> Result:
             raise UsageError(f"--as: {item!r} isn't PART=REF")
         pairs[part] = ref
     session = i.session()
-    return session.use_template(
-        a["template"], a.get("parent"), pairs, a["copy"], a["context"], i.actor
+    return work.use_template(
+        session, a["template"], a.get("parent"), pairs, a["copy"], a["context"], i.actor
     )
 
 

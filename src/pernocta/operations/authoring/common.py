@@ -8,7 +8,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from pernocta import text
 from pernocta.api import LIFECYCLE, operations, schemas
 from pernocta.api.results import WriteResult
 
@@ -109,11 +108,15 @@ def merged(results: list[WriteResult]) -> WriteResult:
 def lines(
     result: Result, finding: operations.FindingLine, pernocta_dir: Path, here: Path
 ) -> list[str]:
+    from pernocta.operations.authoring import text
+
     written = cast(WriteResult, result)
     return text.write_lines(written, finding) or ([] if written.files else ["no change"])
 
 
 def notes(result: Result, _: operations.FindingLine, pernocta_dir: Path, here: Path) -> list[str]:
+    from pernocta.operations.authoring import text
+
     return text.file_lines(cast(WriteResult, result).files, pernocta_dir)
 
 

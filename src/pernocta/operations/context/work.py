@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
+from pernocta.api import reading
 from pernocta.api.errors import UsageError
-from pernocta.api.results import ContextResult, Ref, finding_json
+from pernocta.api.results import Ref, Result, finding_json
 from pernocta.check.invariants import members
 from pernocta.model.model import Model
 from pernocta.model.names import selected_kind
@@ -34,6 +35,35 @@ type Json = dict[str, Any]
 DEFAULT_LIMIT = 30_000  # characters of JSON (ADR 0028 §2)
 SMALLEST_LIMIT = 2_000
 PORT_FIELDS = ("direction", "kinds", "type", "description")
+
+
+@dataclass(frozen=True)
+class ContextResult(Result):
+    """What an agent needs before a change (api.md §4.16): for each element, its record,
+    requirements as links, invariants in words, findings, ports, neighbours, code,
+    templates and children, within `limit` characters of JSON, and what was left out."""
+
+    ref: Ref
+    limit: int
+    size: int
+    requirement: Json | None  # for a requirement: it, its parent and children, as links
+    elements: tuple[Json, ...]
+    omitted: tuple[Json, ...]
+
+    def body(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "limit": self.limit,
+            "size": self.size,
+            "requirement": self.requirement,
+            "elements": list(self.elements),
+            "omitted": list(self.omitted),
+        }
+
+    def summary(self) -> str:
+        cut = f", {len(self.omitted)} parts omitted" if self.omitted else ""
+        count = len(self.elements)
+        return f"context for {self.ref.summary()}: {count} element{'s' * (count != 1)}{cut}"
 
 
 class _Budget:
@@ -57,8 +87,8 @@ class _Budget:
 def context_for_change(session: Session, ref: str, limit: int = DEFAULT_LIMIT) -> ContextResult:
     if limit < SMALLEST_LIMIT:
         raise UsageError(f"`limit` is {SMALLEST_LIMIT} characters or more")
-    project = session._load()  # pyright: ignore[reportPrivateUsage]
-    focus = session._resolve(project, ref)  # pyright: ignore[reportPrivateUsage]
+    project = session.load()
+    focus = reading.resolve(project, ref)
     if focus.context != "model" and focus.record_type != "requirement":
         raise UsageError("context is for the model's elements, requirements and views")
     model = project.project.model
@@ -80,7 +110,7 @@ def context_for_change(session: Session, ref: str, limit: int = DEFAULT_LIMIT) -
     # if it is over the limit, built again with less to spend.
     budget = limit
     while True:
-        builder = _Builder(session, project, model, _Budget(budget), focus)
+        builder = _Builder(project, model, _Budget(budget), focus)
         requirement = (
             builder.requirement_focus(focus.id) if focus.record_type == "requirement" else None
         )
@@ -104,10 +134,7 @@ def _sized(result: ContextResult) -> ContextResult:
 
 
 class _Builder:
-    def __init__(
-        self, session: Session, project: ProjectResult, model: Model, budget: _Budget, focus: Ref
-    ) -> None:
-        self.session = session
+    def __init__(self, project: ProjectResult, model: Model, budget: _Budget, focus: Ref) -> None:
         self.project = project
         self.model = model
         self.budget = budget
@@ -117,7 +144,7 @@ class _Builder:
     # ---- references
 
     def ref(self, record_type: str, key: str) -> Json:
-        return self.session._ref(self.model, "model", record_type, key).object()  # pyright: ignore[reportPrivateUsage]
+        return reading.reference(self.model, "model", record_type, key).object()
 
     def name(self, key: str) -> str:
         """An element or port by path, or by ID when it has none."""
@@ -192,14 +219,12 @@ class _Builder:
     def element(self, key: str, first: bool) -> Json | None:
         """One element's context, or None if not even its record fits (the first's always
         does)."""
-        from pernocta.api.session import record_json
-
         model = self.model
         element = model.elements[key]
         ref = self.ref("element", key)
         shown = ref.get("path") or key
         context: Json = {"ref": ref}
-        record = record_json("element", element)
+        record = reading.record_json("element", element)
         if not self.budget.take({"ref": ref, "record": record}, force=first):
             return None
         context["record"] = record
@@ -299,14 +324,12 @@ class _Builder:
         return text + "."
 
     def _findings(self, key: str) -> list[Json]:
-        covered = self.session._scope(self.project, Ref(key, "element", "model", None))  # pyright: ignore[reportPrivateUsage]
+        covered = reading.scope(self.project, Ref(key, "element", "model", None))
         found: list[Finding] = [f for f in self.project.findings if f.location.record in covered]
         return [finding_json(f) for f in found]
 
     def _port(self, key: str) -> Json:
-        from pernocta.api.session import record_json
-
-        table = record_json("port", self.model.ports[key])
+        table = reading.record_json("port", self.model.ports[key])
         return {"ref": self.ref("port", key), **{f: table[f] for f in PORT_FIELDS if f in table}}
 
     def _ports(self, key: str) -> list[Json]:
@@ -362,7 +385,7 @@ class _Builder:
         found: list[Json] = []
         for owner in (key, *model.descendants(key)):
             for binding in sorted(model.elements[owner].binds):
-                code = self.session._code(self.project, binding)  # pyright: ignore[reportPrivateUsage]
+                code = reading.code_locations(self.project, binding)
                 found.append({"element": self.ref("element", owner), **code})
         return found
 
@@ -379,7 +402,7 @@ class _Builder:
             ]
             found.append(
                 {
-                    "of": self.session._template_ref(self.project, entry.of),  # pyright: ignore[reportPrivateUsage]
+                    "of": reading.template_reference(self.project, entry.of),
                     "instance": entry.instance,
                     "template": None if instance is None else instance.template,
                     "with": others,

@@ -8,10 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.api import writes
+from pernocta.operations.authoring.work import create, remove, update, use_template
+from pernocta.operations.format.work import format as format_project
 from pernocta.store import ModelStore
 from pernocta.store.store import StaleFiles
 
@@ -24,7 +26,7 @@ def example(tmp_path: Path) -> api.Session:
     root = tmp_path / "repo"
     copy_example(root)
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -45,7 +47,8 @@ def _snapshot(session: api.Session) -> dict[Path, bytes]:
 
 def test_create_resolves_references_and_writes_canonically(example: api.Session) -> None:
     before = _snapshot(example)
-    result = example.create(
+    result = create(
+        example,
         "element",
         {
             "name": "parser",
@@ -62,16 +65,17 @@ def test_create_resolves_references_and_writes_canonically(example: api.Session)
     record = example.get(ref.id, depth=0).record
     assert record["parent"] == "E-8JRH24SB"
     assert record["lifecycle_status"] == "design"
-    assert example.format(check_only=True).canonical
+    assert format_project(example, check_only=True).canonical
     json = result.to_json()
     assert json["api"] == 0 and json["created"][0]["id"] == ref.id
 
-    port = example.create(
-        "port", {"element": "quakelog.parser", "name": "text", "direction": "consumes"}
+    port = create(
+        example, "port", {"element": "quakelog.parser", "name": "text", "direction": "consumes"}
     )
     assert port.created[0].path == "quakelog.parser:text"
     # An output's inputs may be paths too; `unmodelled` stays as it is.
-    tree = example.create(
+    tree = create(
+        example,
         "port",
         {
             "element": "quakelog.parser",
@@ -83,62 +87,63 @@ def test_create_resolves_references_and_writes_canonically(example: api.Session)
     record = example.get(tree.id, depth=0).record
     assert record["affected_by"] == {"data": sorted([port.created[0].id, "unmodelled"])}
     with pytest.raises(api.UsageError, match="is an element, not port"):
-        example.update(tree.id, {"affected_by": {"data": ["quakelog.parser"]}})
+        update(example, tree.id, {"affected_by": {"data": ["quakelog.parser"]}})
 
 
 def test_findings_added_and_resolved(example: api.Session) -> None:
-    created = example.create("element", {"name": "orphan", "parent": "quakelog"})
+    created = create(example, "element", {"name": "orphan", "parent": "quakelog"})
     # An element nothing binds or satisfies is not a finding; one with a duplicate name is.
-    clash = example.create("element", {"name": "orphan", "parent": "quakelog"})
+    clash = create(example, "element", {"name": "orphan", "parent": "quakelog"})
     assert [f.code for f in clash.findings_added] == ["S3"]
-    renamed = example.update(clash.created[0].id, set={"name": "orphan_two"})
+    renamed = update(example, clash.created[0].id, set={"name": "orphan_two"})
     assert [f.code for f in renamed.findings_resolved] == ["S3"]
     assert created.findings_added == ()
 
 
 def test_create_refuses_bad_arguments(example: api.Session) -> None:
     with pytest.raises(api.UsageError, match="snake_case"):
-        example.create("element", {"name": "Not Snake"})
+        create(example, "element", {"name": "Not Snake"})
     with pytest.raises(api.UsageError, match="assigned by pernocta"):
-        example.create("element", {"id": "E-AAAAAAAA", "name": "x"})
+        create(example, "element", {"id": "E-AAAAAAAA", "name": "x"})
     with pytest.raises(api.UsageError, match="no record type"):
-        example.create("domain", {"name": "custom.thing"})
+        create(example, "domain", {"name": "custom.thing"})
     with pytest.raises(api.UsageError, match="never writes pack files"):
-        example.create("element", {"name": "x"}, context="testkit")
+        create(example, "element", {"name": "x"}, context="testkit")
     with pytest.raises(api.UnknownReference):
-        example.create("port", {"element": "nothing.here", "name": "x", "direction": "produces"})
+        create(example, "port", {"element": "nothing.here", "name": "x", "direction": "produces"})
     with pytest.raises(api.UsageError, match="is a port, not element"):
-        example.create("element", {"name": "x", "parent": "quakelog.sync:fetch"})
+        create(example, "element", {"name": "x", "parent": "quakelog.sync:fetch"})
     with pytest.raises(api.UsageError, match="unknown field"):
-        example.create("element", {"name": "x", "colour": "red"})
+        create(example, "element", {"name": "x", "colour": "red"})
 
 
 def test_templates_context(example: api.Session) -> None:
     # A new top-level element of the project's templates goes in a template (ADR 0026 §2).
     with pytest.raises(api.UsageError, match="goes in a template"):
-        example.create("element", {"name": "worker"}, context="custom")
-    created = example.create("element", {"name": "worker"}, context="custom:workers")
+        create(example, "element", {"name": "worker"}, context="custom")
+    created = create(example, "element", {"name": "worker"}, context="custom:workers")
     ref = created.created[0]
     assert (ref.context, ref.path) == ("custom", "workers.worker")
     assert created.files == ("templates/workers/elements.toml",)
     # Anything else goes with its top-level element.
-    child = example.create("element", {"name": "step", "parent": ref.id}, context="custom")
+    child = create(example, "element", {"name": "step", "parent": ref.id}, context="custom")
     assert example.get(f"custom:{child.created[0].id}", depth=0).record["parent"] == ref.id
     assert child.files == ("templates/workers/elements.toml",)
     with pytest.raises(api.UsageError, match="belongs to template workers"):
-        example.create("element", {"name": "s2", "parent": ref.id}, context="custom:call")
+        create(example, "element", {"name": "s2", "parent": ref.id}, context="custom:call")
     with pytest.raises(api.UsageError, match="don't bind to code"):
-        example.create(
-            "element", {"name": "bound", "binds": ["path:src"]}, context="custom:workers"
+        create(
+            example, "element", {"name": "bound", "binds": ["path:src"]}, context="custom:workers"
         )
     with pytest.raises(api.UnknownReference, match="in custom's templates"):
-        example.create("element", {"name": "x", "parent": "custom:E-8JRH24SB"}, "custom")
+        create(example, "element", {"name": "x", "parent": "custom:E-8JRH24SB"}, "custom")
 
 
 def test_template_entries_are_resolved(example: api.Session) -> None:
-    instance = example.create("instance", {"template": "custom:call"}).created[0]
+    instance = create(example, "instance", {"template": "custom:call"}).created[0]
     assert instance.record_type == "instance"
-    image = example.create(
+    image = create(
+        example,
         "element",
         {
             "name": "caller",
@@ -154,8 +159,8 @@ def test_template_entries_are_resolved(example: api.Session) -> None:
 
 
 def test_update(example: api.Session) -> None:
-    result = example.update(
-        "quakelog.sync", set={"lifecycle_status": "implementation"}, unset=["satisfies"]
+    result = update(
+        example, "quakelog.sync", set={"lifecycle_status": "implementation"}, unset=["satisfies"]
     )
     assert result.updated[0].id == "E-4V92381F"
     record = example.get("E-4V92381F", depth=0).record
@@ -164,11 +169,11 @@ def test_update(example: api.Session) -> None:
     # The requirement it satisfied lists it no more (record-format §7.2).
     assert "requirements/R-EY9YGQ5V-fetch-window.md" in result.files
     with pytest.raises(api.UsageError, match="never changes"):
-        example.update("quakelog.sync", set={"id": "E-AAAAAAAA"})
+        update(example, "quakelog.sync", set={"id": "E-AAAAAAAA"})
     with pytest.raises(api.UsageError, match="no field"):
-        example.update("quakelog.sync", unset=["colour"])
+        update(example, "quakelog.sync", unset=["colour"])
     with pytest.raises(api.UsageError, match="both set and unset"):
-        example.update("quakelog.sync", set={"binds": []}, unset=["binds"])
+        update(example, "quakelog.sync", set={"binds": []}, unset=["binds"])
 
 
 def test_remove_takes_ports_and_connections(example: api.Session) -> None:
@@ -176,24 +181,24 @@ def test_remove_takes_ports_and_connections(example: api.Session) -> None:
     fetcher = session.get("quakelog.fetcher")
     ports = {p["ref"]["id"] for p in fetcher.neighbourhood["ports"]}
     with pytest.raises(api.InvalidChange) as refused:
-        session.remove("quakelog")
+        remove(session, "quakelog")
     # What refers to it (its children's `parent`, here) holds it.
     assert refused.value.problems
     assert all("refers to" in p.message for p in refused.value.problems)
     assert refused.value.to_json()["error"]["type"] == "InvalidChange"
     # Views let go: they only show what exists (ADR 0022 §6, rule 3).
-    gone = session.remove("quakelog.fetcher")
+    gone = remove(session, "quakelog.fetcher")
     assert "V-ZGK2HC7T" in {r.id for r in gone.updated}
     assert "E-Z8H0AMQJ" not in session.get("V-ZGK2HC7T", depth=0).record.get("elements", [])
     ports -= {r.id for r in gone.removed}
 
-    leaf = session.create("element", {"name": "leaf", "parent": "quakelog"}).created[0]
-    out = session.create("port", {"element": leaf.id, "name": "out", "direction": "produces"})
-    into = session.create(
-        "port", {"element": "quakelog.sync", "name": "leaf_in", "direction": "consumes"}
+    leaf = create(session, "element", {"name": "leaf", "parent": "quakelog"}).created[0]
+    out = create(session, "port", {"element": leaf.id, "name": "out", "direction": "produces"})
+    into = create(
+        session, "port", {"element": "quakelog.sync", "name": "leaf_in", "direction": "consumes"}
     )
-    link = session.create("connection", {"from": out.created[0].id, "to": into.created[0].id})
-    removed = session.remove(leaf.id)
+    link = create(session, "connection", {"from": out.created[0].id, "to": into.created[0].id})
+    removed = remove(session, leaf.id)
     assert [r.record_type for r in removed.removed] == ["element", "port", "connection"]
     assert removed.removed[2].id == link.created[0].id
     model = ModelStore(session.dir).load().model
@@ -203,7 +208,7 @@ def test_remove_takes_ports_and_connections(example: api.Session) -> None:
 
 def test_removing_a_followed_template_record_is_refused(example: api.Session) -> None:
     with pytest.raises(api.InvalidChange) as refused:
-        example.remove("custom:E-6Q2CA7KX")
+        remove(example, "custom:E-6Q2CA7KX")
     # Its images in the model follow it (ADR 0017), as do the images of its ports.
     held = {p.location.record for p in refused.value.problems}
     assert {"E-4V92381F", "E-C1T3GKQ2"} <= held
@@ -223,7 +228,7 @@ def test_stale_files_are_never_overwritten(
     monkeypatch.setattr(writes, "load_project", meanwhile)
     edited = elements.read_text("utf-8") + "\n"
     with pytest.raises(api.StaleWrite) as stale:
-        example.create("element", {"name": "late"})
+        create(example, "element", {"name": "late"})
     assert stale.value.files == ("model/elements.toml",)
     assert elements.read_text("utf-8") == edited
 
@@ -265,7 +270,7 @@ def testkit(tmp_path: Path) -> api.Session:
         config.read_text("utf-8").replace("[packs]\n", '[packs]\ntestkit = "*"\n'), "utf-8"
     )
     session = api.open_project(tmp_path / "repo", packs)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -280,8 +285,8 @@ def _no_errors(result: api.WriteResult) -> None:
 
 
 def test_an_instance_copied_from_its_template_conforms(testkit: api.Session) -> None:
-    system = testkit.create("element", {"name": "lookup"}).created[0]
-    result = testkit.use_template("testkit:call", parent="lookup", actor=PERSON)
+    system = create(testkit, "element", {"name": "lookup"}).created[0]
+    result = use_template(testkit, "testkit:call", parent="lookup", actor=PERSON)
     types = [r.record_type for r in result.created]
     assert types == ["instance"] + ["element"] * 2 + ["port"] * 4 + ["connection"] * 2 + [
         "invariant"
@@ -305,9 +310,9 @@ def test_an_instance_copied_from_its_template_conforms(testkit: api.Session) -> 
 
 
 def test_an_instance_around_existing_elements(testkit: api.Session) -> None:
-    a = testkit.create("element", {"name": "a", "kinds": {"exact": ["testkit.component"]}})
+    a = create(testkit, "element", {"name": "a", "kinds": {"exact": ["testkit.component"]}})
     a_id = a.created[0].id
-    result = testkit.use_template("testkit:call", assign={"caller": "a"}, actor=PERSON)
+    result = use_template(testkit, "testkit:call", assign={"caller": "a"}, actor=PERSON)
     assert [r.id for r in result.updated] == [a_id]
     instance = result.created[0]
     assert result.created[1].path == "callee"
@@ -317,25 +322,25 @@ def test_an_instance_around_existing_elements(testkit: api.Session) -> None:
     _no_errors(result)
 
     # An assigned port must be where the template's is.
-    out = testkit.create("port", {"element": a_id, "name": "other", "direction": "consumes"})
+    out = create(testkit, "port", {"element": a_id, "name": "other", "direction": "consumes"})
     with pytest.raises(api.UsageError, match="can't image"):
-        testkit.use_template(
-            "testkit:call", assign={"caller": a_id, "caller:call": out.created[0].id}
+        use_template(
+            testkit, "testkit:call", assign={"caller": a_id, "caller:call": out.created[0].id}
         )
 
 
 def test_copies_and_refusals(testkit: api.Session) -> None:
-    copied = testkit.use_template("testkit:feed", copy=True)
+    copied = use_template(testkit, "testkit:feed", copy=True)
     assert copied.created[0].record_type == "element"  # no instance record
     model = ModelStore(testkit.dir).load().model
     assert all(not _record(model, r).templates for r in copied.created)
     assert model.instances == {}
     with pytest.raises(api.UnknownReference, match="testkit's templates: call, feed, import"):
-        testkit.use_template("testkit:nothing")
+        use_template(testkit, "testkit:nothing")
     with pytest.raises(api.UnknownReference):
-        testkit.use_template("E-TKC00001")
+        use_template(testkit, "E-TKC00001")
     with pytest.raises(api.UnknownReference):
-        testkit.use_template("testkit:call", assign={"nobody": "source"})
+        use_template(testkit, "testkit:call", assign={"nobody": "source"})
 
 
 def _record(model: Any, ref: api.Ref) -> Any:

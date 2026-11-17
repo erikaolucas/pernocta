@@ -41,7 +41,7 @@ accepted 2026-11-16): pernocta's slices modelled in two layers, interfaces and o
 record-format revision 17); the outer ring refactored into the
 entry point, the API's registration and dispatch (done: `pernocta.api.operations`, api.md
 §10, and every operation in a slice of
-`pernocta.operations`; their work, text and prompts move next), the two interfaces and the operation slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
+`pernocta.operations`, with its work, text, results and prompts; tests by slice next), the two interfaces and the operation slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).

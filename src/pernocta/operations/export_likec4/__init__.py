@@ -14,7 +14,7 @@ from pernocta.api.errors import UsageError
 from pernocta.api.results import Json, Result
 
 if TYPE_CHECKING:
-    from pernocta.api.results import ExportResult
+    from pernocta.operations.export_likec4.work import ExportResult
 
 FORMAT = "likec4"
 
@@ -59,7 +59,9 @@ def _run(invocation: operations.Invocation, a: operations.Json) -> Result:
     session = invocation.session()
     view: str | None = a.get("view")
     out = Path(a["out"]) if a.get("out") else None
-    first = session.export(FORMAT, view, out)
+    from pernocta.operations.export_likec4 import work
+
+    first = work.export(session, view, out)
     written = _write(first)
     if not a["serve"]:
         return WrittenResult(first.out, written)

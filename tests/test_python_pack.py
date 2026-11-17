@@ -10,11 +10,14 @@ from pathlib import Path
 import pytest
 import tree_sitter
 import tree_sitter_python
-from conftest import REPO
+from conftest import REPO, locked
 
-from pernocta import api, text
+from pernocta import api
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, SourceFile
+from pernocta.operations.authoring.work import create, update
+from pernocta.operations.check import text as check_text
+from pernocta.operations.check.work import check
 from pernocta.packapi.testing import check_pack
 from pernocta.registry.code import load_code
 from pernocta.store.packs import load_pack
@@ -89,7 +92,7 @@ def project(tmp_path: Path) -> api.Session:
     api.init(root)
     _configure(root, 'include = ["src/**/*.py"]\nroots = ["src"]\n')
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -104,7 +107,7 @@ def _configure(root: Path, pack_table: str) -> None:
 
 def _codes(session: api.Session, *codes: str) -> list[tuple[str, str, str]]:
     return [
-        (f.code, str(f.severity), f.message) for f in session.check().findings if f.code in codes
+        (f.code, str(f.severity), f.message) for f in session.load().findings if f.code in codes
     ]
 
 
@@ -112,7 +115,7 @@ def _element(session: api.Session, name: str, *binds: str, status: str | None = 
     fields: dict[str, object] = {"name": name, "binds": list(binds)}
     if status is not None:
         fields["lifecycle_status"] = status
-    return session.create("element", fields, actor=PERSON).created[0].id
+    return create(session, "element", fields, actor=PERSON).created[0].id
 
 
 # ---- the pack on its own
@@ -196,7 +199,7 @@ def test_unmapped_code_is_d4(project: api.Session) -> None:
     assert _codes(project, "D4") == [
         ("D4", "info", "no element binds LIMIT, Stats, FAST: 3 of the 4 top-level definitions here")
     ]
-    findings = [f for f in project.check().findings if f.code == "D4"]
+    findings = [f for f in project.load().findings if f.code == "D4"]
     assert findings[0].location.file == Path("../src/app/store.py")
     assert findings[0].location.line == 6
 
@@ -247,11 +250,11 @@ def test_an_unreadable_file_makes_d1_a_possibility(project: api.Session) -> None
 def test_ties_are_d8(project: api.Session) -> None:
     a = _element(project, "a", "python:app.util")
     b = _element(project, "b", "python:app.util")
-    (tie,) = [f for f in project.check().findings if f.code == "D8"]
+    (tie,) = [f for f in project.load().findings if f.code == "D8"]
     assert str(tie.severity) == "warning" and "python:app.util" in tie.message
     assert {tie.location.record, *(e for e in (a, b) if e in tie.message)} == {a, b}
     # The innermost binding wins, and a symbol beats a path: no tie.
-    project.update(b, set={"binds": ["python:app.util:first"]})
+    update(project, b, set={"binds": ["python:app.util:first"]})
     _element(project, "c", "path:src/app/util.py")
     assert _codes(project, "D8") == []
     # Among globs, the more specific wins; two equally specific ones tie.
@@ -259,7 +262,7 @@ def test_ties_are_d8(project: api.Session) -> None:
     _element(project, "e", "path:data/*.sql")
     assert _codes(project, "D8") == []
     _element(project, "f", "path:data/schema.sql")
-    (tie,) = [f for f in project.check().findings if f.code == "D8"]
+    (tie,) = [f for f in project.load().findings if f.code == "D8"]
     assert "data/schema.sql" in tie.message
     assert a not in tie.message and tie.location.record != a
 
@@ -299,7 +302,7 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
     _element(project, "planned", "python:app.store:Later", status="design")
     previous = grammars.use(grammars.Preloaded({}))
     try:
-        found = [f for f in project.check().findings if f.code in ("D1", "D4", "D9", "K15")]
+        found = [f for f in project.load().findings if f.code in ("D1", "D4", "D9", "K15")]
     finally:
         grammars.use(previous)
     # Not even a planned element's binding can be checked without its pack working.
@@ -320,8 +323,8 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
         "utf-8",
     )
     session = api.open_project(project.dir, packs)
-    session.lock(PERSON)
-    codes = sorted(f.code for f in session.check().findings if f.code in ("D9", "K11"))
+    locked(session)
+    codes = sorted(f.code for f in session.load().findings if f.code in ("D9", "K11"))
     assert codes == ["D9", "D9", "K11"]
 
 
@@ -329,11 +332,11 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
 
 
 def test_stats(project: api.Session) -> None:
-    empty = project.check(stats=True).stats
+    empty = check(project, stats=True).stats
     assert empty is not None
     assert (empty.total, empty.elements, empty.unmapped, empty.bound_lines) == (0, 0, 2, 0)
     assert empty.per_thousand is None
-    assert project.check().stats is None
+    assert check(project).stats is None
 
     app = _element(project, "app")
     for name, binds in (
@@ -345,16 +348,17 @@ def test_stats(project: api.Session) -> None:
         ("gone", ["python:app.store:Gone"]),
     ):
         fields = {"name": name, "parent": app, "binds": binds, "lifecycle_status": "design"}
-        project.create("element", fields, actor=PERSON)
-    project.create("kind", {"name": "custom.system", "attrs": {"external": {"type": "any"}}})
-    project.create(
+        create(project, "element", fields, actor=PERSON)
+    create(project, "kind", {"name": "custom.system", "attrs": {"external": {"type": "any"}}})
+    create(
+        project,
         "element",
         {"name": "user", "kinds": {"exact": ["custom.system"]}, "attrs": {"external": True}},
     )
-    project.create("port", {"element": "app.util", "name": "out", "direction": "produces"})
-    project.create("element", {"name": "worker"}, context="custom:workers")
+    create(project, "port", {"element": "app.util", "name": "out", "direction": "produces"})
+    create(project, "element", {"name": "worker"}, context="custom:workers")
 
-    found = project.check(["app.util"], stats=True)
+    found = check(project, ["app.util"], stats=True)
     assert found.findings == ()  # stats are the whole project's, whatever the scope
     stats = found.stats
     assert stats is not None
@@ -364,7 +368,7 @@ def test_stats(project: api.Session) -> None:
     assert stats.bound_lines == 13 + 6 + 1
     assert stats.per_thousand == 550.0  # 11 records for 20 lines
     assert found.to_json()["stats"]["per_thousand_lines"] == 550.0
-    assert text.stats_lines(stats) == [
+    assert check_text.stats_lines(stats) == [
         "records: 11 (8 elements, 1 port, 1 kind, 1 template record)",
         "elements: 8, 4 bound, 2 planned, 1 external",
         "unmapped: 1 file",

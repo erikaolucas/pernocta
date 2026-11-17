@@ -48,6 +48,7 @@ from pernocta import text
 from pernocta.api.errors import PernoctaError
 from pernocta.api.results import ChangesResult, Result
 from pernocta.api.session import Session
+from pernocta.mcpserver import resources
 from pernocta.mcpserver.prompts import PROMPTS, PROMPTS_BY_NAME
 from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
 
@@ -237,7 +238,7 @@ class PernoctaServer:
     async def _content(self, uri: str) -> str | None:
         """A resource's text, or None when it can't be read (gone, or no project)."""
         try:
-            return (await self.work(self.session.read_resource, uri)).text
+            return (await self.work(resources.read, self.session, uri)).text
         except PernoctaError:
             return None
 
@@ -399,7 +400,7 @@ class PernoctaServer:
     ) -> types.ReadResourceResult:
         self._client(ctx)
         try:
-            found = await self.work(self.session.read_resource, params.uri)
+            found = await self.work(resources.read, self.session, params.uri)
         except PernoctaError as error:
             raise MCPError(types.INVALID_PARAMS, _error_text(error), error.to_json()) from error
         return types.ReadResourceResult(

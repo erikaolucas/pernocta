@@ -34,7 +34,7 @@
 from pernocta import api
 
 session = api.open_project(start=Path.cwd(), packs_dir=None)
-result = session.check()
+result = session.get("quakelog.sync")
 print(result.to_json())
 ```
 
@@ -82,33 +82,38 @@ Records in results are referred to the same way, by a **reference object**:
 
 ## 4. Operations
 
-| Operation | Writes | Result | CLI | MCP |
-|---|---|---|---|---|
-| `init(dir, name="project", actor)` | yes | `InitResult` | `init` | (none: a project is set up by a person) |
-| `Session.check(refs=(), select=(), ignore=(), stats=False)` | no | `CheckResult` | `check` | tool `check` |
-| `Session.get(ref, depth=1)` | no | `GetResult` | `show` | tool `get`; resources (§5) |
-| `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | no | `ListResult` | (later) | tool `list`; resource lists |
-| `Session.resolve(ref)` | no | `Ref` | (inside every command) | (inside every tool) |
-| `Session.format(check_only=False, actor)` | unless `check_only` | `FormatResult` | `format` | (none) |
-| `Session.lock(actor)` | yes | `LockResult` | `pack lock` | (none) |
-| `Session.packs()` | no | `PacksResult` | `pack list` | (later) |
-| `install_pack(source, packs_dir=None, force=False)` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
-| `Session.fetch()` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
-| `Session.read_resource(uri)` | no | `ResourceResult` | (none) | `resources/read` |
-| `Session.context_for_change(ref, limit=30000)` | no | `ContextResult` | `context` | tool `context_for_change` |
-| `Session.export(format, view=None, out=None)` | no: the CLI writes the files | `ExportResult` | `export` | (none yet) |
-| `Session.refresh()`, `Session.revision()` | no | `RevisionResult` | (none) | resource updates (§8) |
-| `Session.changes(since)` | no | `ChangesResult` | (none) | (with the MCP server) |
-| `Session.watch(stop=None, step_ms=100)` | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
-| `Session.new_requirement(title, kind, parent=None, actor)` | yes | `NewRequirementResult` | `req new` | tool `write_requirement` (phase 2) |
-| `Session.create(record_type, fields, context="model", actor)` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add` | tool `write_element` (phase 2) |
-| `Session.update(ref, set={}, unset=(), actor)` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit` | tool `write_element` (phase 2) |
-| `Session.remove(ref, actor)` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove_element` (phase 2) |
-| `Session.use_template(template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | yes | `WriteResult` | `template use` | tool `use_template` (phase 2) |
+Each operation is a function of a session, in the slice of `pernocta.operations` that owns
+it (§10, ADR 0034): `check(session, refs=(), …)` is `pernocta.operations.check.work.check`.
+What several slices or the interfaces share stays in the core API, on `Session` or in
+`pernocta.api.reading`: loading, revisions, resolving references, reading records, and the
+write transaction (`pernocta.api.writes.commit`).
 
-Operations move into slices that register themselves (§10, ADR 0034); `format` is the
-first. A registered operation is offered on the interfaces it registers for, whatever this
-table says.
+| Operation | Where | Writes | Result | CLI | MCP |
+|---|---|---|---|---|---|
+| `init(dir, name="project", actor)` | core (`init` and `mcp register` create projects) | yes | `InitResult` | `init` | (none: a project is set up by a person) |
+| `Session.resolve(ref)` | core | no | `Ref` | (inside every command) | (inside every tool) |
+| `Session.get(ref, depth=1)` | core: `reading.get` | no | `GetResult` | `show` | tool `get`; resources (§5) |
+| `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | core: `reading.list_records` | no | `ListResult` | (later) | tool `list`; resource lists |
+| `Session.refresh()`, `Session.revision()` | core | no | `RevisionResult` | (none) | resource updates (§8) |
+| `Session.changes(since)` | core | no | `ChangesResult` | (none) | (with the MCP server) |
+| `Session.watch(stop=None, step_ms=100)` | core | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
+| `check(session, refs=(), select=(), ignore=(), stats=False)` | `check` | no | `CheckResult` | `check` | tool `check`; prompt `review_drift` |
+| `context_for_change(session, ref, limit=30000)` | `context` | no | `ContextResult` | `context` | tool `context_for_change`; prompt `scope_change` |
+| `format(session, check_only=False, actor)` | `format` | unless `check_only` | `FormatResult` | `format` | (none) |
+| `lock(session, actor)` | `packs` | yes | `LockResult` | `pack lock` | (none) |
+| `packs(session)` | `packs` | no | `PacksResult` | `pack list` | (later) |
+| `install_pack(source, packs_dir=None, force=False)` | `packs` | the packs directory only | `InstallResult` | `pack install` | (none: installing a pack is a person's trust decision) |
+| `fetch(session)` | `packs` | the grammar cache only | `FetchResult` | `pack fetch` | (none: fetching is a person's step) |
+| `export(session, view=None, out=None)` | `export_likec4` | no: the slice writes the files | `ExportResult` | `export likec4` | (none yet) |
+| `new_requirement(session, title, kind, parent=None, actor)` | `new_requirement` | yes | `NewRequirementResult` | `req new` | tool `new_requirement` |
+| `create(session, record_type, fields, context="model", actor, view=None)` | `authoring` | yes | `WriteResult` | `element add`, `port add`, `link`, `invariant add`, `view add` | tool `create` |
+| `update(session, ref, set={}, unset=(), actor)` | `authoring` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit`, `view edit` | tool `update` |
+| `remove(session, ref, actor)` | `authoring` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove` |
+| `use_template(session, template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | `authoring` | yes | `WriteResult` | `template use` | tool `use_template` |
+| `read(session, uri, media_type=None)` | the MCP server (`pernocta.mcpserver.resources`) | no | `ResourceResult` | (none) | `resources/read` |
+
+A registered operation is offered on the interfaces it registers for, whatever this table
+says.
 
 Operations planned for later versions, so that today's shapes leave room for them:
 `search` (with the index), `trace` (with requirements), several changes applied as one
@@ -717,6 +722,20 @@ or tool are refused.
 | `terminal` | For the command line, if it presents the operation: its command's words, its help, its exit code from the result and the arguments, whether its text's first line is a headline (bold), and the help of the group its words name |
 | `agent` | For the MCP server, if it presents it: the tool's name, title, description, and whether it is read-only or destructive |
 
+**Prompts** are registered the same way, in a module-level `PROMPTS` of `Prompt`s: a name,
+a title, a description, text `Argument`s, and `render(session, arguments, finding, here)`,
+the message. `prompts()` collects them; only the MCP server presents them. `check`
+registers `review_drift`, and `context` registers `scope_change`.
+
+**What a slice owns:** its operations' work (a `work` module, functions of a session), their
+text (a `text` module), the results and schemas only it returns, and its prompts. A slice
+registers cheaply: its package's `__init__` imports only `pernocta.api.operations` and
+`pernocta.api.schemas`, and imports its work when it runs. What two slices, or a slice and
+an interface, share is the core API's: `get` and `list`, which the MCP resources read
+through; `init`, which `mcp register` calls too; scope and code locations, which `check`
+and `context` both use; the write transaction; and `CheckResult`, which the findings
+resource returns. No module outside a slice names it.
+
 `Operation.call(invocation, arguments)` checks the arguments (unknown ones, missing
 required ones, each value's check) and runs the operation; both interfaces dispatch
 through it.
@@ -736,5 +755,5 @@ concern, not the operation's.
 **One slice may register for each interface separately** where their shapes differ:
 `authoring` registers a command for each sort of change for the command line (`element
 add`, `link`, …) and four tools in the records' own shape for the MCP server (`create`,
-`update`, `remove`, `use_template`), all writing through the session. Neither interface has
-an operation of its own.
+`update`, `remove`, `use_template`), all writing through the slice's work. Neither interface
+has an operation of its own.

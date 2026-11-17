@@ -13,7 +13,9 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from pernocta import api
+from pernocta.api.errors import PernoctaError
+from pernocta.api.session import Session
+from pernocta.operations.export_likec4 import likec4, work
 
 ENV = "PERNOCTA_LIKEC4"  # the command that runs LikeC4, if not `likec4` or npx
 
@@ -30,19 +32,19 @@ def likec4_command() -> list[str]:
     if found := shutil.which("likec4"):
         return [found]
     if npx := shutil.which("npx"):
-        return [npx, "--yes", f"likec4@{api.LIKEC4_VERSION}"]
+        return [npx, "--yes", f"likec4@{likec4.VERSION}"]
     raise NoLikeC4(
-        f"LikeC4 needs Node.js: install it (npx then fetches likec4@{api.LIKEC4_VERSION}), "
+        f"LikeC4 needs Node.js: install it (npx then fetches likec4@{likec4.VERSION}), "
         f"or install LikeC4 and put it on the PATH, or name its command in {ENV}"
     )
 
 
 def serve(
-    session: api.Session,
-    first: api.ExportResult,
+    session: Session,
+    first: work.ExportResult,
     view: str | None,
     port: int | None,
-    write: Callable[[api.ExportResult], None],
+    write: Callable[[work.ExportResult], None],
     warn: Callable[[str], None],
     stop: threading.Event | None = None,
 ) -> int:
@@ -68,8 +70,8 @@ def serve(
     try:
         for _ in session.watch(stop):
             try:
-                write(session.export(first.format, view, first.out))
-            except api.PernoctaError as error:
+                write(work.export(session, view, first.out))
+            except PernoctaError as error:
                 warn(f"not exported: {error}")  # the model may be mid-edit; keep serving
     except KeyboardInterrupt:
         pass

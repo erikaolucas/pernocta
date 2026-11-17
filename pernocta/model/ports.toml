@@ -101,14 +101,6 @@ type = { exact = "custom.tool_call" }
 description = "Tool calls, prompt requests and resource reads, over stdio."
 
 [[port]]
-id = "P-3T8ZBG7P"
-element = "E-32H30HVF"
-name = "requires"
-direction = "produces"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-
-[[port]]
 id = "P-3YPSZZ72"
 element = "E-XA0N89J3"
 name = "helpers"
@@ -532,14 +524,6 @@ id = "P-M0B6WKDA"
 element = "E-6EK4W2TA"
 name = "requires"
 direction = "produces"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-
-[[port]]
-id = "P-MWJVDBFA"
-element = "E-32H30HVF"
-name = "provides"
-direction = "consumes"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 

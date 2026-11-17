@@ -32,19 +32,30 @@ CONTEXT_WRITE = Param(
 
 
 def _create(i: _I, a: _A) -> Result:
-    return i.session().create(a["record_type"], a["fields"], a["context"], i.actor, a.get("view"))
+    from pernocta.operations.authoring import work
+
+    return work.create(
+        i.session(), a["record_type"], a["fields"], a["context"], i.actor, a.get("view")
+    )
 
 
 def _update(i: _I, a: _A) -> Result:
-    return i.session().update(a["ref"], a.get("set", {}), a.get("unset", ()), i.actor)
+    from pernocta.operations.authoring import work
+
+    return work.update(i.session(), a["ref"], a.get("set", {}), a.get("unset", ()), i.actor)
 
 
 def _remove(i: _I, a: _A) -> Result:
-    return i.session().remove(a["ref"], i.actor)
+    from pernocta.operations.authoring import work
+
+    return work.remove(i.session(), a["ref"], i.actor)
 
 
 def _use_template(i: _I, a: _A) -> Result:
-    return i.session().use_template(
+    from pernocta.operations.authoring import work
+
+    return work.use_template(
+        i.session(),
         a["template"],
         a.get("parent"),
         a.get("assign", {}),

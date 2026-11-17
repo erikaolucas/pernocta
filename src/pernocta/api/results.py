@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field
-from pathlib import Path
+from dataclasses import dataclass
 from typing import Any
 
 from pernocta.api.version import API_VERSION
 from pernocta.check.stats import Stats
 from pernocta.problems import Finding, Location, Problem
-from pernocta.registry.lock import Locked
 
 type Json = dict[str, Any]
 
@@ -277,179 +275,6 @@ class WriteResult(Result):
         if self.findings_resolved:
             lines.append(f"findings resolved: {counted(counts(self.findings_resolved))}")
         return "\n".join(lines)
-
-
-@dataclass(frozen=True)
-class ContextResult(Result):
-    """What an agent needs before a change (api.md §4.16): for each element, its record,
-    requirements as links, invariants in words, findings, ports, neighbours, code,
-    templates and children, within `limit` characters of JSON, and what was left out."""
-
-    ref: Ref
-    limit: int
-    size: int
-    requirement: Json | None  # for a requirement: it, its parent and children, as links
-    elements: tuple[Json, ...]
-    omitted: tuple[Json, ...]
-
-    def body(self) -> Json:
-        return {
-            "ref": self.ref.object(),
-            "limit": self.limit,
-            "size": self.size,
-            "requirement": self.requirement,
-            "elements": list(self.elements),
-            "omitted": list(self.omitted),
-        }
-
-    def summary(self) -> str:
-        cut = f", {len(self.omitted)} parts omitted" if self.omitted else ""
-        count = len(self.elements)
-        return f"context for {self.ref.summary()}: {count} element{'s' * (count != 1)}{cut}"
-
-
-@dataclass(frozen=True)
-class NewRequirementResult(Result):
-    id: str
-    file: str  # relative to the pernocta/ directory
-
-    def body(self) -> Json:
-        return {"id": self.id, "file": self.file}
-
-    def summary(self) -> str:
-        return f"created requirement {self.id}: {self.file}"
-
-
-@dataclass(frozen=True)
-class FormatResult(Result):
-    rewritten: tuple[str, ...]  # relative to the pernocta/ directory
-    canonical: bool  # whether every file already was
-    checked_only: bool = False
-
-    def body(self) -> Json:
-        return {"rewritten": list(self.rewritten), "canonical": self.canonical}
-
-    def summary(self) -> str:
-        if self.canonical:
-            return "every file is canonical"
-        verb = "would rewrite" if self.checked_only else "rewrote"
-        return f"{verb} " + ", ".join(self.rewritten)
-
-
-@dataclass(frozen=True)
-class ExportResult(Result):
-    """An export's files (ADR 0027), to be written under `out`; nothing is written yet."""
-
-    format: str
-    out: Path
-    files: dict[str, str]  # path relative to `out` → text
-
-    def body(self) -> Json:
-        return {"format": self.format, "out": str(self.out), "files": dict(self.files)}
-
-    def summary(self) -> str:
-        return f"{self.format}: " + ", ".join(str(self.out / f) for f in sorted(self.files))
-
-
-@dataclass(frozen=True)
-class LockResult(Result):
-    changed: bool
-    locked: tuple[Locked, ...]
-    findings: tuple[Finding, ...] = ()
-
-    def body(self) -> Json:
-        return {
-            "changed": self.changed,
-            "locked": [{"id": e.id, "version": e.version, "hash": e.hash} for e in self.locked],
-            "findings": [finding_json(f) for f in self.findings],
-        }
-
-    def summary(self) -> str:
-        pinned = ", ".join(f"{e.id} {e.version}" for e in self.locked) or "no packs"
-        return f"{'locked' if self.changed else 'lock unchanged'}: {pinned}"
-
-    @property
-    def failed(self) -> bool:
-        return any(str(f.severity) == "error" for f in self.findings)
-
-
-@dataclass(frozen=True)
-class PackStatus:
-    id: str
-    range: str | None  # None for a pack only another pack requires
-    locked: str | None
-    installed: tuple[str, ...]  # newest first
-    current: bool
-
-    def to_json(self) -> Json:
-        return {
-            "id": self.id,
-            "range": self.range,
-            "locked": self.locked,
-            "installed": list(self.installed),
-            "current": self.current,
-        }
-
-
-@dataclass(frozen=True)
-class PacksResult(Result):
-    packs: tuple[PackStatus, ...] = field(default_factory=tuple[PackStatus, ...])
-
-    def body(self) -> Json:
-        return {"packs": [p.to_json() for p in self.packs]}
-
-    def summary(self) -> str:
-        stale = [p.id for p in self.packs if not p.current]
-        status = f"; not current: {', '.join(stale)}" if stale else ""
-        return f"{len(self.packs)} packs{status}"
-
-
-@dataclass(frozen=True)
-class InstallResult(Result):
-    """A pack installed into the packs directory (api.md §4.12)."""
-
-    id: str
-    version: str
-    path: Path
-    replaced: bool  # a different pack with the same version was there (`force`)
-    already: bool  # the same pack was there already: nothing was written
-    hash: str
-
-    def body(self) -> Json:
-        return {
-            "id": self.id,
-            "version": self.version,
-            "path": str(self.path),
-            "replaced": self.replaced,
-            "already": self.already,
-            "hash": self.hash,
-        }
-
-    def summary(self) -> str:
-        state = (
-            "already installed" if self.already else "replaced" if self.replaced else "installed"
-        )
-        return f"{state} {self.id} {self.version} in {self.path}"
-
-
-@dataclass(frozen=True)
-class FetchResult(Result):
-    """Grammars the project's packs read (api.md §4.11)."""
-
-    fetched: tuple[str, ...]  # downloaded by this call
-    present: tuple[str, ...]  # fetched already
-    source: str  # where grammars come from, with its version
-
-    def body(self) -> Json:
-        return {"fetched": list(self.fetched), "present": list(self.present), "source": self.source}
-
-    def summary(self) -> str:
-        if not self.fetched and not self.present:
-            return "no pack reads a grammar"
-        parts = [f"fetched {', '.join(self.fetched)}"] if self.fetched else []
-        if self.present:
-            parts.append(f"already fetched {', '.join(self.present)}")
-        return "; ".join(parts)
 
 
 @dataclass(frozen=True)

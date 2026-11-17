@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
+from pernocta.mcpserver.resources import read as read_resource
+from pernocta.operations.authoring.work import create, remove, update
 
 PACKS = REPO / "tests" / "packs" / "quakelog"
 PERSON = api.Actor("person", "tester")
@@ -23,7 +25,7 @@ ICON = (
 def session(tmp_path: Path) -> api.Session:
     copy_example(tmp_path / "repo")
     session = api.open_project(tmp_path / "repo", PACKS)
-    session.lock(PERSON)
+    locked(session)
     return session
 
 
@@ -100,68 +102,70 @@ def test_list(session: api.Session) -> None:
 
 
 def test_resources_and_icons(session: api.Session) -> None:
-    kind = json.loads(session.read_resource("pernocta://kind/c4.component").text)
+    kind = json.loads(read_resource(session, "pernocta://kind/c4.component").text)
     assert kind["ref"]["id"] == "c4.component"
-    assert json.loads(session.read_resource("pernocta://type/any").text)["record"]["name"] == "any"
+    assert json.loads(read_resource(session, "pernocta://type/any").text)["record"]["name"] == "any"
     with pytest.raises(api.UnknownReference, match="no icon"):
-        session.read_resource("pernocta://icon/c4.component")
+        read_resource(session, "pernocta://icon/c4.component")
     icons = session.dir / "icons"
     icons.mkdir()
     (icons / "cache.svg").write_text(ICON, "utf-8")
-    session.create(
+    create(
+        session,
         "kind",
         {"name": "custom.cache", "applies_to": ["element"], "icon": "pernocta/icons/cache.svg"},
         actor=PERSON,
     )
-    session.create(
+    create(
+        session,
         "kind",
         {"name": "custom.fast_cache", "applies_to": ["element"], "refines": ["custom.cache"]},
         actor=PERSON,
     )
-    icon = session.read_resource("pernocta://icon/custom.fast_cache")
+    icon = read_resource(session, "pernocta://icon/custom.fast_cache")
     assert (icon.mime_type, icon.text) == ("image/svg+xml", ICON)
     hood = session.get("kind:custom.fast_cache").neighbourhood
     assert hood["icon"]["from"]["id"] == "custom.cache"
     (icons / "cache.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
     with pytest.raises(api.UnknownReference, match="isn't usable"):
-        session.read_resource("pernocta://icon/custom.cache")
+        read_resource(session, "pernocta://icon/custom.cache")
 
 
 def test_writing_kinds_and_types(session: api.Session) -> None:
-    created = session.create("type", {"name": "custom.event", "refines": ["messaging.request"]})
+    created = create(session, "type", {"name": "custom.event", "refines": ["messaging.request"]})
     assert created.created[0].record_type == "type"
     assert created.files == ("model/types.toml",)
-    updated = session.update("type:custom.event", set={"refines": ["any"]})
+    updated = update(session, "type:custom.event", set={"refines": ["any"]})
     assert updated.updated[0].id == "custom.event"
-    session.update(
-        "P-QK3RZN04", set={"type": {"may": "custom.event"}}, actor=PERSON
+    update(
+        session, "P-QK3RZN04", set={"type": {"may": "custom.event"}}, actor=PERSON
     )  # a port now uses it
     with pytest.raises(api.InvalidChange) as refused:
-        session.remove("type:custom.event")
+        remove(session, "type:custom.event")
     assert refused.value.problems[0].location.record == "P-QK3RZN04"
-    session.update("P-QK3RZN04", set={"type": {"may": "messaging.request"}}, actor=PERSON)
-    assert session.remove("type:custom.event").removed[0].id == "custom.event"
+    update(session, "P-QK3RZN04", set={"type": {"may": "messaging.request"}}, actor=PERSON)
+    assert remove(session, "type:custom.event").removed[0].id == "custom.event"
     assert "type:custom.event" not in {f"type:{t['id']}" for t in session.list("type").items}
 
     with pytest.raises(api.UsageError, match="named `custom"):
-        session.create("kind", {"name": "c4.thing"})
+        create(session, "kind", {"name": "c4.thing"})
     with pytest.raises(api.UsageError, match="already"):
-        session.create("kind", {"name": "custom.repository"})
+        create(session, "kind", {"name": "custom.repository"})
     with pytest.raises(api.UsageError, match="pack c4's"):
-        session.update("kind:c4.component", set={"description": "x"})
+        update(session, "kind:c4.component", set={"description": "x"})
     with pytest.raises(api.UsageError, match="the core's"):
-        session.remove("kind:unit")
+        remove(session, "kind:unit")
     with pytest.raises(api.UsageError, match="never changes"):
-        session.update("kind:custom.repository", set={"name": "custom.store"})
+        update(session, "kind:custom.repository", set={"name": "custom.store"})
     with pytest.raises(api.UsageError, match="never writes"):
-        session.update("domain:python", set={"description": "x"})
+        update(session, "domain:python", set={"description": "x"})
     with pytest.raises(api.UsageError, match="template context"):
-        session.create("kind", {"name": "custom.x"}, context="custom")
+        create(session, "kind", {"name": "custom.x"}, context="custom")
 
 
 def test_revisions_list_kinds(session: api.Session) -> None:
     session.revision()
-    session.create("kind", {"name": "custom.queue", "applies_to": ["element"]})
+    create(session, "kind", {"name": "custom.queue", "applies_to": ["element"]})
     revision = session.revision()
     assert [(r.id, r.record_type, r.context) for r in revision.added] == [
         ("custom.queue", "kind", "registry")

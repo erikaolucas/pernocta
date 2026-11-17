@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from conftest import REPO, copy_example
+from conftest import REPO, copy_example, locked
 
 from pernocta import api
 from pernocta.code.index import matching_files
@@ -63,12 +63,12 @@ def test_a_changed_gitignore_is_a_new_load(tmp_path: Path) -> None:
     copy_example(root)
     _git(root, "init", "-q")
     session = api.open_project(root, PACKS)
-    session.lock(PERSON)
-    before = session._load()  # pyright: ignore[reportPrivateUsage]
+    locked(session)
+    before = session.load()  # pyright: ignore[reportPrivateUsage]
     assert before.code is not None
     assert "src/quakelog/store.py" in {f for files in before.code.files.values() for f in files}
     (root / ".gitignore").write_text("src/quakelog/store.py\n")
-    after = session._load()  # pyright: ignore[reportPrivateUsage]
+    after = session.load()  # pyright: ignore[reportPrivateUsage]
     assert after is not before
     code = after.code
     assert code is not None

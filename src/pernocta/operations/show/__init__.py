@@ -1,16 +1,17 @@
 """Reading records (api.md §4.3, §4.4): `pernocta show` and the MCP tool `get`, one record and
-its neighbourhood; the MCP tool `list`, records of a type a page at a time."""
+its neighbourhood; the MCP tool `list`, records of a type a page at a time. The reading is
+the core API's (`pernocta.api.reading`), since the MCP server's resources read the same way;
+this slice offers it as commands and tools, with its text."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from pernocta import text
 from pernocta.api import operations, schemas
 from pernocta.api.names import NAME_TYPES
+from pernocta.api.reading import SPECS
 from pernocta.api.results import GetResult, ListResult
-from pernocta.api.session import SPECS
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
@@ -25,6 +26,8 @@ def _get(invocation: operations.Invocation, a: operations.Json) -> Result:
 def _get_lines(
     result: Result, finding: operations.FindingLine, pernocta_dir: Path, here: Path
 ) -> list[str]:
+    from pernocta.operations.show import text
+
     return text.get_lines(cast(GetResult, result), finding)
 
 
@@ -36,6 +39,8 @@ def _list(invocation: operations.Invocation, a: operations.Json) -> Result:
 def _list_lines(
     result: Result, _: operations.FindingLine, pernocta_dir: Path, here: Path
 ) -> list[str]:
+    from pernocta.operations.show import text
+
     return text.list_lines(cast(ListResult, result))
 
 

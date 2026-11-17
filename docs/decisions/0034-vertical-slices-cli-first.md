@@ -444,13 +444,8 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   - The order of the MCP tools is the operations' names in order, which nothing relied
     on.
   - A write's text says "no change" when it changed nothing.
-- **Not yet moved:**
-  - **The operations' work** is still `Session`'s.
-  - **Their renderers** are still `pernocta.text`'s, which the MCP prompts use too.
-  - **The prompts and resources** are still the MCP server's.
-
-  Moving those is the next part. A slice then owns its work, its text and its prompts,
-  and `Session` keeps loading, caching, revisions, resolution and write transactions.
+- **Not yet moved:** the operations' work, their text and the MCP prompts. The fourth part
+  moved them.
 - **The deletion test, on `export_likec4`:** with its directory gone, `export` disappears
   from the command line and 473 of the other tests pass. The one that fails checks that the
   committed API schema file is current. That file is generated from every registered
@@ -466,3 +461,55 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   `test_cli_authoring` locks packs with `pack lock` to make its fixture. Deleting `packs`
   would fail tests that aren't `packs`'s. Test layout by slice (§4) needs fixtures that
   call the session, not another slice's command.
+
+**Step 4, fourth part (2026-11-17):** each slice owns its work, text and prompts.
+
+- **The rule for what stays in the core:** what two slices share, or a slice and an
+  interface, is the core API's; everything else is the slice's. So:
+  - **`get` and `list` stay,** in `pernocta.api.reading` with resolution, scope and code
+    locations, because the MCP server's resources read through them.
+  - **`init` stays,** because `mcp register` creates a project too.
+  - **The write transaction stays** (`pernocta.api.writes.commit`): authoring's writes
+    use it, and `status`, `diff` and `apply` will.
+  - **`CheckResult` stays,** since the findings resource returns it.
+- **What moved:**
+  - **Work:** each slice has a `work` module, functions of a session with the signatures
+    the `Session` methods had (`check(session, refs, …)`).
+  - **Text:** `text` modules. `pernocta.text` keeps findings and references as they read,
+    65 lines from 321.
+  - **Results and schemas** only one slice returns.
+  - **The LikeC4 exporter itself,** which only `export_likec4` used. `core.export` is gone
+    from the model, its five `requires` edges now the slice's.
+  - **The prompts:** `check` registers `review_drift` and `context` registers
+    `scope_change`, in a module-level `PROMPTS`, which `prompts()` collects as
+    `registered()` collects operations. `mcpserver/prompts.py` is 19 lines.
+  - **Resources** are the MCP server's (`mcpserver/resources.py`), reading through the core.
+- **`Session` is 211 lines, from 987.** It loads, keeps revisions, watches, and offers
+  `resolve`, `get` and `list`.
+- **Divergence from §4:** §4 says the MCP server reads resources through `show`'s
+  operation. The resources read the core API instead, so they don't depend on a slice, and
+  deleting `show` removes the `show` command and the `get` and `list` tools, not the
+  resources. Reading through `show` would make deleting it remove the resources too, which
+  is the alternative if resources are a feature of their own.
+- **The deletion test, on every slice:** with any one slice's directory gone, `src` still
+  type-checks, and the command line and the MCP server start without its commands, tools
+  and prompts. No module outside a slice names it, and registering imports no slice's work.
+- **Slices use the kernel directly:** 8 of the 11 import kernel packages (`store`, `model`,
+  `authoring`, `registry`, `check`), as §6 allows. The model declares only their
+  `requires` on `core.api`, and `export_likec4`'s five on the kernel. Step 6's extracted
+  imports will report the rest as D2.
+- **The tests still cross slices:**
+  - **Locking packs:** fixtures lock packs through the core (`conftest.locked`), not
+    `pack lock`.
+  - **Findings:** tests of the kernel and the Python pack read `session.load().findings`,
+    not `check`; only the `--stats` tests use `check`.
+  - **Authoring as fixture:** authoring is still the fixture for nine other test files,
+    which build their state with `create` and `update`. A writer for fixtures in the core,
+    or fixture files, would end that.
+  - **Layout:** the tests aren't yet laid out by slice (§4's `tests/operations/<slice>/`).
+- **Small changes:**
+  - Prompts are listed in name order, as tools are.
+  - `export` takes no format, since its slice is LikeC4's.
+  - `pernocta.api` no longer exports the moved results, `install_pack` or
+    `LIKEC4_VERSION`.
+
