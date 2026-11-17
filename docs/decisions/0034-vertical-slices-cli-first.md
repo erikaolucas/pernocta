@@ -631,3 +631,23 @@ findings resource, which `check` now registers itself.
   §4 says is broken as a step of its own.
 - **Next (5b-ii):** scope, bindings, requirement coverage and invariants, which need each
   state's code.
+
+**Step 5, third part (2026-11-17):** the comparison's code parts (ADR 0029 §2 complete).
+
+- **A state is a project with its code read** (`pernocta.api.states`): a digest of every
+  piece of code its bindings name, a `path:` binding's files whole and a symbol binding's
+  definitions as their text, and of every file a language pack includes.
+  `Session.state(rev)` reads it while that state's files are the ones read, inside
+  `Session.at` for a revision, so the comparison itself reads nothing.
+- **Changed files come from digests, not from git,** unlike the plan agreed for this part:
+  the code is read for the digests anyway, the answer is the same, and it holds for any
+  two states, a proposal's included, which git can't see.
+- **Scope** lists elements whose bound code changed, by the files it changed in; code
+  outside a bound definition doesn't count, and where an element's bindings changed, only
+  code both sides name does. Changed included files no binding names are `unmapped`.
+- **Bindings, requirements and invariants:** bindings that start or stop resolving or name
+  other code; requirements whose satisfiers or sections changed; invariants whose status
+  changed or whose kind's graph gained or lost an edge.
+- **On this repository,** `HEAD` against a working tree with this part's changes: the
+  working tree's state in 0.58 s, `HEAD`'s in 0.19 s, reusing the working tree's parses;
+  `core.api` in scope in four files, and its `path:` binding naming one file more.

@@ -545,10 +545,14 @@ look, it starts a **revision**:
 
 #### 4.13.1 Two states compared
 
-`pernocta.api.compare.compare(base, head)` compares two states of a project (ADR 0029 §2):
-each a loaded project (`Session.load()`, or a `Snapshot`'s from `Session.at`), or `None`
-for a state without the project, as at a commit from before it existed. It is the core's,
-since `status`, `diff`, revisions and writes all use it; it is not an operation of its own.
+`pernocta.api.compare.compare(base, head)` compares two states of a project (ADR 0029 §2).
+A **state** (`pernocta.api.states.State`) is a loaded project, or none, as at a commit from
+before the project existed, with its code: a digest of each piece of code its bindings name
+(a `path:` binding's files whole, a symbol binding's definitions as their text) and of each
+file a language pack includes. **`Session.state(rev=None)`** gives one, for the working
+tree or a git revision, reading the code while that state's files are the ones read; a
+state is plain data afterwards. The comparison is the core's, since `status`, `diff`,
+revisions and writes all use it; it is not an operation of its own, and reads nothing.
 Its JSON, everything sorted by ID within each record type:
 
 ```json
@@ -562,7 +566,14 @@ Its JSON, everything sorted by ID within each record type:
   "lifecycle": [{"ref": {}, "before": "proposed", "after": "implementation"}],
   "findings": {"added": [], "resolved": []},
   "coupling": {"before": {}, "after": {}, "edges_added": [{"connection": {}, "from": {}, "to": {}, "pairs": 30}],
-               "edges_removed": [], "cycles_formed": [], "cycles_broken": []}
+               "edges_removed": [], "cycles_formed": [], "cycles_broken": []},
+  "scope": {"elements": [{"ref": {}, "files": ["src/quakelog/sync.py"]}], "unmapped": ["src/quakelog/extra.py"]},
+  "bindings": [{"ref": {}, "binding": "python:quakelog.sync:Sync", "before": "no", "after": "yes",
+                "added": [{"file": "src/quakelog/sync.py", "symbol": "quakelog.sync:Sync"}], "removed": []}],
+  "requirements": [{"ref": {}, "satisfied_by_added": [{"ref": {}, "section": "acceptance-criteria"}],
+                    "satisfied_by_removed": [], "sections_added": [], "sections_removed": []}],
+  "invariants": [{"ref": {}, "kind": "trigger", "before": "holds", "after": "possibly violated",
+                  "edges_added": [{}], "edges_removed": []}]
 }
 ```
 
@@ -576,6 +587,21 @@ Its JSON, everything sorted by ID within each record type:
 - **`coupling`**: each side's (§4.2), `null` for a side without the project; the `requires`
   edges added and removed, each with the ordered pairs it makes reachable on its side that
   would not be without it; and the cycles formed and broken.
+- **`scope`**: elements on both sides whose bound code changed, with the files it changed
+  in. Only code a binding names counts: a symbol binding's definition, not the rest of its
+  file. Where an element's bindings changed, only code both sides name counts, since the
+  rest is the binding's change, in `records`. **`unmapped`**: changed files a language pack
+  includes that no binding on either side names, less `[unmapped] exclude`. Files are
+  compared by digest, not through git, so the same holds for any two states.
+- **`bindings`**: bindings an element has on both sides that start or stop resolving, or
+  name other code (`added`, `removed`: files for `path:` bindings, definitions for symbol
+  bindings). A binding added or removed is a record change.
+- **`requirements`**: requirements whose coverage changed: the elements and invariants that
+  satisfy them, with the section each names, added and removed; and their sections
+  (heading slugs) added and removed.
+- **`invariants`**: invariants whose status changed (`holds`, `possibly violated`,
+  `violated`, as G10 grades it; `null` on a side without it), or whose kind's graph gained
+  or lost an edge, a connection that is, or may be, of that kind.
 
 ### 4.14 Kinds, types and domains
 

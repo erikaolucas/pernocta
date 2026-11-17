@@ -22,7 +22,7 @@ from typing import Literal
 import watchfiles
 
 from pernocta import files, format_version, gittree
-from pernocta.api import reading, revisions
+from pernocta.api import reading, revisions, states
 from pernocta.api.errors import AlreadyExists, ProjectLoadError, ProjectNotFound, UsageError
 from pernocta.api.results import (
     ChangesResult,
@@ -166,6 +166,15 @@ class Session:
                 yield Snapshot(rev, tree.commit, project)
         finally:
             tree.close()
+
+    def state(self, rev: str | None = None) -> states.State:
+        """The project and its code, to compare (`pernocta.api.compare`): at the git revision
+        `rev`, or as the working tree is now. The code is read here, while the state's files
+        are the ones read."""
+        if rev is None:
+            return states.state(self.load())
+        with self.at(rev) as snapshot:
+            return states.state(snapshot.project)
 
     def _snapshot(self, rev: str) -> tuple[gittree.Tree, ProjectResult | None]:
         try:

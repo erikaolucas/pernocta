@@ -1,18 +1,22 @@
 """Two states of a project compared (ADR 0029 §2, ADR 0034 §2): what `status` and `diff`
 report, and what a session's revisions (api.md §4.13) and writes (§7) report in part.
 
-A state is a loaded project: the working tree, the project at a git revision
-(`Session.at`), or None where the project doesn't exist, as at a commit from before it
-did. The comparison is a function of the two, deterministic and sorted:
+A state (`pernocta.api.states`) is a loaded project, with its code read: the working tree,
+the project at a git revision (`Session.at`), or none where the project doesn't exist, as at
+a commit from before it did. The comparison is a function of the two, deterministic and
+sorted:
 
 - **records** added, removed and changed, of the model, the project's templates and
   requirements, each change with its fields before and after;
 - **lifecycle**: elements whose `lifecycle_status` changed;
 - **findings** added and resolved, compared without lines, which shift with every edit;
-- **coupling** (`pernocta.metrics`) on both sides, and the `requires` edges that moved it.
-
-Scope, bindings, requirement coverage and invariants, which need each state's code, come
-next (ADR 0034, step 5).
+- **coupling** (`pernocta.metrics`) on both sides, and the `requires` edges that moved it;
+- **scope**: the elements on both sides whose bound code changed, and the changed files a
+  language pack includes that no element binds;
+- **bindings** an element has on both sides that start or stop resolving, or name other
+  code;
+- **requirements** whose coverage changed: what satisfies them, and their sections;
+- **invariants** whose status changed, or whose kind's graph gained or lost an edge.
 """
 
 from __future__ import annotations
@@ -24,12 +28,15 @@ from typing import Any
 
 from pernocta.api import names, reading
 from pernocta.api.results import Json, Ref, finding_json
+from pernocta.api.states import Bound, State, Unit
 from pernocta.authoring import NAMED, STEMS
+from pernocta.code.index import glob_regex
 from pernocta.metrics import Coupling, Edge, coupling, reachable
 from pernocta.model.model import Model
-from pernocta.problems import Finding
+from pernocta.problems import Finding, Severity
 from pernocta.project import ProjectResult
 from pernocta.requirements import BLOCK_BEGIN, BLOCK_END, Requirement
+from pernocta.sets.logic import Answer
 from pernocta.vocabulary import PROJECT
 
 
@@ -114,6 +121,97 @@ class CouplingChange:
         }
 
 
+def _unit_json(unit: Unit) -> Json:
+    return {"file": unit.file, "symbol": unit.symbol}
+
+
+@dataclass(frozen=True)
+class ScopeChange:
+    """An element whose bound code changed, and the files it changed in."""
+
+    ref: Ref
+    files: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Scope:
+    elements: tuple[ScopeChange, ...]
+    unmapped: tuple[str, ...]  # changed files a language pack includes and no element binds
+
+    def json(self) -> Json:
+        return {
+            "elements": [{"ref": c.ref.object(), "files": list(c.files)} for c in self.elements],
+            "unmapped": list(self.unmapped),
+        }
+
+
+@dataclass(frozen=True)
+class BindingChange:
+    ref: Ref  # the element
+    binding: str
+    before: str | None  # whether it resolves: `yes`, `no`, `unknown`; None: nothing can tell
+    after: str | None
+    added: tuple[Unit, ...]  # code it names now and didn't
+    removed: tuple[Unit, ...]
+
+    def json(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "binding": self.binding,
+            "before": self.before,
+            "after": self.after,
+            "added": [_unit_json(u) for u in self.added],
+            "removed": [_unit_json(u) for u in self.removed],
+        }
+
+
+@dataclass(frozen=True)
+class Satisfier:
+    ref: Ref  # an element or an invariant
+    section: str | None
+
+    def json(self) -> Json:
+        return {"ref": self.ref.object(), "section": self.section}
+
+
+@dataclass(frozen=True)
+class CoverageChange:
+    ref: Ref  # the requirement
+    satisfied_by_added: tuple[Satisfier, ...]
+    satisfied_by_removed: tuple[Satisfier, ...]
+    sections_added: tuple[str, ...]  # heading slugs
+    sections_removed: tuple[str, ...]
+
+    def json(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "satisfied_by_added": [s.json() for s in self.satisfied_by_added],
+            "satisfied_by_removed": [s.json() for s in self.satisfied_by_removed],
+            "sections_added": list(self.sections_added),
+            "sections_removed": list(self.sections_removed),
+        }
+
+
+@dataclass(frozen=True)
+class InvariantChange:
+    ref: Ref
+    kind: str
+    before: str | None  # `holds`, `possibly violated`, `violated`; None: not on that side
+    after: str | None
+    edges_added: tuple[Ref, ...]  # connections that became edges of its kind's graph
+    edges_removed: tuple[Ref, ...]
+
+    def json(self) -> Json:
+        return {
+            "ref": self.ref.object(),
+            "kind": self.kind,
+            "before": self.before,
+            "after": self.after,
+            "edges_added": [r.object() for r in self.edges_added],
+            "edges_removed": [r.object() for r in self.edges_removed],
+        }
+
+
 @dataclass(frozen=True)
 class Comparison:
     records: Records
@@ -121,6 +219,10 @@ class Comparison:
     findings_added: tuple[Finding, ...]
     findings_resolved: tuple[Finding, ...]
     coupling: CouplingChange
+    scope: Scope
+    bindings: tuple[BindingChange, ...]
+    requirements: tuple[CoverageChange, ...]
+    invariants: tuple[InvariantChange, ...]
 
     def json(self) -> Json:
         records = self.records
@@ -139,20 +241,27 @@ class Comparison:
                 "resolved": [finding_json(f) for f in self.findings_resolved],
             },
             "coupling": self.coupling.json(),
+            "scope": self.scope.json(),
+            "bindings": [c.json() for c in self.bindings],
+            "requirements": [c.json() for c in self.requirements],
+            "invariants": [c.json() for c in self.invariants],
         }
 
 
-def compare(base: ProjectResult | None, head: ProjectResult | None) -> Comparison:
-    """What changed from `base` to `head`; None is a state without the project."""
-    found, resolved = findings_difference(
-        base.findings if base else (), head.findings if head else ()
-    )
+def compare(base: State, head: State) -> Comparison:
+    """What changed from `base` to `head` (`pernocta.api.states.state`)."""
+    old, new = base.project, head.project
+    found, resolved = findings_difference(old.findings if old else (), new.findings if new else ())
     return Comparison(
-        records(base, head),
-        _lifecycle(_model(base), _model(head)),
+        records(old, new),
+        _lifecycle(_model(old), _model(new)),
         found,
         resolved,
-        _coupling(base, head),
+        _coupling(old, new),
+        _scope(base, head),
+        _bindings(base, head),
+        _coverage(old, new),
+        _invariants(old, new),
     )
 
 
@@ -340,6 +449,161 @@ def _cycle(model: Model, members: tuple[str, ...]) -> tuple[Ref, ...]:
 
 def _element(model: Model, key: str) -> Ref:
     return reading.reference(model, "model", "element", key)
+
+
+# ---- scope and bindings
+
+
+def _scope(base: State, head: State) -> Scope:
+    before, after = _model(base.project), _model(head.project)
+    elements: list[ScopeChange] = []
+    for key in sorted(before.elements.keys() & after.elements.keys()):
+        old, new = base.units(key), head.units(key)
+        changed = {u for u in old.keys() & new.keys() if old[u] != new[u]}
+        if before.elements[key].binds == after.elements[key].binds:
+            changed |= old.keys() ^ new.keys()  # code that appeared or went, not a binding
+        if changed:
+            files = tuple(sorted({u.file for u in changed}))
+            elements.append(ScopeChange(reading.reference(after, "model", "element", key), files))
+    changed_files = {
+        f for f in base.files.keys() | head.files.keys() if base.files.get(f) != head.files.get(f)
+    }
+    bound = {u.file for state in (base, head) for b in state.bindings.values() for u in b.units}
+    project = head.project or base.project
+    excluded = [glob_regex(g) for g in project.project.config.unmapped_exclude] if project else []
+    unmapped = sorted(f for f in changed_files - bound if not any(p.fullmatch(f) for p in excluded))
+    return Scope(tuple(elements), tuple(unmapped))
+
+
+def _bindings(base: State, head: State) -> tuple[BindingChange, ...]:
+    after = _model(head.project)
+    changes: list[BindingChange] = []
+    for element, binding in sorted(base.bindings.keys() & head.bindings.keys()):
+        old: Bound = base.bindings[element, binding]
+        new: Bound = head.bindings[element, binding]
+        added = tuple(sorted(new.units.keys() - old.units.keys()))
+        removed = tuple(sorted(old.units.keys() - new.units.keys()))
+        if old.resolves != new.resolves or added or removed:
+            ref = reading.reference(after, "model", "element", element)
+            changes.append(BindingChange(ref, binding, old.resolves, new.resolves, added, removed))
+    return tuple(changes)
+
+
+# ---- requirements
+
+
+def _coverage(base: ProjectResult | None, head: ProjectResult | None) -> tuple[CoverageChange, ...]:
+    was_r, now_r = _requirements(base), _requirements(head)
+    old, new = _satisfiers(base), _satisfiers(head)
+    changes: list[CoverageChange] = []
+    for key in sorted(was_r.keys() | now_r.keys()):
+        was, now = old.get(key, {}), new.get(key, {})
+        before_sections = {h.slug for h in was_r[key].headings} if key in was_r else set[str]()
+        after_sections = {h.slug for h in now_r[key].headings} if key in now_r else set[str]()
+        change = CoverageChange(
+            _requirement(key),
+            tuple(now[k] for k in sorted(now.keys() - was.keys())),
+            tuple(was[k] for k in sorted(was.keys() - now.keys())),
+            tuple(sorted(after_sections - before_sections)),
+            tuple(sorted(before_sections - after_sections)),
+        )
+        if any(
+            (
+                change.satisfied_by_added,
+                change.satisfied_by_removed,
+                change.sections_added,
+                change.sections_removed,
+            )
+        ):
+            changes.append(change)
+    return tuple(changes)
+
+
+def _satisfiers(
+    project: ProjectResult | None,
+) -> dict[str, dict[tuple[str, str], Satisfier]]:
+    """Requirement ID → (record ID, section) → what satisfies it there."""
+    model = _model(project)
+    found: dict[str, dict[tuple[str, str], Satisfier]] = {}
+    records: list[tuple[str, Any]] = [
+        *(("element", e) for e in model.elements.values()),
+        *(("invariant", i) for i in model.invariants.values()),
+    ]
+    for record_type, record in records:
+        for satisfied in record.satisfies:
+            key, _, section = satisfied.partition("#")
+            ref = reading.reference(model, "model", record_type, record.id)
+            found.setdefault(key, {})[record.id, section] = Satisfier(ref, section or None)
+    return found
+
+
+# ---- invariants
+
+
+def _invariants(
+    base: ProjectResult | None, head: ProjectResult | None
+) -> tuple[InvariantChange, ...]:
+    before, after = _model(base), _model(head)
+    old_status, new_status = _statuses(base), _statuses(head)
+    old_edges: dict[str, frozenset[str]] = {}
+    new_edges: dict[str, frozenset[str]] = {}
+    changes: list[InvariantChange] = []
+    for key in sorted(before.invariants.keys() | after.invariants.keys()):
+        invariant = after.invariants.get(key) or before.invariants[key]
+        kind = invariant.kind
+        if kind not in new_edges:
+            old_edges[kind], new_edges[kind] = _edges(base, kind), _edges(head, kind)
+        added = new_edges[kind] - old_edges[kind]
+        removed = old_edges[kind] - new_edges[kind]
+        was = old_status.get(key) if key in before.invariants else None
+        now = new_status.get(key) if key in after.invariants else None
+        if was != now or added or removed:
+            model = after if key in after.invariants else before
+            changes.append(
+                InvariantChange(
+                    reading.reference(model, "model", "invariant", key),
+                    kind,
+                    was,
+                    now,
+                    tuple(
+                        reading.reference(after, "model", "connection", c) for c in sorted(added)
+                    ),
+                    tuple(
+                        reading.reference(before, "model", "connection", c) for c in sorted(removed)
+                    ),
+                )
+            )
+    return tuple(changes)
+
+
+def _statuses(project: ProjectResult | None) -> dict[str, str]:
+    """Each invariant of the model as G10 grades it: `violated`, `possibly violated`, or
+    `holds` when no path breaks it."""
+    if project is None:
+        return {}
+    found = {key: "holds" for key in project.project.model.invariants}
+    for finding in project.findings:
+        record = finding.location.record
+        if finding.code != "G10" or record not in found:
+            continue
+        if finding.severity is Severity.ERROR:
+            found[record] = "violated"
+        elif found[record] == "holds":
+            found[record] = "possibly violated"
+    return found
+
+
+def _edges(project: ProjectResult | None, kind: str) -> frozenset[str]:
+    """The connections of the model that are, or may be, edges of `kind`'s graph."""
+    if project is None:
+        return frozenset()
+    domain = project.registry.kind_domain("connection")
+    found: set[str] = set()
+    for connection in project.project.model.connections.values():
+        may = connection.kinds.may  # at least its `must` kinds; None: any kind
+        if may is None or domain.has(domain.close(may), kind) is not Answer.NO:
+            found.add(connection.id)
+    return frozenset(found)
 
 
 # ---- states

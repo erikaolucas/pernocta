@@ -679,3 +679,23 @@ Each entry records:
   - **Cycle members are sorted by ID,** so a cycle reads in an order a person didn't
     choose. Sorting by path would read better and stay deterministic; left for the text of
     `status` and `diff` to decide.
+
+## 2026-11-17: the comparison's code parts (ADR 0034, step 5)
+
+- **Done:** `pernocta.api.states` (a project with its code's digests) and
+  `Session.state(rev)`; scope, bindings, requirement coverage and invariants in
+  `pernocta.api.compare`. ADR 0029 §2's parts are all there. 5 new tests.
+- **Records:** 263; nothing new, since the states module is `core.api`'s.
+- **Found on the way:**
+  - **The agreed plan used git for changed files; digests replaced it.** Reading the code
+    for the digests already gives every file's content, so git would have answered a
+    question already answered, and couldn't answer it for a proposal.
+  - **A state has to be read while it is current.** Comparing a project loaded earlier
+    with code read later would be wrong without saying so; `Session.state` reads both at
+    once, and a `State` is data afterwards.
+  - **Run on this repository, the comparison found its own change:** `core.api` in scope,
+    in the four files the part touched, and nothing else. Tests aren't included by the
+    Python pack, so they are neither scope nor unmapped; whether they should be is ADR
+    0032's question.
+  - **The MCP server, restarted, answered with coupling at once;** the model needed no
+    change through it this time.

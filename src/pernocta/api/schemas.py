@@ -203,6 +203,41 @@ DEFS: dict[str, Schema] = {
         cycles_formed=_array(_array(_ref("RefObject"))),
         cycles_broken=_array(_array(_ref("RefObject"))),
     ),
+    "Unit": _object("Unit", file=STRING, symbol=_nullable(STRING)),
+    "Scope": _object(
+        "Scope",
+        elements=_array(
+            _object("ScopeChange", ref=_ref("RefObject"), files=STRINGS),
+        ),
+        unmapped=STRINGS,
+    ),
+    "BindingChange": _object(
+        "BindingChange",
+        ref=_ref("RefObject"),
+        binding=STRING,
+        before=_nullable(STRING),
+        after=_nullable(STRING),
+        added=_array(_ref("Unit")),
+        removed=_array(_ref("Unit")),
+    ),
+    "Satisfier": _object("Satisfier", ref=_ref("RefObject"), section=_nullable(STRING)),
+    "CoverageChange": _object(
+        "CoverageChange",
+        ref=_ref("RefObject"),
+        satisfied_by_added=_array(_ref("Satisfier")),
+        satisfied_by_removed=_array(_ref("Satisfier")),
+        sections_added=STRINGS,
+        sections_removed=STRINGS,
+    ),
+    "InvariantChange": _object(
+        "InvariantChange",
+        ref=_ref("RefObject"),
+        kind=STRING,
+        before=_nullable({"enum": ["holds", "possibly violated", "violated"]}),
+        after=_nullable({"enum": ["holds", "possibly violated", "violated"]}),
+        edges_added=_array(_ref("RefObject")),
+        edges_removed=_array(_ref("RefObject")),
+    ),
     "Comparison": _object(
         "Comparison",
         records=_object(
@@ -218,6 +253,10 @@ DEFS: dict[str, Schema] = {
             resolved=_array(_ref("Finding")),
         ),
         coupling=_ref("CouplingChange"),
+        scope=_ref("Scope"),
+        bindings=_array(_ref("BindingChange")),
+        requirements=_array(_ref("CoverageChange")),
+        invariants=_array(_ref("InvariantChange")),
     ),
 }
 
