@@ -13,6 +13,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from pernocta import api
+from pernocta.api.results import finding_json
 from pernocta.code import grammars
 from tests.support import EXAMPLE, PACKS, example_session
 from tests.support.records import add, change
@@ -20,7 +21,7 @@ from tests.support.records import add, change
 
 def _everything(session: api.Session) -> dict[str, Any]:
     """All a frontend can ask a session, as JSON."""
-    seen: dict[str, Any] = {"check": api.CheckResult(session.load().findings).to_json()}
+    seen: dict[str, Any] = {"findings": [finding_json(f) for f in session.load().findings]}
     for record_type in ("element", "port", "connection", "invariant", "view", "requirement"):
         items = session.list(record_type, limit=1000).items
         seen[record_type] = [session.get(item["id"]).to_json() for item in items]

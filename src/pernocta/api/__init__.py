@@ -20,7 +20,6 @@ from pernocta.api.errors import (
 )
 from pernocta.api.results import (
     ChangesResult,
-    CheckResult,
     GetResult,
     InitResult,
     ListResult,
@@ -43,7 +42,6 @@ __all__ = [
     "Actor",
     "AlreadyExists",
     "ChangesResult",
-    "CheckResult",
     "FetchFailed",
     "Finding",
     "GetResult",

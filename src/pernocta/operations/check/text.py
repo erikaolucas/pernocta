@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from pernocta.api.results import CheckResult, counted, counts
+from pernocta.api.results import counted, counts
 from pernocta.check.stats import Stats
+from pernocta.operations.check.work import CheckResult
 from pernocta.text import FindingLine
 
 

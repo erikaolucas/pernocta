@@ -579,3 +579,7 @@ belong to, which settles the divergence from §4 recorded in the fourth part.
   to the core, or to a pack, would take an ADR.
 - **Still to measure:** whether agents follow these links, or read the file path each one
   also carries. If they read the path, the links and these edges can go.
+
+**Step 4, eighth part (2026-11-17):** `CheckResult` moved into `check`, with its `Stats` and
+both schemas, which the slice now registers. Its last reason to be the core's was the
+findings resource, which `check` now registers itself.

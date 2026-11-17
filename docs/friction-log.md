@@ -614,3 +614,6 @@ Each entry records:
   - **A connection kind is what it took to say "not a dependency".** The relation needed no
     new record type and no exception to rule 1: a kind of the project's own, in its own
     graph. `context_for_change` on `show` now lists what links to it.
+  - **`CheckResult` followed the findings resource into `check`,** with `Stats` and both
+    schemas. Once the reason for keeping it in the core was gone, nothing else held it
+    there; only the samples testing a name clash borrowed it.

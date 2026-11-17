@@ -97,7 +97,7 @@ write transaction (`pernocta.api.writes.commit`).
 | `Session.refresh()`, `Session.revision()` | core | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | core | no | `ChangesResult` | (none) | (with the MCP server) |
 | `Session.watch(stop=None, step_ms=100)` | core | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
-| `check(session, refs=(), select=(), ignore=(), stats=False)` | `check` | no | `CheckResult` | `check` | tool `check`; prompt `review_drift` |
+| `check(session, refs=(), select=(), ignore=(), stats=False)` | `check` | no | `CheckResult` | `check` | tool `check`; prompt `review_drift`; resource `findings` |
 | `context_for_change(session, ref, limit=30000)` | `context` | no | `ContextResult` | `context` | tool `context_for_change`; prompt `scope_change` |
 | `format(session, check_only=False, actor)` | `format` | unless `check_only` | `FormatResult` | `format` | (none) |
 | `lock(session, actor)` | `packs` | yes | `LockResult` | `pack lock` | (none) |
@@ -749,8 +749,8 @@ registers cheaply: its package's `__init__` imports only `pernocta.api.operation
 `pernocta.api.schemas`, and imports its work when it runs. What two slices, or a slice and
 an interface, share is the core API's: `get` and `list`, which `context` and the CLI's
 reads use too; `init`, which `mcp register` calls too; scope and code locations, which
-`check` and `context` both use; and the write transaction. `CheckResult` is still the
-core's, though only `check` returns it now. No module outside a slice names it.
+`check` and `context` both use; and the write transaction. No module outside a slice names
+it.
 
 `Operation.call(invocation, arguments)` checks the arguments (unknown ones, missing
 required ones, each value's check) and runs the operation; both interfaces dispatch

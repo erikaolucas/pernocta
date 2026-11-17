@@ -12,13 +12,34 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from pernocta.api import operations, schemas
-from pernocta.api.results import CheckResult
 from pernocta.api.uris import uri
 from pernocta.problems import Finding, Severity
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
     from pernocta.api.session import Session
+    from pernocta.operations.check.work import CheckResult
+
+_SCHEMAS: dict[str, schemas.Schema] = {
+    "Stats": schemas.obj(
+        "Stats",
+        records={"type": "object", "additionalProperties": schemas.INTEGER},
+        total=schemas.INTEGER,
+        elements=schemas.INTEGER,
+        bound=schemas.INTEGER,
+        planned=schemas.INTEGER,
+        external=schemas.INTEGER,
+        unmapped=schemas.INTEGER,
+        bound_lines=schemas.INTEGER,
+        per_thousand_lines=schemas.nullable({"type": "number"}),
+    ),
+    "CheckResult": schemas.obj(
+        "CheckResult",
+        optional={"api": schemas.ref("ApiVersion"), "stats": schemas.ref("Stats")},
+        findings=schemas.array(schemas.ref("Finding")),
+        counts=schemas.ref("Counts"),
+    ),
+}
 
 # What review_drift lists stays within this many characters, as context_for_change's
 # result does by default (api.md §4.16).
@@ -43,7 +64,7 @@ def _lines(
 ) -> list[str]:
     from pernocta.operations.check import text
 
-    return text.check_lines(cast(CheckResult, result), finding)
+    return text.check_lines(cast("CheckResult", result), finding)
 
 
 def _refs(scope: str) -> list[str]:
@@ -157,12 +178,13 @@ OPERATIONS = (
             ),
         ),
         result="CheckResult",
+        schemas=_SCHEMAS,
         run=_run,
         lines=_lines,
         terminal=operations.Terminal(
             ("check",),
             "Report every finding, limited to REFS if given. Fails on errors only.",
-            lambda result, arguments: 1 if cast(CheckResult, result).failed else 0,
+            lambda result, arguments: 1 if cast("CheckResult", result).failed else 0,
         ),
         agent=operations.Agent(
             "check",
@@ -199,6 +221,8 @@ PROMPTS = (
 
 
 def _findings(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.check.work import CheckResult
+
     return json.dumps(CheckResult(session.load().findings).to_json(), ensure_ascii=False)
 
 
