@@ -455,7 +455,13 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   from the command line and 473 of the other tests pass. The one that fails checks that the
   committed API schema file is current. That file is generated from every registered
   operation, so it is like a lock file: it is regenerated when a slice is added or
-  removed. Whether it should instead be per slice, or not committed, is open.
+  removed. Decided on 2026-11-16: it is not committed. The schema is made from what is
+  registered, once per process (`definitions()` is cached, read only), and
+  `python -m pernocta.api.schemas` prints it. The test checks only that it is a valid
+  schema; the tests that check real results against it guard the shapes. What the file
+  gave review, a change to a result's shape shown in a diff, belongs to publishing the
+  API, which will compare a release with the last one published; that is still to be
+  designed.
 - **Tests that set up through another slice's command** are coupling of their own:
   `test_cli_authoring` locks packs with `pack lock` to make its fixture. Deleting `packs`
   would fail tests that aren't `packs`'s. Test layout by slice (§4) needs fixtures that

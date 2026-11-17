@@ -21,6 +21,7 @@ import pkgutil
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, cast
 
 from pernocta.api.errors import UsageError
@@ -290,8 +291,11 @@ def _unique(what: str, names: list[str]) -> None:
         raise ValueError(f"more than one operation registers the {what} {', '.join(repeated)}")
 
 
-def definitions(package: str = PACKAGE) -> dict[str, Json]:
-    """The API's result schemas with those registered operations add."""
+@functools.cache
+def definitions(package: str = PACKAGE) -> Mapping[str, Json]:
+    """The API's result schemas with those registered operations add: made once per process,
+    from what is registered, and never written to disk, so no file lists the slices. Read
+    only: it is shared."""
     from pernocta.api import schemas
 
     found = dict(schemas.DEFS)
@@ -300,4 +304,4 @@ def definitions(package: str = PACKAGE) -> dict[str, Json]:
             if name in found and found[name] != schema:
                 raise ValueError(f"operation {operation.name} redefines the schema {name}")
             found[name] = schema
-    return found
+    return MappingProxyType(found)

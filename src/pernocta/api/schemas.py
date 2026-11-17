@@ -1,27 +1,25 @@
 """JSON Schemas for the API's results (ADR 0024 §4), the contract frontends are generated
 from.
 
-    python -m pernocta.api.schemas docs/spec/schemas/api/v0
+    python -m pernocta.api.schemas > api.schema.json
 
 Each result type's JSON form is declared here, next to `results.py`, and the tests check
-real results against these schemas, so the two can't drift apart. One file holds them all,
-under `$defs`, each with a `title` that names its generated type. They cover what the web
-app uses so far; the others come as frontends need them (MCP's output schemas too).
-Registered operations add their own (`pernocta.api.operations`, ADR 0034 §4), built with
-`result`, `obj`, `array`, `nullable`, `ref` and the constants here.
+real results against these schemas, so the two can't drift apart. `schema()` holds them
+all, under `$defs`, each with a `title` that names its generated type. Registered
+operations add their own (`pernocta.api.operations`, ADR 0034 §4), built with `result`,
+`obj`, `array`, `nullable`, `ref` and the constants here. The schema is made from what is
+registered and not committed (ADR 0034 §4); publishing it is a separate concern.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
 from typing import Any
 
 from pernocta.api.version import API_VERSION
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
-FILE = "api.schema.json"
 
 type Schema = dict[str, Any]
 
@@ -305,18 +303,15 @@ def schema() -> Schema:
         "title": "Api",
         "description": "pernocta's API results, version 0 (docs/spec/api.md).",
         "anyOf": [_ref(name) for name in defs if name != "ApiVersion"],
-        "$defs": defs,
+        "$defs": dict(defs),
     }
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: python -m pernocta.api.schemas <output directory>", file=sys.stderr)
+    if argv:
+        print("usage: python -m pernocta.api.schemas", file=sys.stderr)
         return 2
-    out = Path(argv[0])
-    out.mkdir(parents=True, exist_ok=True)
-    (out / FILE).write_text(json.dumps(schema(), indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out / FILE}")
+    print(json.dumps(schema(), indent=2))
     return 0
 
 

@@ -41,7 +41,6 @@ packages = ["src/pernocta"]
 [tool.hatch.build.targets.sdist]
 include = [
   "src/",
-  "docs/spec/schemas/api/",
   "README.md",
 ]
 

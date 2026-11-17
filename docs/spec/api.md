@@ -684,11 +684,13 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
 
 ## 9. Result schemas
 
-[`schemas/api/v0/api.schema.json`](schemas/api/v0/api.schema.json) describes every result,
-one `$defs` entry each, from `pernocta.api.schemas`; regenerate it with
-`uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`. MCP's output schemas are
-taken from it ([ADR 0028](../decisions/0028-mcp-server-first.md)). Registered operations
-add the schemas of their own results (§10), and the file includes them.
+One JSON Schema describes every result, one `$defs` entry each: the core's, from
+`pernocta.api.schemas`, and those registered operations add for their own results (§10).
+It is made from what is registered, once per process, and is not committed, so no file
+lists the slices ([ADR 0034](../decisions/0034-vertical-slices-cli-first.md) §4);
+`uv run python -m pernocta.api.schemas` prints it. MCP's output schemas are taken from it
+([ADR 0028](../decisions/0028-mcp-server-first.md)). Publishing it, and checking a release
+for breaking changes against the last one published, is still to be designed.
 
 The API was served over HTTP to the web app by `pernocta serve` (ADR 0023) until
 2026-11-10, when the GUI was removed ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md)).

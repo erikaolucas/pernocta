@@ -522,3 +522,14 @@ Each entry records:
     the other dependency between slices that the code's imports don't show.
   - **D4 caught each new slice before its binding:** "no element binds" on its files,
     which is the drift report doing its job during a refactor.
+
+## 2026-11-16: the API schema not committed (ADR 0034, step 4)
+
+- **Done:** the API's result schema is no longer a committed file. `definitions()` is
+  cached once per process and read only; `python -m pernocta.api.schemas` prints the
+  schema; the test checks it is a valid schema, and the sdist no longer ships it.
+- **Found on the way:**
+  - **A generated file that lists every slice** is a list of features by another name.
+    It was the one thing the deletion test broke outside the deleted slice.
+  - **Review loses a diff of result shapes.** Comparing a release with the last one
+    published is the publishing mechanism's job, which is not designed yet.

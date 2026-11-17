@@ -51,8 +51,9 @@ Slice 2's plan and decisions are in
 Development: `uv sync`, then `uv run pytest`, `uv run pyright` (strict), `uv run ruff check`
 and `uv run ruff format`; `uv run pernocta` runs the CLI. After changing record
 specifications, regenerate the schemas with
-`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`. After changing API results,
-regenerate theirs with `uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0`.
+`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`. The API's result schema
+is made from what is registered and not committed; `uv run python -m pernocta.api.schemas`
+prints it.
 At the end of every slice step or modelling session, add an entry to
 [docs/friction-log.md](docs/friction-log.md) (ADR 0031).
 

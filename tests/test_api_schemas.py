@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -22,11 +21,7 @@ def _valid(name: str, value: Any) -> None:
     jsonschema.validate(value, schema, cls=jsonschema.Draft202012Validator)
 
 
-def test_the_schema_file_is_current() -> None:
-    written = REPO / "docs" / "spec" / "schemas" / "api" / "v0" / schemas.FILE
-    assert json.loads(written.read_text(encoding="utf-8")) == schemas.schema(), (
-        "run: uv run python -m pernocta.api.schemas docs/spec/schemas/api/v0"
-    )
+def test_the_schema_is_valid() -> None:
     jsonschema.Draft202012Validator.check_schema(schemas.schema())
 
 
