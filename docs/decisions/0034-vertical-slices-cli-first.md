@@ -513,3 +513,32 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   - `pernocta.api` no longer exports the moved results, `install_pack` or
     `LIKEC4_VERSION`.
 
+
+**Step 4, fifth part (2026-11-17):** tests by slice (§4, §8).
+
+- **The layout is §4's:**
+  - `tests/kernel/` (36 files);
+  - `tests/api/` (6), for the core API: sessions, reading, revisions, the cache,
+    registration;
+  - `tests/interfaces/cli/` and `tests/interfaces/mcp/`;
+  - `tests/operations/<slice>/`, one directory for each of the ten slices. An operation's
+    tests through either interface are the operation's, since deleting it removes them.
+  - `tests/system/`, for what needs every slice: the schemas of real results, the list of
+    commands, tools and prompts, and the Python pack.
+  - `tests/api/` is the one group §4 didn't list.
+- **`pytest -S check,cli`** (or `-S check -S cli`) runs only the named slices' tests. A
+  name is an operation slice, an interface, `kernel`, `api` or `system`. Unknown names are
+  refused with the list of known ones. A system test checks that every operation slice and
+  interface has a directory of tests.
+- **Fixtures go through the core, not through another slice:**
+  - `tests/support/records.py` writes records with `pernocta.authoring` and the store.
+    Fields are given as `create` takes them, with references by path.
+  - Its `canonical` and `rewrite` stand in for `format`; `locked` stands in for
+    `pack lock`.
+  - No test outside `system/` imports another slice, or runs another slice's command.
+- **The interfaces' tests use operations of their own:** `tests/support/sample_operations`
+  (`echo`, and `count`, which loads the project, with the prompt `tally`).
+  `PernoctaServer` takes the package to present, as `registered()` does, so the MCP
+  server's tests need none of pernocta's slices. The CLI's are built with `present`.
+- **The deletion test, for tests:** with any one operation slice's code and tests gone,
+  every other slice's tests pass. Only `system/` names every slice.

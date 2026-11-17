@@ -45,12 +45,13 @@ from mcp.shared.exceptions import MCPError
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
 from pernocta import text
+from pernocta.api import operations as registration
 from pernocta.api.errors import PernoctaError
 from pernocta.api.results import ChangesResult, Result
 from pernocta.api.session import Session
 from pernocta.mcpserver import resources
-from pernocta.mcpserver.prompts import PROMPTS, PROMPTS_BY_NAME
-from pernocta.mcpserver.tools import TOOLS, TOOLS_BY_NAME
+from pernocta.mcpserver.prompts import PROMPTS
+from pernocta.mcpserver.tools import TOOLS, tools
 
 logger = logging.getLogger(__name__)
 
@@ -118,9 +119,20 @@ TEMPLATES: tuple[tuple[str, str, str, str], ...] = (
 
 class PernoctaServer:
     """The server for one session. `watch=False` leaves file watching out (tests call
-    `refresh` instead)."""
+    `refresh` instead); `package` is where the operations it presents are registered (tests
+    give a package of their own)."""
 
-    def __init__(self, session: Session, here: Path, *, watch: bool = True) -> None:
+    def __init__(
+        self,
+        session: Session,
+        here: Path,
+        *,
+        watch: bool = True,
+        package: str = registration.PACKAGE,
+    ) -> None:
+        own = package == registration.PACKAGE
+        self.tools = {t.name: t for t in (TOOLS if own else tools(package))}
+        self.prompts = {p.name: p for p in (PROMPTS if own else registration.prompts(package))}
         self.session = session
         self.here = here
         self.finding_line = text.plain_findings(session.dir, here)
@@ -268,7 +280,7 @@ class PernoctaServer:
                         open_world_hint=False,
                     ),
                 )
-                for tool in TOOLS
+                for tool in self.tools.values()
             ]
         )
 
@@ -276,7 +288,7 @@ class PernoctaServer:
         self, ctx: ServerRequestContext[Any], params: types.CallToolRequestParams
     ) -> types.CallToolResult:
         self._client(ctx)
-        tool = TOOLS_BY_NAME.get(params.name)
+        tool = self.tools.get(params.name)
         if tool is None:
             raise MCPError(types.INVALID_PARAMS, f"no tool {params.name!r}")
         client = ctx.session.client_params
@@ -314,7 +326,7 @@ class PernoctaServer:
                         for a in prompt.arguments
                     ],
                 )
-                for prompt in PROMPTS
+                for prompt in self.prompts.values()
             ]
         )
 
@@ -324,7 +336,7 @@ class PernoctaServer:
         """A prompt's message, rendered on the worker. Bad arguments, or a reference that
         names nothing, are a protocol error (invalid params) with the error's JSON."""
         self._client(ctx)
-        prompt = PROMPTS_BY_NAME.get(params.name)
+        prompt = self.prompts.get(params.name)
         if prompt is None:
             raise MCPError(types.INVALID_PARAMS, f"no prompt {params.name!r}")
         try:

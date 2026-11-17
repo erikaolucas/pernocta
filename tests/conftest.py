@@ -1,33 +1,88 @@
+"""Fixtures every slice's tests share, and `-S`/`--slice`, which runs only the tests of the
+slices it names (ADR 0034 §8):
+
+    uv run pytest -S check,cli      tests/operations/check/ and tests/interfaces/cli/
+    uv run pytest -S mcp -S show    tests/interfaces/mcp/ and tests/operations/show/
+
+A name is an operation slice, an interface (`cli`, `mcp`), or `kernel`, `api` or `system`.
+"""
+
 from __future__ import annotations
 
-import shutil
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 import tree_sitter
 import tree_sitter_python
 
-from pernocta.api import Session
+from pernocta import api
 from pernocta.code import grammars
-from pernocta.project import lock_packs
+from tests.support import copy_example, example_session
 
-REPO = Path(__file__).resolve().parent.parent
-EXAMPLE = REPO / "docs" / "spec" / "examples" / "records" / "pernocta"
-
-
-def locked(session: Session) -> None:
-    """Lock the project's packs, as a fixture does: through the core, not the `packs` slice,
-    so a slice's tests don't depend on another slice (ADR 0034 §8)."""
-    lock_packs(session.dir, session.packs_dir)
+TESTS = Path(__file__).parent
+GROUPS = ("kernel", "api", "system")  # tests/<group>/
+LAYERS = ("interfaces", "operations")  # tests/<layer>/<slice>/
+_CHOSEN = pytest.StashKey[set[Path]]()  # the directories `-S` chose
 
 
-def copy_example(root: Path) -> Path:
-    """A copy of the example project, with the code it binds to, in `root`; returns its
-    `pernocta/` directory."""
-    shutil.copytree(EXAMPLE.parent / "src", root / "src")
-    shutil.copytree(EXAMPLE, root / "pernocta")
-    return root / "pernocta"
+def slices() -> dict[str, Path]:
+    """Every name `-S` takes, with the directory of its tests."""
+    found = {group: TESTS / group for group in GROUPS}
+    for layer in LAYERS:
+        found |= {d.name: d for d in (TESTS / layer).iterdir() if (d / "__init__.py").is_file()}
+    return found
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "-S",
+        "--slice",
+        action="append",
+        default=[],
+        metavar="NAMES",
+        help="run only the tests of these slices, comma-separated: operations, interfaces "
+        "(cli, mcp), kernel, api or system",
+    )
+
+
+def _chosen(config: pytest.Config) -> set[Path]:
+    given = cast(list[str], config.getoption("slice"))
+    names = {n.strip() for text in given for n in text.split(",")}
+    names.discard("")
+    known = slices()
+    if unknown := sorted(names - known.keys()):
+        raise pytest.UsageError(
+            f"-S: no slice {', '.join(unknown)}; one of {', '.join(sorted(known))}"
+        )
+    return {known[n] for n in names}
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.stash[_CHOSEN] = _chosen(config)
+
+
+def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
+    chosen = config.stash.get(_CHOSEN, set[Path]())
+    if not chosen or not collection_path.is_relative_to(TESTS):
+        return None
+    if any(collection_path.is_relative_to(c) or c.is_relative_to(collection_path) for c in chosen):
+        return None  # a chosen directory, inside one, or on the way to one
+    return True
+
+
+@pytest.fixture
+def example(tmp_path: Path) -> api.Session:
+    """A session on a copy of the spec's example project, its packs locked."""
+    return example_session(tmp_path / "repo")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A repository holding a copy of the spec's example project, its packs locked."""
+    example_session(tmp_path / "repo")
+    return tmp_path / "repo"
 
 
 @pytest.fixture

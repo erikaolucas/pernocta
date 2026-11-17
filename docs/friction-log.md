@@ -558,3 +558,29 @@ Each entry records:
     not more edges by hand.
   - **Rewriting about 220 test calls was mechanical,** because the slice functions kept the
     methods' signatures with the session first. pyright's errors located every call.
+
+## 2026-11-17: tests by slice (ADR 0034, step 4)
+
+- **Done:**
+  - **Layout:** 50 test files laid out in `kernel/`, `api/`, `interfaces/<cli|mcp>/`,
+    `operations/<slice>/` and `system/`.
+  - **`pytest -S <names>`** runs the named slices' tests.
+  - **The deletion test for tests:** with any one operation slice and its tests deleted,
+    the rest pass.
+- **Found on the way:**
+  - **The largest test files mixed slices.** `test_api`, `test_cli` and `test_mcp` were
+    organised by layer, each with tests of four or five operations; with
+    `test_requirements`, they became 20 files. Moving functions by AST, with the helpers
+    each used, kept it mechanical.
+  - **A writer for fixtures was small** (`tests/support/records.py`, about 100 lines):
+    the kernel already had `authoring.build` and `put` and the store's `save`. The
+    authoring slice's own checks (names, contexts, views) are what setting up doesn't need.
+  - **The interfaces' tests leaned on real operations** for generic behaviour (errors,
+    help, a project that can't load). Sample operations made them independent, at the cost
+    of a `package` argument to the MCP server, which the CLI already had through `present`.
+  - **Interface tests had hard-coded lists of every tool and command.** Those are system
+    facts; they moved to `system/test_offered.py`, and the interfaces now check
+    "everything registered is presented".
+  - **Tests are a package now** (`tests/__init__.py`): slices have files of the same name
+    (`test_cli.py`, `test_mcp.py`), and `from conftest import` became
+    `from tests.support import`.
