@@ -40,3 +40,16 @@ elements = [
   "E-XXD8J5Q2",
 ]
 description = "Inside the core: its packages, with the entry points that call it and the files it reads and writes."
+
+[[view]]
+id = "V-KRJBXZ94"
+name = "slices"
+of = "E-T4A62MJY"
+primary = true
+depth = 1
+elements = [
+  "E-1FVV8WY4",
+  "E-69E8HRWY",
+  "E-E2EZQJ99",
+]
+description = "pernocta as vertical slices (ADR 0034): the command line and the MCP server mount the features, and every feature uses the core, which becomes the kernel. Proposed."

@@ -571,9 +571,11 @@ the same model gives the same files, byte for byte.
  "files": {"likec4.config.json": "…", "pernocta.c4": "…"}}
 ```
 
-**LikeC4** (version 1.60.0): `likec4.config.json`, naming the project, and `pernocta.c4`,
-with the specification, the model and the views. The mapping is ADR 0027 §1's, with the
-choices its implementation note records. An unknown format is a `UsageError`, and an
+**LikeC4** (version 1.60.0): `likec4.config.json`, naming the project, `pernocta.c4`,
+with the specification, the model and the views, and `icons/<kind>.svg` for each kind
+icon an element uses. Each view's description ends with the project's stats (§4.2) and
+its findings. The mapping is ADR 0027 §1's, with the choices its implementation notes
+record. An unknown format is a `UsageError`, and an
 unknown view an `UnknownReference`.
 
 ## 6. Errors

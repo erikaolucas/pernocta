@@ -11,6 +11,22 @@ type = { exact = "nothing" }
 description = "File changes from the server's watcher: each becomes a new revision, and notifications to subscribers."
 
 [[port]]
+id = "P-067P1DVB"
+element = "E-11FK0YG4"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-0JQKH8X7"
+element = "E-YBWRMJRZ"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-0YZ47EFD"
 element = "E-YP6YCSEM"
 name = "install"
@@ -27,6 +43,14 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-1P3XCC8A"
+element = "E-PFZ8KPVS"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-2CESX9AY"
 element = "E-VYXPTMAK"
 name = "domains"
@@ -34,6 +58,30 @@ direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
 description = "The binding domain `python`: resolve a symbol, list a file's definitions, and say whether one contains another."
+
+[[port]]
+id = "P-2H6XASBX"
+element = "E-6EK4W2TA"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-32CQQHDJ"
+element = "E-YBWRMJRZ"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-3KJMP92K"
+element = "E-Z12TTRVN"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-3SYSK1JM"
@@ -45,6 +93,14 @@ type = { exact = "custom.tool_call" }
 description = "Tool calls, prompt requests and resource reads, over stdio."
 
 [[port]]
+id = "P-3T8ZBG7P"
+element = "E-32H30HVF"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-3YPSZZ72"
 element = "E-XA0N89J3"
 name = "helpers"
@@ -52,6 +108,22 @@ direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack_api_call" }
 description = "What pack code may import from the core: syntax-tree helpers, definitions and resolutions (pack-api.md)."
+
+[[port]]
+id = "P-486J8R5B"
+element = "E-6FHRXPAJ"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-5FXSVY75"
+element = "E-YP6YCSEM"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-5M3NYAPG"
@@ -62,6 +134,46 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.command" }
 
 [[port]]
+id = "P-6WQNCY41"
+element = "E-8933RS26"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-8BA9Y8M4"
+element = "E-80J0YRG7"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-8EAFMEE2"
+element = "E-DTMQ93EF"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-8ZCRJ40A"
+element = "E-11FK0YG4"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-9K6HCFCP"
+element = "E-K35S2WPK"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-9N4DAJR3"
 element = "E-0ENBDJS5"
 name = "packs"
@@ -69,6 +181,54 @@ direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.pack" }
 description = "The installed packs the project's lock selects."
+
+[[port]]
+id = "P-9Q2DKM66"
+element = "E-K35S2WPK"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-AAKVSW2F"
+element = "E-1AP5B3HZ"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-AAZQN13N"
+element = "E-1AP5B3HZ"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-AVDV56CP"
+element = "E-PFZ8KPVS"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-B5XDSP9R"
+element = "E-F992AP7Y"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-CBPK7W88"
+element = "E-0ENBDJS5"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-CDGJSFF7"
@@ -81,6 +241,30 @@ affected_by.data = [
   "P-P5K92KE5",
   "unmodelled",
 ]
+
+[[port]]
+id = "P-CMVZGH6M"
+element = "E-GF4XDY3X"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-CYHW4JE1"
+element = "E-CY5XF7GX"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-D699G9VA"
+element = "E-F992AP7Y"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-D9EJAN0K"
@@ -98,6 +282,46 @@ direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.operation" }
 description = "Every operation of the core API, version 0 (api.md §4)."
+
+[[port]]
+id = "P-DVZ0S0H8"
+element = "E-YP6YCSEM"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-EA8PP2EG"
+element = "E-1FVV8WY4"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-EF5G50QR"
+element = "E-QV0DHYRT"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-ESPQENR2"
+element = "E-VYXPTMAK"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-FM2AARRH"
+element = "E-Z12TTRVN"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-GDHMX9R2"
@@ -121,6 +345,46 @@ direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.source" }
 description = "The files a language pack's `include` takes, read and parsed on each load."
+
+[[port]]
+id = "P-GFBZDDNR"
+element = "E-1FVV8WY4"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-H6WE8943"
+element = "E-41RJ1ENG"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-H998EAKN"
+element = "E-69E8HRWY"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-HANN8PVZ"
+element = "E-41RJ1ENG"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-HAPAYS9G"
+element = "E-GF4XDY3X"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-HBSP1G1B"
@@ -153,6 +417,14 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-JB46CRNH"
+element = "E-04TRPNH2"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-JE15EJ5W"
 element = "E-XXD8J5Q2"
 name = "files"
@@ -162,6 +434,62 @@ type = { exact = "custom.source" }
 affected_by.data = [
   "unmodelled",
 ]
+
+[[port]]
+id = "P-JKPWWRYJ"
+element = "E-QV0DHYRT"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-JMBN58XB"
+element = "E-80J0YRG7"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-JQBBHPNJ"
+element = "E-F3YK5FKN"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-K2S2TAHN"
+element = "E-H8HS7ESS"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-K90JKBG7"
+element = "E-62GV8D0B"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-K9XDJGEW"
+element = "E-04TRPNH2"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-KFP9TWJ7"
+element = "E-98TB7J90"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-KM46P3ND"
@@ -176,12 +504,52 @@ affected_by.data = [
 ]
 
 [[port]]
+id = "P-KYQ0QWMS"
+element = "E-8933RS26"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-M0B6WKDA"
+element = "E-6EK4W2TA"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-MWJVDBFA"
+element = "E-32H30HVF"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-N2BSVX7K"
+element = "E-98TB7J90"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-P5K92KE5"
 element = "E-CZ2ZXHWS"
 name = "fetched"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.grammar" }
+
+[[port]]
+id = "P-P805B2DD"
+element = "E-XA0N89J3"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-PQWGAN2S"
@@ -198,6 +566,14 @@ affected_by.data = [
 affected_by.trigger = [
   "unmodelled",
 ]
+
+[[port]]
+id = "P-R19ADSXK"
+element = "E-XA0N89J3"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-R3HFNY83"
@@ -220,6 +596,14 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack" }
 
 [[port]]
+id = "P-SDB0A4F6"
+element = "E-CY5XF7GX"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-SJZ9Z708"
 element = "E-DYVYHJFC"
 name = "fetch"
@@ -235,12 +619,28 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-TEWRWRVZ"
+element = "E-H8HS7ESS"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-TX4TFB3E"
 element = "E-DYVYHJFC"
 name = "grammars"
 direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.grammar" }
+
+[[port]]
+id = "P-TYW38ASF"
+element = "E-RNSFNJAW"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-VKYNWW9B"
@@ -267,12 +667,52 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-WFB301TB"
+element = "E-F3YK5FKN"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-WPFGPQD0"
+element = "E-DYVYHJFC"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-WPSZMSW6"
 element = "E-654MHA41"
 name = "writes"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.model_files" }
+
+[[port]]
+id = "P-X55Z6KT3"
+element = "E-RNSFNJAW"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-X6QM92GX"
+element = "E-DYVYHJFC"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-XWSFTM3C"
+element = "E-0ENBDJS5"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-Y8HRBHT4"
@@ -287,6 +727,14 @@ affected_by.data = [
 affected_by.trigger = [
   "unmodelled",
 ]
+
+[[port]]
+id = "P-YADMRJ7J"
+element = "E-DTMQ93EF"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-Z4E0VP03"

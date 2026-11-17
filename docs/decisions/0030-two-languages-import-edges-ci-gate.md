@@ -6,6 +6,8 @@
 deprioritised); [ADR 0020](0020-reading-code.md) §5 (D2 and D3 arrive on Tree-sitter
 import edges, before SCIP); the core vocabulary (core-architecture step 3c) gains the
 connection kind `requires`; [ADR 0004](0004-bindings.md) (a TypeScript binding form).
+**Amended:** 2026-11-13 (project owner): `requires` arrives first, and constructs like it
+are connection kinds (Added on implementation, below).
 **Builds on:** [ADR 0014](0014-packs.md), [ADR 0015](0015-kinds-graphs-invariants.md),
 [ADR 0028](0028-mcp-server-first.md), [ADR 0029](0029-structural-diffs.md).
 
@@ -125,3 +127,21 @@ structure, remains phase 4.
 - **Measurement** ([ADR 0031](0031-measurement-before-features.md)): D2 and D3 noise is
   the first number the replay harness produces, and their default severities are tuned
   from it before anything else is added to them.
+
+## Added on implementation: `requires` first (2026-11-13)
+
+- **The core vocabulary gains `requires`** (record-format revision 16) before the rest of
+  this ADR, so that pernocta's own model carries its dependency graph now (project owner).
+  The 62 edges were lifted by hand from the imports between the elements' bound files,
+  as §4 will do: one connection of kind `requires` and type `nothing` for each, from a
+  `requires` port to a `provides` port. `phase` says when the import happens: `load` at
+  module level, `run` inside a function, `build` for type hints only. Until §2 and §4
+  land, nothing checks these connections against the code.
+- **Constructs like `requires` are connection kinds** (project owner): a new sort of
+  relation between elements is a connection kind, with its own graph and the invariants
+  over it, not a record type of its own.
+- **What the graph shows already:** cycles between `store` and `registry`, `code` and
+  `registry`, and `store` and `requirements` (the last broken at load by imports inside
+  functions), and `text` importing `pernocta.check` for `Stats`, past the API. A
+  `no_cycle` invariant over `requires` would report the first three, once there is a
+  decision about them.

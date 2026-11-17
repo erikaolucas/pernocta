@@ -4,6 +4,7 @@
 |---|---|
 | `any`, `nothing` | The top and bottom types |
 | `trigger`, `data` | Connection kinds: causation, and influence. Neither refines the other |
+| `requires` | Connection kind: a static dependency, *a* needs *b* to build, load or run |
 | `unit` | The top element kind: every element kind refines it |
 | `unmodelled` | The virtual input standing for everything a model doesn't show |
 
@@ -23,7 +24,8 @@ NOTHING_TYPE = "nothing"
 
 TRIGGER = "trigger"
 DATA = "data"
-CONNECTION_KINDS: tuple[str, ...] = (TRIGGER, DATA)
+REQUIRES = "requires"
+CONNECTION_KINDS: tuple[str, ...] = (TRIGGER, DATA, REQUIRES)
 
 UNIT = "unit"
 

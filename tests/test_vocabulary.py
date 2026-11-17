@@ -16,10 +16,10 @@ from pernocta.vocabulary import (
 
 
 def test_the_core_defines_these_names_and_nothing_else() -> None:
-    assert {"any", "nothing", "trigger", "data", "unit", "unmodelled"} == CORE_NAMES
+    assert {"any", "nothing", "trigger", "data", "requires", "unit", "unmodelled"} == CORE_NAMES
     assert all(is_registry_name(name) and "." not in name for name in CORE_NAMES)
     assert CORE_NAMES | {"custom", "path"} == RESERVED_OWNERS
-    assert CONNECTION_KINDS == ("trigger", "data")
+    assert CONNECTION_KINDS == ("trigger", "data", "requires")
     assert KIND_SORTS == ("element", "connection")
 
 

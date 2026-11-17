@@ -342,3 +342,89 @@ Each entry records:
   - An untyped connection between two untyped ports is G9, "may carry values the port
     doesn't accept". Typing both ends was one more record. Whether G9 should stay quiet
     when neither end says anything is a question for the log to keep.
+
+## 2026-11-13: what the LikeC4 picture says, and pernocta's dependency graph
+
+- **Done** (project owner's decisions, ADR 0027 and 0029):
+  - **Colour means findings:** yellow, orange and red; `external` is muted. A diff will
+    take a dotted border with partial opacity. Lifecycle lost its dashed border: a border
+    alone is too faint to tell anything apart.
+  - **Arrowheads say kinds:** filled for `trigger`, hollow for `data` alone, open for
+    `requires`. Two opposite connections of one type are one `<->` relation, with a head
+    at each end.
+  - **Names, findings, stats:** `custom.` is dropped from shown names. Findings are in
+    `metadata`, and every view's description carries the stats and all findings. Kind
+    icons are copied into the export.
+  - **`requires`:** the kind joined the core vocabulary ahead of ADR 0030 (record-format
+    revision 16). pernocta's model gained its dependency graph, lifted from imports: 62
+    connections and 32 ports, through one batch of 94 MCP `create` calls written by a
+    script.
+- **Records:** 183, 9.6 per thousand lines (from 89 and 4.7). Dependencies are now half the
+  model. The project owner set the budget aside for this: the right range isn't known yet.
+- **Found on the way:**
+  - **LikeC4 doesn't merge opposites:** it draws two edges for opposite relations
+    unless told otherwise. pernocta's model has two such pairs of one type
+    (`store`/`project_files`, `code`/`grammars`). In both, one direction is
+    `data` + `trigger` and the other `data`, so a merge that required equal kinds would
+    have merged neither.
+  - **Lifting imports by hand isn't by hand:** it took a script over the AST. That script
+    is ADR 0030 §2 and §4 in miniature. Until those land, nothing notices when an import
+    is added or dropped.
+  - **The graph shows three cycles:** `store`/`registry`, `code`/`registry`, and
+    `store`/`requirements` (broken at load by imports inside functions). It also shows
+    `text` importing `pernocta.check` past the API. None of these was visible in the
+    model before.
+  - **The `core` view is dense:** 22 nodes and 62 edges. Whether a view should choose the
+    connection kinds it draws (dependencies, or flows) is a question for use to answer.
+
+## 2026-11-16: vertical slices, proposed (ADR 0034)
+
+- **Done:** ADR 0034, proposed, for the project owner's review: vertical slices as the
+  first-class architecture, a git-like command line first and MCP second, features as a
+  requirement satisfied by one slice, measures of interconnectedness, and pernocta not
+  selecting tests. pernocta's intended slices are modelled as `proposed`, through about 85 MCP
+  calls written by a script:
+  - a kind, `custom.slice`;
+  - `pernocta.features` with twelve slices: nine for what exists today, and `status`,
+    `diff` and `log` to come;
+  - two ports per slice;
+  - 30 `requires` connections: each slice to `core.api`, the command line to all twelve,
+    the MCP server to six;
+  - the invariant "slices never require slices";
+  - a `slices` view.
+- **Records:** 253 (from 183), 13.3 per thousand lines. The slices are planned: they bind
+  nothing until the outer ring is refactored (ADR 0034 §9, step 3).
+- **Found on the way:**
+  - **The independence rule takes two tries to state.** `no_path` from every slice to
+    every slice reported G10 at once: a path through a slice, from its `provides` port to
+    its own `requires` port, starts and ends in the set. Listing the slices' `requires`
+    ports as `from` and their `provides` ports as `to` states the rule exactly, but only
+    because each slice has exactly those two ports. Like listing the slices, it has to be
+    written again for every new slice: the case for an invariant over a kind (ADR 0034
+    §3).
+  - **A dependency on "the kernel" has no element to land on.** A port on `core` itself
+    drew S7 (a parent's port not delegated to a child), so the slices require
+    `core.api:provides`, the `Session` that stays in the kernel. Whether a parent may own a
+    `requires` port as itself is a question for the refactor.
+  - **Two ports per element for one kind of edge is ceremony.** Every slice needs a
+    `requires` and a `provides` port of type `nothing` before it can depend on anything:
+    24 of this session's 70 new records. A command could make them when a `requires`
+    connection is first written.
+  - **`update` takes `set`, not `fields`,** unlike `create`. The script used `fields` and
+    stopped there.
+  - **The existing elements still describe today's code.** `cli` and `mcp_server` become
+    hosts, and `core.api`, `core.export`, `core.authoring` and `text` shrink or move, only
+    in the refactor. Until then the model shows both the code as it is and the slices as
+    proposed: P9's planned state, which the view reads as intended.
+- **Revised on review (project owner):**
+  - **Two layers:** slices sit in layers, interfaces (the command line, the MCP server) and
+    operations, with the API between them. "Slices never require slices" holds among
+    siblings only.
+  - **Self-registration:** slices register themselves, so adding or removing a feature
+    changes nothing else.
+  - **Invariants over element kinds** are planned.
+  - **Features stay open.**
+
+  The model above still shows the first shape: the command line and the MCP server
+  require each slice, and `cli` requires `mcp_server`, a sibling dependency the revised
+  ADR removes. It is re-cut once the ADR is reviewed.

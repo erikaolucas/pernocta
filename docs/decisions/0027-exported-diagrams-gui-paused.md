@@ -157,9 +157,9 @@ the number ADR 0029 gave `diff`; `diff` and `apply` follow it). The code is
   an identifier, tested one by one against 1.60.0, and its validator's `this`, `it`,
   `self`, `super`, `likec4lib` and `global`.
 - **Kinds:** an element's LikeC4 kind is its kinds' `must`, the first by name when there
-  are several, else `may`'s single member, else `unit`. Its `notation` is the registry
-  name. Neither icons nor shapes are exported: the core knows no C4, and pack icons live
-  outside the output directory. A pack-declared style is for later, if the log asks.
+  are several, else `may`'s single member, else `unit`. Shapes aren't exported: the core
+  knows no C4. A pack-declared style is for later, if the log asks. (Notation and icons:
+  below.)
 - **Relations:** a connection's kinds become one relationship kind, `data_trigger` for
   both, since LikeC4 gives a relation one kind. Its type is the title, cut at 60
   characters, with the whole type in `metadata`. LikeC4 refuses a relation within one
@@ -167,14 +167,13 @@ the number ADR 0029 gave `diff`; `diff` and `apply` follow it). The code is
   outer element's `metadata` (`inner_connections`).
 - **Tags:** `lifecycle_status`, the worst severity among a record's findings (a port's
   count toward its element), and attributes whose value is `true`, such as `external`.
-  Style rules: dashed borders before `implementation`, faded once `deprecated` or
-  `decommissioned`, muted for `external`, amber for warnings, red for errors.
+  (Style rules: below.)
 - **`attrs.technology`** is LikeC4's `technology`; other attributes are `metadata`, with
   the ID, kinds, `language`, bindings, `satisfies`, templates and unconnected ports.
 - **Views include exactly what they draw** (`drawn`), and their `of`, as one `include`
   list. LikeC4 lifts relations to the ancestors a view shows. The view named `root` is
   LikeC4's `index`; without one, LikeC4 makes its own.
-- **Not done:** `--instances` (template instances as groups), icons, and an MCP tool.
+- **Not done:** `--instances` (template instances as groups), and an MCP tool.
 
 **`--serve` (2026-11-13, project owner):** `pernocta export likec4 --serve` starts
 LikeC4's dev server on the export and exports again whenever the project changes, so no
@@ -183,3 +182,27 @@ and keeps its input current, which P4 asks for. It writes nothing but the git-ig
 export, so it is not an integration in P5's sense. `Session.watch` now yields a change made
 since the session's last load first: without it, a change between the export and the start
 of watching was missed.
+
+**What the picture says (2026-11-13, project owner):**
+
+- **One visual channel per meaning.** Colour is for findings: yellow for info, orange for
+  warnings, red for errors (LikeC4 has no yellow or orange, so the specification defines
+  them); `external` is muted. A structural diff takes a dotted border with partial opacity
+  (ADR 0029 §3), so a red finding and a red removal stay apart. A border alone never tells
+  anything apart, being too faint to read, so `lifecycle_status` is a tag without a style.
+- **Arrowheads say a connection's kinds**, through the kind hierarchy: filled for
+  `trigger`, with or without `data`; hollow for `data` alone; open for `requires` alone;
+  filled for anything else. Lines are solid; dotted is for diffs.
+- **Two opposite connections of one type are one relation** (`<->`), with a head at each
+  end from that end's own connection, and the kinds both have as its LikeC4 kind. Both
+  connections, with their kinds and phase, are in `metadata`.
+- **`custom.` is dropped** from the project's names where they are shown: kinds' notations
+  and identifiers, and types in titles. Where two short identifiers would collide, the full
+  ones are kept. `metadata` keeps names whole. A connection of type `nothing` has no title.
+- **Findings** are in the `metadata` of the element or relation they concern, a port's on
+  its element. Every view's description, in Markdown, goes on with the project's
+  `check --stats` figures and every finding: those on elements and connections, then, in a
+  section of their own, the others (packs, kinds, configuration).
+- **Icons:** the icon of an element's LikeC4 kind (its own, or the one its ancestors agree
+  on, if K1 found it usable) is copied to `icons/` beside `pernocta.c4` and named by the
+  element. pernocta's own kinds have none yet.

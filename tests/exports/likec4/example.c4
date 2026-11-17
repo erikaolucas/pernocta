@@ -11,19 +11,27 @@ specification {
   element c4_software_system {
     notation "c4.software_system"
   }
-  element custom_repository {
-    notation "custom.repository"
-  }
   element python_distribution {
     notation "python.distribution"
+  }
+  element repository {
+    notation "repository"
   }
   element sql_database {
     notation "sql.database"
   }
-  relationship data
-  relationship data_trigger
+  relationship data {
+    notation "data"
+    head onormal
+  }
+  relationship data_trigger {
+    notation "data, trigger"
+    head normal
+  }
   tag info
   tag warning
+  color orange #F97316
+  color yellow #EAB308
 }
 
 model {
@@ -63,7 +71,7 @@ model {
         requirements ["R-38JSYHRG"]
       }
     }
-    event_store = custom_repository "event_store" {
+    event_store = repository "event_store" {
       link ../../requirements/R-3FC8JVSW-deleted-events.md#options "R-3FC8JVSW#options: What happens to events deleted upstream"
       link ../../requirements/R-SXTTFEN4-idempotent-upsert.md "R-SXTTFEN4: Fetching is idempotent; newer upstream versions replace stored ones"
       metadata {
@@ -81,6 +89,7 @@ model {
         binds ["python:quakelog.fetcher"]
         requirements ["R-EY9YGQ5V"]
         templates ["custom:call", "custom:usgs_fdsn_event"]
+        findings ["port api: G6 warning: may have a type outside that of port query (custom:P-9T4FD3RC) (at most messaging.request)"]
       }
     }
     sync = c4_component "sync" {
@@ -98,87 +107,161 @@ model {
     metadata {
       id "E-85SYEMAH"
       templates ["custom:usgs_fdsn_event"]
+      findings ["port query: G6 warning: may have a type outside that of port query (custom:P-9T4FD3RD) (at most messaging.request)"]
     }
   }
   quakelog.event_store -[data]-> quakelog.database {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-25TZ9P33"
       source_port "quakelog.event_store:db"
       target_port "quakelog.database:sql"
+      findings ["G9 warning: may carry values port quakelog.database:sql doesn't accept (derived from the producing port and any template)"]
     }
   }
   usgs_event_service -[data]-> quakelog.fetcher {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-2CVHS08P"
       source_port "usgs_event_service:results"
       target_port "quakelog.fetcher:events"
+      phase "run"
+      findings ["G6 warning: may have a type outside that of connection custom:C-9T4FD3RH (at most custom.usgs_events_documented | messaging.error)"]
     }
   }
   quakelog.sync -[data_trigger]-> quakelog.event_store {
     #info
+    style {
+      color yellow
+    }
     metadata {
       id "C-E1KWA3JN"
       source_port "quakelog.sync:write"
       target_port "quakelog.event_store:upsert"
       kinds ["data", "trigger"]
+      findings ["G9 info: may carry values port quakelog.event_store:upsert doesn't accept (derived from the producing port and any template)"]
     }
   }
   quakelog.fetcher -[data_trigger]-> usgs_event_service "json:{\"properties\":{\"endtime\":{\"type\":\"string\"},\"format\":{\"…" {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-G315S0ZT"
       source_port "quakelog.fetcher:api"
       target_port "usgs_event_service:query"
       kinds ["data", "trigger"]
+      phase "run"
       type "json:{\"properties\":{\"endtime\":{\"type\":\"string\"},\"format\":{\"const\":\"geojson\"},\"minmagnitude\":{\"type\":\"number\"},\"starttime\":{\"type\":\"string\"}},\"required\":[\"format\",\"starttime\",\"endtime\"],\"type\":\"object\"}"
+      findings ["G6 warning: may have a type outside that of connection custom:C-9T4FD3RG (at most messaging.request)", "G9 warning: may carry values port quakelog.fetcher:api doesn't produce (for example json:{\"properties\":{\"endtime\":{\"type\":\"string\"},\"format\":{\"const\":\"geojson\"},\"minmagnitude\":{\"type\":\"number\"},\"starttime\":{\"type\":\"string\"}},\"required\":[\"format\",\"starttime\",\"endtime\"],\"type\":\"object\"})", "G9 warning: may carry values port usgs_event_service:query doesn't accept (for example json:{\"properties\":{\"endtime\":{\"type\":\"string\"},\"format\":{\"const\":\"geojson\"},\"minmagnitude\":{\"type\":\"number\"},\"starttime\":{\"type\":\"string\"}},\"required\":[\"format\",\"starttime\",\"endtime\"],\"type\":\"object\"})"]
     }
   }
   operator -[data_trigger]-> quakelog.cli {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-HARJE8BY"
       source_port "operator:shell"
       target_port "quakelog.cli:commands"
       kinds ["data", "trigger"]
+      findings ["G9 warning: may carry values port quakelog.cli:commands doesn't accept (derived from the producing port and any template)"]
     }
   }
   quakelog.sync -[data_trigger]-> quakelog.fetcher {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-KQBMMYT2"
       source_port "quakelog.sync:fetch"
       target_port "quakelog.fetcher:query"
       kinds ["data", "trigger"]
+      findings ["G9 warning: may carry values port quakelog.fetcher:query doesn't accept (derived from the producing port and any template)"]
     }
   }
   pydantic -[data]-> quakelog.decoder "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:C…" {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-P1J5S9FP"
       source_port "pydantic:exports"
       target_port "quakelog.decoder:imports_pydantic"
+      phase "load"
       type "{python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict}"
+      findings ["G9 warning: may carry values port pydantic:exports doesn't produce (for example {python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict})", "G9 warning: may carry values port quakelog.decoder:imports_pydantic doesn't accept (for example {python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict})"]
     }
   }
   quakelog.cli -[data_trigger]-> quakelog.sync {
     #warning
+    style {
+      color orange
+    }
     metadata {
       id "C-Z7X2D8M4"
       source_port "quakelog.cli:run"
       target_port "quakelog.sync:run_fetch"
       kinds ["data", "trigger"]
+      findings ["G9 warning: may carry values port quakelog.sync:run_fetch doesn't accept (derived from the producing port and any template)"]
     }
   }
 }
 
 views {
+  style element.tag = #info {
+    color yellow
+  }
   style element.tag = #warning {
-    color amber
+    color orange
   }
   view context {
     title "context"
+    description '''
+      ### Stats
+
+      - 56 records: 10 elements, 16 ports, 8 connections, 1 invariant, 4 instances, 1 view, 1 kind, 2 types, 13 template records
+      - 10 elements: 5 bound, 4 planned, 0 external
+      - 0 unmapped files
+      - 24 bound lines; 2333.3 records per thousand lines
+
+      ### Findings
+
+      - `C-25TZ9P33: quakelog.event_store:db → quakelog.database:sql`: G9 warning: may carry values port quakelog.database:sql doesn\'t accept (derived from the producing port and any template)
+      - `C-2CVHS08P: usgs_event_service:results → quakelog.fetcher:events`: G6 warning: may have a type outside that of connection custom:C-9T4FD3RH (at most custom.usgs_events_documented | messaging.error)
+      - `C-E1KWA3JN: quakelog.sync:write → quakelog.event_store:upsert`: G9 info: may carry values port quakelog.event_store:upsert doesn\'t accept (derived from the producing port and any template)
+      - `C-G315S0ZT: quakelog.fetcher:api → usgs_event_service:query`: G6 warning: may have a type outside that of connection custom:C-9T4FD3RG (at most messaging.request)
+      - `C-G315S0ZT: quakelog.fetcher:api → usgs_event_service:query`: G9 warning: may carry values port quakelog.fetcher:api doesn\'t produce (for example json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"})
+      - `C-G315S0ZT: quakelog.fetcher:api → usgs_event_service:query`: G9 warning: may carry values port usgs_event_service:query doesn\'t accept (for example json:{"properties":{"endtime":{"type":"string"},"format":{"const":"geojson"},"minmagnitude":{"type":"number"},"starttime":{"type":"string"}},"required":["format","starttime","endtime"],"type":"object"})
+      - `C-HARJE8BY: operator:shell → quakelog.cli:commands`: G9 warning: may carry values port quakelog.cli:commands doesn\'t accept (derived from the producing port and any template)
+      - `C-KQBMMYT2: quakelog.sync:fetch → quakelog.fetcher:query`: G9 warning: may carry values port quakelog.fetcher:query doesn\'t accept (derived from the producing port and any template)
+      - `C-P1J5S9FP: pydantic:exports → quakelog.decoder:imports_pydantic`: G9 warning: may carry values port pydantic:exports doesn\'t produce (for example {python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict})
+      - `C-P1J5S9FP: pydantic:exports → quakelog.decoder:imports_pydantic`: G9 warning: may carry values port quakelog.decoder:imports_pydantic doesn\'t accept (for example {python.symbol:pydantic:BaseModel, python.symbol:pydantic:ConfigDict})
+      - `C-Z7X2D8M4: quakelog.cli:run → quakelog.sync:run_fetch`: G9 warning: may carry values port quakelog.sync:run_fetch doesn\'t accept (derived from the producing port and any template)
+      - `quakelog.fetcher:api`: G6 warning: may have a type outside that of port query (custom:P-9T4FD3RC) (at most messaging.request)
+      - `usgs_event_service:query`: G6 warning: may have a type outside that of port query (custom:P-9T4FD3RD) (at most messaging.request)
+
+      ### Other findings
+
+      - K11 info: domain \'json\' declares \'set\', but the pack provides no implementation: its values are unknown (`json`)
+      - K11 info: domain \'json\' declares \'type_source\', but the pack provides no implementation: its values are unknown (`json`)
+      - K11 info: domain \'pep440\' declares \'version_scheme\', but the pack provides no implementation: its values are unknown (`pep440`)
+      - K13 info: pack \'git\' is listed, but nothing in this project uses its names (`pernocta.toml.packs.git`)
+      - K13 info: pack \'mermaid\' is listed, but nothing in this project uses its names (`pernocta.toml.packs.mermaid`)
+      - K11 info: domain \'python.symbol\' declares \'set\', but the pack provides no implementation: its values are unknown (`python.symbol`)
+      - K11 info: domain \'python.type\' declares \'set\', but the pack provides no implementation: its values are unknown (`python.type`)
+      - K11 info: domain \'semver\' declares \'version_scheme\', but the pack provides no implementation: its values are unknown (`semver`)
+    '''
     include
       operator,
       pydantic,

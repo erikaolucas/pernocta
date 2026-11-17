@@ -69,7 +69,7 @@
 | **Element** | A thing in the system: a component, store, thread, person, chip. Parents wrap their children ([ADR 0013](../decisions/0013-ports-parents-isolation.md)), and each element has one parent or none: containment is a tree ([ADR 0026](../decisions/0026-tree-model-and-instance-records.md)) | `element` record |
 | **Port** | A named endpoint on an element, one-way and single-typed: it produces or consumes, with kinds and a type (§2.3) | `port` record |
 | **Connection** | An edge from a producing port to a consuming one, with its own kinds and payload type ([ADR 0016](../decisions/0016-connections-describe-themselves.md)) | `connection` record |
-| **Kind** | A name in a hierarchy, for elements or for connections. A connection kind is a graph: `trigger`, `data`, and kinds from packs ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | `kind` records, from packs and `kinds.toml` |
+| **Kind** | A name in a hierarchy, for elements or for connections. A connection kind is a graph: `trigger`, `data`, `requires` ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md)), and kinds from packs ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)) | `kind` records, from packs and `kinds.toml` |
 | **Template** | Structure that other structure follows: an element with its parts, their ports, connections and invariants. A protocol, a building block or a pattern (§3) | Records in a template context: a pack's `templates/`, or `pernocta/templates/` |
 | **Type source** | A file whose definitions types refer to: OpenAPI, `.proto`, a header, an X-macro manifest, a register map, a JSON Schema ([types.md §5](types.md#5-type-sources)) | A file in the repository, referenced from type expressions |
 | **Invariant** | A property of paths in one kind's graph: no path, or no cycle (§7.3) | `invariant` record |
@@ -574,7 +574,7 @@ Verification that data can't express will be pack code, once it has a declaring 
 
 Every connection has a set of **kinds**, each of which is a graph it belongs to
 ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3), and may follow a **template** that says how it works (§3). The core defines
-the kinds `trigger` and `data` and no templates; packs define further kinds, and templates
+the kinds `trigger`, `data` and `requires` and no templates; packs define further kinds, and templates
 of their own (a Python call, an HTTP exchange, an SQL session), each pack organised around
 one idea.
 

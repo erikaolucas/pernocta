@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 15 (2026-11-13).** This is the concrete format that ADRs
+> **Status: draft v1, revision 16 (2026-11-13).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -13,7 +13,8 @@
 > [0019](../decisions/0019-lifecycle-status.md),
 > [0020](../decisions/0020-reading-code.md),
 > [0026](../decisions/0026-tree-model-and-instance-records.md),
-> [0027](../decisions/0027-exported-diagrams-gui-paused.md) and
+> [0027](../decisions/0027-exported-diagrams-gui-paused.md),
+> [0030](../decisions/0030-two-languages-import-edges-ci-gate.md) and
 > [0033](../decisions/0033-descriptions.md) decided, revised by the 2026-10-14 review
 > ([types.md §0](types.md#0-decisions-review-2026-10-14)). It covers model records,
 > bindings, requirement files, project configuration, packs and integration manifests.
@@ -28,6 +29,11 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 16 changes** ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md) §3):
+- The core vocabulary gains the connection kind `requires` (§2.1): *a* needs *b* to be
+  built, loaded or run. It arrives before the rest of ADR 0030, which checks it against
+  the code's imports.
 
 **Revision 15 changes** ([ADR 0033](../decisions/0033-descriptions.md)):
 - Elements, ports, connections, views, types and invariants gain `description` (§3.1–§3.4,
@@ -218,7 +224,7 @@ form; views, kinds and types stay in `model/`.
   `c4.component`), or `custom` for the project's own (`custom.repository`).
 - Single-segment names belong to the core or to the pack with that ID:
   - the core vocabulary ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §4): the types `any` and `nothing`, the element kind
-    `unit`, the connection kinds `trigger` and `data`, and the virtual input `unmodelled`
+    `unit`, the connection kinds `trigger`, `data` and `requires`, and the virtual input `unmodelled`
   - a pack's own ID, such as the domain `json` from the pack `json`
 - **No pack may take a core name, `custom` or `path` as its ID**, so pack names never
   collide with the core's, the project's or the `path` binding scheme.

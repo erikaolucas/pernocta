@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import json
 import re
 import sys
@@ -713,6 +714,9 @@ class Session:
             self.dir.resolve(),
             target,
             views,
+            stats=model_stats(project.project, project.code, project.findings),
+            icon=functools.partial(names.icon_text, project),
+            ancestors=project.registry.kind_ancestors,
         )
         return ExportResult(format, target, likec4.export(source))
 

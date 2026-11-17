@@ -109,12 +109,24 @@ def icon(project: ProjectResult, uri: str, name: str) -> ResourceResult:
     found = registry.icon(name)
     if found is None:
         raise UnknownReference(uri, f"kind {name} has no icon, nor one its ancestors agree on")
+    text = icon_text(project, name)
+    if text is None:
+        raise UnknownReference(uri, f"kind {found[0]}'s icon isn't usable (K1)")
+    return ResourceResult(uri, "image/svg+xml", text)
+
+
+def icon_text(project: ProjectResult, name: str) -> str | None:
+    """A kind's icon as SVG text: its own or the one its ancestors agree on, if K1 found it
+    usable."""
+    registry = project.registry
+    found = registry.icon(name) if name in registry.kinds else None
+    if found is None:
+        return None
     owner_kind, path = found
     if any(f.code in ("K1", "D7") and f.location.record == owner_kind for f in project.findings):
-        raise UnknownReference(uri, f"kind {owner_kind}'s icon isn't usable (K1)")
+        return None
     owner = registry.kinds[owner_kind].origin.owner or PROJECT
-    text = (registry.root_of(owner) / path).read_bytes().decode("utf-8")
-    return ResourceResult(uri, "image/svg+xml", text)
+    return (registry.root_of(owner) / path).read_bytes().decode("utf-8")
 
 
 # ---- neighbourhoods

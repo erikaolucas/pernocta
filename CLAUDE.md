@@ -34,8 +34,9 @@ server registered in `.mcp.json` (step 7). Then, in order
 (ADR 0031 §2, done); the LikeC4 exporter (ADR 0027, done: `pernocta export likec4`),
 then the Mermaid one; structural diffs (ADR 0029),
 whose Markdown and LikeC4 formats build on the exporters; the replay harness (ADR 0031
-§3); Python and TypeScript with import edges, D2, D3, the `requires` kind, the CI gate and
-guided onboarding (ADR 0030); and, throughout, the friction log and measurement
+§3); Python and TypeScript with import edges, D2, D3, the CI gate and
+guided onboarding (ADR 0030; its `requires` kind is done, and pernocta's model carries its
+dependency graph); and, throughout, the friction log and measurement
 ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
@@ -126,8 +127,10 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   template as `<owner>:<name>` ([ADR 0026](docs/decisions/0026-tree-model-and-instance-records.md)), and conforms when each of its
   intervals lies within its template's. Kinds within a bound use closed-world inclusion:
   `must` is the meaning a thing has at least, `may` at most.
-- The core connection kinds are `trigger`, `data` and, once ADR 0030 is implemented,
-  `requires` (a static dependency, for which imports are the evidence; [ADR 0030](docs/decisions/0030-two-languages-import-edges-ci-gate.md)).
+- The core connection kinds are `trigger`, `data` and `requires` (a static dependency, for
+  which imports are the evidence; [ADR 0030](docs/decisions/0030-two-languages-import-edges-ci-gate.md)).
+  A new sort of relation between elements is a connection kind, with its own graph, not a
+  record type of its own.
 - Pernocta focuses on two languages, Python and TypeScript, while the core stays
   language-agnostic (ADR 0030).
 - Attributes first: a new property in its early stages is an attribute (`attrs.<key>`,

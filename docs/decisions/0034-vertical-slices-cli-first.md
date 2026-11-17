@@ -1,0 +1,330 @@
+# ADR 0034: Vertical slices in layers, and a git-like command line first
+
+**Status:** proposed (2026-11-16), for the project owner's review.
+**Amends:** FOUNDING §1 (the purpose), P6 (the primary interface) and §5 (what the
+month-six gate judges); [ADR 0028](0028-mcp-server-first.md) (the order of work);
+[ADR 0029](0029-structural-diffs.md) §3 (the order of formats);
+[ADR 0030](0030-two-languages-import-edges-ci-gate.md) (what declared `requires`
+connections are); [ADR 0027](0027-exported-diagrams-gui-paused.md) (the Mermaid exporter
+leaves the near plan).
+**Builds on:** [ADR 0031](0031-measurement-before-features.md),
+[ADR 0032](0032-tests-verify.md).
+
+## Context
+
+The project owner's direction of 2026-11-16:
+
+- Vertical slice architecture is the first-class architecture and way of developing.
+  pernocta should follow it and model it well. Reducing unnecessary interconnectedness is
+  a goal with precise measures.
+- The first-class feature is a command line like git's, reporting on structure as git
+  reports on files: local structural changes, structural diffs and so on. MCP comes
+  second. Pictures come last.
+- Slices sit in layers. The command line and the MCP server are slices of an interface
+  layer; check, diff, authoring and the rest are slices of a layer of operations; a
+  consistent API between the two keeps the choice on each side independent of the other.
+  "Slices never require slices" holds among siblings, within one layer.
+- Slices register themselves. Adding a feature adds no code to the command line or the MCP
+  server, and no list of features is kept anywhere: adding or removing one changes nothing
+  else in the codebase.
+- Features are a construct pernocta must model: work divided by feature is what kanban
+  boards, Gantt charts and trackers already handle. What a feature is (requirements,
+  elements, or most likely both) is not settled.
+- A model is a systems-engineering view of the project, not something scraped from the
+  code. `requires` is the dependency of one feature on another.
+- The fundamental goal is to nudge people and agents toward good long-term
+  systems-engineering decisions by default; integration with existing tools is the second.
+- Guaranteeing test coverage, or selecting tests, is not a goal: other tools do that, and
+  integrating with them is the feature.
+
+Where pernocta stands:
+
+- **Its outer ring is cut by technical layer, not by feature.** Every operation is spread
+  over `api/session.py` (fifteen operations in one class), `api/results.py`, `text.py`,
+  `cli/__init__.py` (every command, 1,012 lines) and `mcpserver/tools.py` (every tool).
+  Adding ADR 0029's `diff` would touch all five, and three test files.
+- **Its core is compiler-shaped.** Every command loads, resolves and checks the whole
+  model: model, sets, types, registry, store, code, requirements and check are about 11,100
+  of 18,800 lines. Slicing that by feature would duplicate it.
+- **Its dependency graph** (lifted by hand, ADR 0030, 2026-11-13): 18 elements, 62 edges,
+  propagation cost 48%. `store`, `registry`, `code` and `requirements` form one cycle,
+  and `api` is a hub every frontend passes through.
+- **Its model mirrors its packages** (ADR 0028 §4, at C4's levels) and has no
+  requirements, so pernocta's own features are not modelled at all.
+- FOUNDING P6 makes the MCP server the primary interface; ADR 0028 put it first; ADR
+  0029's diff waits behind the Mermaid exporter.
+
+## Decision
+
+### 1. The purpose (FOUNDING §1)
+
+pernocta's first aim is to **nudge whoever works on a codebase, person or agent, toward
+good long-term systems-engineering decisions by default**: structure that stays flexible,
+open, maintainable and testable. Seeing and steering a codebase at the level of intent and
+structure is how it does that. The second aim is **to work well with the tools around a
+project**, which includes connecting software together, the second aim until now.
+
+A nudge is one of three things, and never a refusal or a rewrite (P2):
+
+- a **default**: what `init` proposes, what templates hold;
+- a **cost shown when it is incurred**: `status` and `diff` say what coupling a change adds
+  (§2, §7);
+- a **graded finding**, info unless a person raises it (P9, P14).
+
+A nudge people learn to ignore is noise, and is measured as such (ADR 0031 §3).
+
+### 2. The command line first (FOUNDING P6)
+
+P6 becomes: *The API is the product. The command line is the primary interface, modelled
+on git: it reports on structure as git reports on files. The MCP server is the second
+interface over the same operations. Anything one can do the other can, unless the
+operation belongs to one interface (§3).* Agents use git-like command lines well; MCP keeps
+what only it has: typed results, resources, change notifications and prompts.
+
+The git-like commands:
+
+- `pernocta status`: the working tree against `HEAD`, short. It lists the records added,
+  changed and removed, the elements whose bound code changed, the unmapped files, the
+  findings added and resolved, and the change in coupling (§7).
+- `pernocta diff [<base>] [<head>]`: ADR 0029, unchanged in content.
+- `pernocta log [<ref>]`: the commits that changed a record, or its element's bound
+  code, newest first.
+- `pernocta show <ref>@<rev>`: a record as it was at a git revision.
+
+All four need one core piece: model files read at a git revision behind `files.py`, as
+ADR 0029 §1 planned. Like every command they take `--format json` and keep cli.md's exit
+codes.
+
+ADR 0029 §3's formats are built in this order: text, JSON, Markdown (its tables, without
+the Mermaid flowchart), and LikeC4 last.
+
+### 3. Vertical slices, in layers
+
+A **layer** is a parent whose children are slices, with an API that is the only way across
+it. A **slice** is one feature from end to end *within its layer*: deleting the feature
+deletes the slice, and nothing else changes. Not every feature sits at the same level.
+
+pernocta has two layers above its kernel, and the API between them:
+
+- the **interface layer**: the command line and the MCP server. Each slice owns one
+  channel's conventions: parsing, help, completion and exit codes; or the protocol,
+  resources and notifications;
+- the **operations layer**: `check`, `diff`, `authoring` and the rest (§4). Each slice owns
+  its operations, their results and text, and its tests;
+- the **API** (`pernocta.api`) between them, through which every interface reaches every
+  operation. With *m* interfaces and *n* operations the work is *m* + *n*, not *m* × *n*, as
+  LSP makes it for editors and languages.
+
+The rules:
+
+1. **Siblings never require siblings.** Within a layer no slice requires another. Code that
+   two slices both need moves into the API or the kernel.
+2. **Across layers, through the API.** Rule 1 allows dependencies between layers. pernocta's
+   own layout routes them all through the API, so interfaces and operations never name
+   each other.
+3. **Slices register themselves.** An operation slice registers its operations with the API
+   as data:
+   - name, summary and help;
+   - parameters as a schema;
+   - result type and schema;
+   - text rendering;
+   - whether it writes;
+   - what only one interface uses: a CLI command's positional arguments and completion
+     sources, an MCP prompt or a tool's annotations.
+
+   Each interface presents every registered operation from that data. The CLI builds its
+   commands, help and completion. The MCP server answers `tools/list`, `tools/call`,
+   `prompts/list` and `prompts/get`, with the output schemas. No list of features is kept
+   anywhere: the API finds the operation slices by their directory, in name order (P7).
+   Adding a feature adds a directory, and removing one deletes it; neither touches an
+   interface, the API or the kernel.
+4. **Registering is cheap.** A slice registers when it is imported and defers its heavy
+   imports to the call, so the command line starts without loading every feature.
+
+**Registering with the API, not with each interface.** The alternative is an operation
+module calling the command line's and the MCP server's own registration. Rule 1 allows it,
+but every operation then knows every interface, and a third interface (HTTP, a language
+server) means changing every operation. Through the API it means changing none. The price
+is that the registration data must say everything an interface needs: where it can't, the
+data gains a field, and an interface never gains a special case for one operation.
+
+**The pattern repeats.** A layer is wherever a parent's children are interchangeable
+behind an API:
+
+- **packs** already are one, the registry being their API;
+- **the check families** could be: bindings, kinds, templates, invariants, and D2 and D3
+  behind the checker;
+- **exporters** could be, if more are added: LikeC4, SARIF and Mermaid behind `export`.
+
+Which layer a new feature belongs in is decided when it arrives.
+
+**Known names.** The interface layer and the API are ports and adapters (Cockburn's
+hexagonal architecture): the command line and the MCP server are driving adapters, and the
+API is the port. Slices that register themselves into a layer are the plugin, or
+microkernel, pattern. Vertical slices (Bogard) organise each layer.
+
+**For the projects pernocta models, this is the default, not an assumption.** The kinds for
+slices and layers, and their rules, come in a pack (P11) that `init --guided` (ADR 0030 §7)
+proposes. A library, compiler or pipeline can decline it, as pernocta's own kernel would.
+What doesn't depend on the architecture, the measures of §7 and features (§5), stays in
+the core.
+
+**Invariants over element kinds.** `from`, `to`, `within` and `unless_through` take fixed
+sets of IDs today. An invariant stating rule 1 has to list every slice, and a slice added
+later is not covered until someone adds it, which breaks rule 3: adding a feature would
+mean editing the invariant. Invariants therefore gain **selection by element kind**: where
+an invariant names elements, it may name a kind instead, and it then covers every element
+of that kind, including those added later. This ADR's acceptance is the friction-log entry
+ADR 0031 §5 asks for. Modelling the slices (friction log, 2026-11-16) found two refinements
+for the same design to consider:
+
+- `no_path` between the members of one set must not count a path from a member to itself;
+- rule 1 is about siblings, so a selection may need restricting to the children of one
+  parent.
+
+More invariant semantics will follow, each under ADR 0031 §5. Their possibilities are
+recorded in the friction log as they appear.
+
+### 4. pernocta's own layout
+
+```
+src/pernocta/main.py                   the entry point: `pernocta` the command line, `pernocta mcp` the server
+src/pernocta/interfaces/cli/           the command line: commands, help and completion from what is registered
+src/pernocta/interfaces/mcp/           the MCP server: protocol, resources, notifications
+src/pernocta/api/                      the API: registration, dispatch, Session, results
+src/pernocta/operations/<operation>/   its operations, results and text, and their registration
+src/pernocta/<kernel packages>/        where they are now
+tests/operations/<operation>/   tests/interfaces/<interface>/   tests/kernel/   tests/system/
+```
+
+- **The API** gains registration and dispatch. `Session` keeps loading, caching,
+  revisions, resolution and write transactions; the operations move to their slices.
+  `pernocta.api` still offers each operation to Python callers. api.md describes
+  operations, as it does now, and cli.md the commands the CLI presents.
+- **Result schemas** are generated from the registered results, as the MCP tools' are now.
+  The MCP server's text content stays the operation's text, which the CLI prints.
+- **The one sibling dependency in the interface layer today**, `cli` requiring
+  `mcp_server`, has two causes, and both go away:
+  - `pernocta mcp` becomes the entry point choosing an interface;
+  - `init --mcp` becomes an operation slice, `mcp_registration`, writing `.mcp.json` as
+    other operations write files.
+- **MCP prompts** are registered by the operation whose text they carry: `review_drift` by
+  `check`, `scope_change` by `context`, `propose_structure` by `diff`. The MCP server reads
+  resources through `show`'s operation. Change notifications are the MCP server's own.
+- **`export --serve`** is `export_likec4`'s: a long-running operation.
+- **The check families** are already one module each and could become a layer of their
+  own; not now.
+- **The kernel is levelled, not sliced.** The cycle between `store`, `registry`, `code` and
+  `requirements` is broken as a step of its own.
+
+The slices:
+
+| Slice | Layer | Command line | MCP | Code today |
+|---|---|---|---|---|
+| `cli` | interfaces | | | `cli` |
+| `mcp` | interfaces | | | `mcpserver` |
+| `init` | operations | `init` | | `api.session.init`, `cli` |
+| `check` | operations | `check` | `check`, prompt `review_drift` | `api.session`, `text`, `cli`, `mcpserver` |
+| `show` | operations | `show` | `get`, `list`, resources | `api.session`, `text`, `cli`, `mcpserver` |
+| `context` | operations | `context` | `context_for_change`, prompt `scope_change` | `api.context`, `cli`, `mcpserver` |
+| `authoring` | operations | `element`, `port`, `link`, `unlink`, `invariant`, `view`, `template use` | `create`, `update`, `remove`, `use_template` | `api.writes`, `authoring`, `cli`, `mcpserver` |
+| `new_requirement` | operations | `req new` | `new_requirement` | `api.session`, `cli`, `mcpserver` |
+| `format` | operations | `format` | | `api.session`, `cli` |
+| `packs` | operations | `pack lock`, `install`, `fetch`, `list` | | `api.session`, `api.install`, `cli` |
+| `export_likec4` | operations | `export likec4`, `--serve` | | `export`, `cli.serve`, `api.session` |
+| `mcp_registration` | operations | `init --mcp` | | `mcpserver.registration`, `cli` |
+| `status` | operations | `status` | | new |
+| `diff` | operations | `diff`, `apply` | `diff`, `apply`, prompt `propose_structure` | new (ADR 0029) |
+| `log` | operations | `log` | | new |
+
+The command line and MCP columns say what each operation registers for each interface, not
+lists either interface keeps.
+
+### 5. Features
+
+What a feature is stays open: requirements, elements, or, most likely, both. The working
+assumption is that a feature has an element, its slice (each operation slice in §4 is one
+feature), and that requirements link to that element through `satisfies`, as any
+requirement links to structure now. Whether a feature needs a record or a kind of its own
+is decided in an ADR of its own, when the friction log asks.
+
+Whatever a feature becomes:
+
+- tracker items (Jira, Linear, GitHub Issues) are linked through `references`
+  (FOUNDING §2);
+- schedules and assignments stay in the tracker (FOUNDING §4);
+- `requires` is a dependency in the code, not an order of delivery: "B after A" on a Gantt
+  chart is not always one.
+
+### 6. `requires` is declared; imports are evidence
+
+A declared `requires` connection is intent: a slice using the API or the kernel, or a
+dependency inside the kernel that the design wants stated. Interfaces and operations never
+require each other (§3, rule 2); an interface reaches an operation at run time, as a
+`trigger` through the API. Import edges (ADR
+0030 §2) are extracted and derived, never written, and D2 and D3 compare the two (ADR
+0030 §4). This is P1 as written: imports are extracted, grouping and intent are authored.
+
+The 62 connections lifted by hand on 2026-11-13 are authored copies of what the Python pack
+will extract. They are removed when ADR 0030 §2 and §4 land, and the extracted graph
+replaces them.
+
+### 7. Measures of interconnectedness
+
+`pernocta check --stats` reports, over the declared graph and, once it exists, the
+extracted one:
+
+- **propagation cost**: the share of element pairs (*a*, *b*) where *a* reaches *b* along
+  `requires`, each element reaching itself (MacCormack, Rusnak and Baldwin 2006; Lakos's
+  CCD is the same sum, normalised differently). It is the expected share of the project a
+  change to one element can affect;
+- **cycles**: strongly connected components of more than one element;
+- **edges between sibling slices**, which §3's rule 1 says should be none;
+- **undeclared edges**: the number of D2 findings;
+- **scattering**: slices per requirement, once features are settled (§5).
+
+`status` and `diff` report how a change moves each of these. No thresholds until the
+friction log asks for them.
+
+### 8. Tests
+
+pernocta does not guarantee coverage and does not select tests. Tests are laid out by
+slice (§4), so a slice's tests are a directory, and a tool that selects tests (Tach,
+Pants, Nx, pytest-testmon) can be given the slice graph. That integration comes later,
+under P5. ADR 0032 (tests as elements that verify) is unchanged.
+
+### 9. Order of work
+
+1. This ADR.
+2. pernocta's intended slices modelled in `pernocta/`, as `proposed`, in their two layers,
+   for the project owner to accept.
+3. Invariants over element kinds (§3), so that pernocta's model can state rule 1 for
+   slices it doesn't have yet.
+4. The outer ring refactored toward the model:
+   - the entry point;
+   - the API's registration and dispatch;
+   - the two interfaces presenting what is registered;
+   - the operations moved into their slices, one at a time, with the model's bindings
+     following the code.
+5. `status`, `diff` and `log` as the first new operation slices, with the git revision
+   source.
+6. ADR 0030's import edges with D2 and D3, and the measures of §7.
+7. Then the rest of ADR 0030, ADR 0032, the replay harness and the agent evaluation.
+
+The Mermaid exporter leaves the near plan. The LikeC4 exporter stays as it is, and its
+diff styling (ADR 0029 §3) waits for the LikeC4 format.
+
+## Consequences
+
+- **FOUNDING** §1, P6 and §5 are rewritten when this ADR is accepted; CLAUDE.md's project
+  and status sections with them.
+- **§5's gate** also asks whether pernocta's and quakelog's coupling falls, or stays low,
+  as they grow.
+- **ADR 0028's agent evaluation** (December 2026) compares the command line with the MCP
+  server, as well as with no pernocta at all.
+- **Measured by** (ADR 0031): propagation cost and edges between slices on pernocta's
+  declared graph at each step, and on its extracted graph from step 5, in the friction
+  log; after step 4, two tests of rule 3 for every operation slice: deleting its directory
+  leaves the rest loading and passing its tests, with the interfaces no longer offering
+  it; and the commit that adds an operation changes no file outside its directory (and
+  its tests'); and whether `status` is run before commits, per the log.

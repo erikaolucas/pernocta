@@ -2,12 +2,62 @@
 # Format: docs/spec/record-format.md, version 1.
 
 [[connection]]
+id = "C-056FH5PG"
+from = "P-EA8PP2EG"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-05HMAVFX"
+from = "P-3T8ZBG7P"
+to = "P-2H6XASBX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+description = "For `Stats`, which every view's description shows."
+
+[[connection]]
+id = "C-0DR157QR"
+from = "P-5FXSVY75"
+to = "P-TEWRWRVZ"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-0Y5K6M7H"
+from = "P-KFP9TWJ7"
+to = "P-JB46CRNH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "run"
+description = "Imported inside a function: views use the store's problems, and the store's package imports the module that checks views."
+
+[[connection]]
 id = "C-12EQSV1E"
 from = "P-ZBVKW060"
 to = "P-DTCFSR06"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.operation" }
 phase = "run"
+
+[[connection]]
+id = "C-17MXG6RC"
+from = "P-P805B2DD"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-1GFFJJE8"
+from = "P-3T8ZBG7P"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-1QKKWJA4"
@@ -19,11 +69,155 @@ phase = "run"
 description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
 
 [[connection]]
+id = "C-29GPQH2G"
+from = "P-067P1DVB"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-2SXVSEYF"
+from = "P-EA8PP2EG"
+to = "P-HAPAYS9G"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-39HHCAWM"
+from = "P-3T8ZBG7P"
+to = "P-JB46CRNH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-3AQTFY4A"
+from = "P-5FXSVY75"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-3VAV1CY1"
+from = "P-TYW38ASF"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-47E2K9S3"
+from = "P-EA8PP2EG"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-4EBGQHW3"
+from = "P-3T8ZBG7P"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-599AC3KF"
+from = "P-H998EAKN"
+to = "P-0JQKH8X7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-5H9YF3V9"
+from = "P-WPFGPQD0"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-5JSK7A6V"
+from = "P-32CQQHDJ"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-67Y80EVP"
+from = "P-CBPK7W88"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-70DRC2Y5"
 from = "P-VKYNWW9B"
 to = "P-D9EJAN0K"
 kinds = { exact = ["data", "trigger"] }
 description = "Runs `likec4 start` on the export, and writes it again as the model changes."
+
+[[connection]]
+id = "C-7KRGNPW5"
+from = "P-P805B2DD"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-7S4D8F7N"
+from = "P-AVDV56CP"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-7VDGJJRP"
+from = "P-KFP9TWJ7"
+to = "P-9K6HCFCP"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-87WE0C50"
+from = "P-H998EAKN"
+to = "P-8BA9Y8M4"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-89YM8DVR"
+from = "P-K9XDJGEW"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-8HBBFX83"
+from = "P-M0B6WKDA"
+to = "P-9K6HCFCP"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-8KC0Y74E"
+from = "P-AAKVSW2F"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-8NFGEVNC"
@@ -35,6 +229,55 @@ phase = "run"
 description = "Pack code imports nothing of the core but `pernocta.packapi`."
 
 [[connection]]
+id = "C-8RQ419ES"
+from = "P-KFP9TWJ7"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-95C46E5Y"
+from = "P-5FXSVY75"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-9AAQVN31"
+from = "P-6WQNCY41"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-9KZV6CDQ"
+from = "P-YADMRJ7J"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "build"
+description = "Type hints only."
+
+[[connection]]
+id = "C-9RMWECCG"
+from = "P-K2S2TAHN"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-ADRAVEBD"
+from = "P-M0B6WKDA"
+to = "P-XWSFTM3C"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-AEMBPCA5"
 from = "P-PQWGAN2S"
 to = "P-WPSZMSW6"
@@ -44,6 +287,151 @@ phase = "run"
 description = "Writes from `create`, `update`, `remove`, `use_template`, `format` and `init`."
 
 [[connection]]
+id = "C-BTRQ32TF"
+from = "P-WPFGPQD0"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-C5HGJYAE"
+from = "P-WPFGPQD0"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-CHYMBB69"
+from = "P-H998EAKN"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-CSJMY6E6"
+from = "P-H6WE8943"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-CTHET80Z"
+from = "P-EA8PP2EG"
+to = "P-KYQ0QWMS"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-CXVNBC24"
+from = "P-H998EAKN"
+to = "P-SDB0A4F6"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-CZJ86Q6F"
+from = "P-CMVZGH6M"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-D5Z0TRYB"
+from = "P-KFP9TWJ7"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-DN68CH1B"
+from = "P-M0B6WKDA"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-EG1E22EB"
+from = "P-EA8PP2EG"
+to = "P-EF5G50QR"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-ETKXVF53"
+from = "P-H998EAKN"
+to = "P-EF5G50QR"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-F2AYWHDR"
+from = "P-D699G9VA"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-F9WR9133"
+from = "P-KFP9TWJ7"
+to = "P-XWSFTM3C"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+description = "Through `semver.py`, which registry binds."
+
+[[connection]]
+id = "C-FB0TVA7B"
+from = "P-CYHW4JE1"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-FGV04SBT"
+from = "P-5FXSVY75"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-G279MNFZ"
+from = "P-9Q2DKM66"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-G3AN18NY"
+from = "P-5FXSVY75"
+to = "P-2H6XASBX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-GJZG3EEV"
+from = "P-H998EAKN"
+to = "P-HAPAYS9G"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-GMHZ3AZF"
 from = "P-0YZ47EFD"
 to = "P-RJ2WN86R"
@@ -51,6 +439,78 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.pack" }
 phase = "run"
 description = "`pernocta pack install`."
+
+[[connection]]
+id = "C-GR3TY6J6"
+from = "P-H998EAKN"
+to = "P-HANN8PVZ"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-GT2YX5EV"
+from = "P-ESPQENR2"
+to = "P-R19ADSXK"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-H6X3QMKS"
+from = "P-5FXSVY75"
+to = "P-X6QM92GX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-H8V35XY4"
+from = "P-H998EAKN"
+to = "P-1P3XCC8A"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-HBNJ7FFY"
+from = "P-M0B6WKDA"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-HSDP0GAC"
+from = "P-K9XDJGEW"
+to = "P-K90JKBG7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-HXT1HT55"
+from = "P-9Q2DKM66"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-J8GQ095C"
+from = "P-H998EAKN"
+to = "P-8ZCRJ40A"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-JKKG1Z48"
+from = "P-EA8PP2EG"
+to = "P-SDB0A4F6"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-K4G9XYK6"
@@ -70,12 +530,84 @@ phase = "run"
 description = "The file watcher: the one path from the core back to a frontend, since the core's writes are files."
 
 [[connection]]
+id = "C-KXR2Q3WG"
+from = "P-5FXSVY75"
+to = "P-XWSFTM3C"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-M18YS0MH"
+from = "P-5FXSVY75"
+to = "P-AAZQN13N"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-M3111VKN"
+from = "P-P805B2DD"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-MCAAP10X"
 from = "P-JE15EJ5W"
 to = "P-GENGRV51"
 kinds = { exact = ["data"] }
 type = { exact = "custom.source" }
 phase = "run"
+
+[[connection]]
+id = "C-MQ9DYNRJ"
+from = "P-H998EAKN"
+to = "P-X55Z6KT3"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-MT96N43P"
+from = "P-M0B6WKDA"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-MV4QA9WF"
+from = "P-AAKVSW2F"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-MVA15K1X"
+from = "P-JQBBHPNJ"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-N2VEERBY"
+from = "P-H998EAKN"
+to = "P-KYQ0QWMS"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-NHM1V069"
+from = "P-5FXSVY75"
+to = "P-MWJVDBFA"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-NV1J2XH0"
@@ -86,12 +618,125 @@ type = { exact = "custom.command" }
 phase = "run"
 
 [[connection]]
+id = "C-NVNK72KB"
+from = "P-K2S2TAHN"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-P0N13YMM"
+from = "P-3T8ZBG7P"
+to = "P-TEWRWRVZ"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-P0NTJZZD"
+from = "P-CBPK7W88"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-P3HJX0EH"
+from = "P-WPFGPQD0"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-P99DY6B0"
+from = "P-P805B2DD"
+to = "P-XWSFTM3C"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-PF5SD9QQ"
+from = "P-CBPK7W88"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-PFSN76HM"
+from = "P-KFP9TWJ7"
+to = "P-TEWRWRVZ"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "run"
+description = "Imported inside functions, so that the cycle with requirements doesn't arise at load."
+
+[[connection]]
+id = "C-PMWC5WMR"
+from = "P-H998EAKN"
+to = "P-WFB301TB"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-PTK4B6JE"
+from = "P-JKPWWRYJ"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-Q5D5X1WV"
+from = "P-M0B6WKDA"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-QXK8K5ZH"
+from = "P-3KJMP92K"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-R62GYBK3"
+from = "P-CBPK7W88"
+to = "P-X6QM92GX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-RZ57EFK4"
 from = "P-CDGJSFF7"
 to = "P-TX4TFB3E"
 kinds = { exact = ["data"] }
 type = { exact = "custom.grammar" }
 phase = "run"
+
+[[connection]]
+id = "C-S5JS201Q"
+from = "P-EA8PP2EG"
+to = "P-HANN8PVZ"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-SPECBTK0"
+from = "P-K2S2TAHN"
+to = "P-N2BSVX7K"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-T2K9GV3X"
@@ -102,12 +747,37 @@ type = { exact = "custom.model_files" }
 phase = "run"
 
 [[connection]]
+id = "C-T7AETK22"
+from = "P-H998EAKN"
+to = "P-B5XDSP9R"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-TXXCGNQP"
 from = "P-VM39Q83P"
 to = "P-DTCFSR06"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.operation" }
 phase = "run"
+
+[[connection]]
+id = "C-TYS2W4WC"
+from = "P-3KJMP92K"
+to = "P-2H6XASBX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+description = "For `Stats`; every other name comes through `pernocta.api`."
+
+[[connection]]
+id = "C-VCJ2WFJH"
+from = "P-JMBN58XB"
+to = "P-DVZ0S0H8"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
 
 [[connection]]
 id = "C-WE9AH0A6"
@@ -119,9 +789,82 @@ phase = "run"
 description = "`pernocta pack fetch`."
 
 [[connection]]
+id = "C-WHG182JT"
+from = "P-H998EAKN"
+to = "P-GFBZDDNR"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "run"
+description = "Imported inside the commands that need it, so other commands don't load the MCP SDK."
+
+[[connection]]
+id = "C-WKF2PDJD"
+from = "P-CBPK7W88"
+to = "P-9K6HCFCP"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-WT03EMHK"
+from = "P-P805B2DD"
+to = "P-X6QM92GX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-X5JJV70V"
+from = "P-CBPK7W88"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-Y99Y4GZ7"
+from = "P-WPFGPQD0"
+to = "P-XWSFTM3C"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
 id = "C-YE3FGQ1T"
 from = "P-KM46P3ND"
 to = "P-9N4DAJR3"
 kinds = { exact = ["data"] }
 type = { exact = "custom.pack" }
 phase = "run"
+
+[[connection]]
+id = "C-YX05QCVM"
+from = "P-5FXSVY75"
+to = "P-JB46CRNH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-Z4SGMMES"
+from = "P-M0B6WKDA"
+to = "P-X6QM92GX"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-ZGEK43ES"
+from = "P-EA8PP2EG"
+to = "P-0JQKH8X7"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"
+
+[[connection]]
+id = "C-ZX572AC7"
+from = "P-H998EAKN"
+to = "P-FM2AARRH"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+phase = "load"

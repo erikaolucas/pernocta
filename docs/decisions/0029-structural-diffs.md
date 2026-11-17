@@ -59,7 +59,12 @@ Everything is sorted by ID and the output is byte-identical for the same inputs 
   and changed elements and edges. Unchanged parts are drawn in grey so the change has a
   context.
 - **LikeC4**: the export of ADR 0027 with tags `added`, `removed` and `changed` and a style
-  rule for each, so the LikeC4 viewer shows the diff on the full model.
+  rule for each, so the LikeC4 viewer shows the diff on the full model. Decided on
+  2026-11-13 (project owner): an added element is green and a removed one red, both with a
+  dotted border and partial opacity; a relation the diff touches has a dotted line, where
+  lines are otherwise solid. Findings keep colour as their channel (ADR 0027), so border
+  and opacity tell a removal from an error; a border alone never tells anything apart,
+  being too faint to read. What `changed` looks like is open.
 
 The view a diff is drawn in is the root view by default, or `--view <name>`. Elements the
 diff touches that the view does not draw are listed, not drawn.

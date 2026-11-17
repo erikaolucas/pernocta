@@ -27,6 +27,13 @@ description = "A person who uses a software system. Mimics C4's person until per
 attrs.external = { type = "any" }
 
 [[kind]]
+name = "custom.slice"
+applies_to = [
+  "element",
+]
+description = "A vertical slice: one feature from end to end, with its operation, result, text, its entry points in each host, and its tests. Slices require the kernel and never each other (ADR 0034 §3)."
+
+[[kind]]
 name = "custom.software_system"
 applies_to = [
   "element",
