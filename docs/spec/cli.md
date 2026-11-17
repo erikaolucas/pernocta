@@ -153,6 +153,46 @@ Then the findings located on the record, as `check` prints them. `--depth <n>` (
 1) sets how far the neighbourhood reaches. JSON: the result of `get`
 ([api.md §4.3](api.md#43-get)).
 
+### 5.3a `pernocta status [--format text|json]`
+
+The working tree against `HEAD`, as `git status` reports files (ADR 0034 §2): one line for
+each change, in sections left out when nothing in them changed.
+
+```
+against HEAD (94f0574edcaf)
+
+records:
+  added    connection C-2KQ8M4ZD
+  changed  element store (E-4V92381F): lifecycle_status
+
+lifecycle:
+  store: proposed → implementation
+
+code changed:
+  store: src/app/store.py
+
+unmapped:
+  src/app/extra.py
+
+coupling:
+  propagation cost 50.0% → 75.0%
+  + store requires util: 1 pair more
+
+findings:
+  + src/app/extra.py:1: info D4 no element binds extra: 1 of the 1 top-level definitions here
+```
+
+- **Sections:** `records` (added, changed with the fields that changed, and `text` for a
+  requirement's text; removed), `lifecycle`, `code changed` (elements whose bound code
+  changed, by file), `unmapped` (changed files a language pack includes that no element
+  binds), `bindings`, `requirements`, `invariants`, `coupling` (when it moved: the
+  propagation cost, the `requires` edges added and removed with the pairs each made
+  reachable, and cycles formed and broken, by path) and `findings` (`+` added, `-`
+  resolved). With nothing changed: `nothing changed`.
+- **The comparison** is api.md §4.13.1's; JSON is the `status` result (api.md §4).
+- **Exit code:** 0, whatever changed; 2 outside a git repository, without a commit, or
+  when the project doesn't load at `HEAD` (such as files of another format version).
+
 ### 5.4 `pernocta format [--check] [--format text|json]`
 
 Rewrites the project's model and template files in canonical form (record-format §5): what

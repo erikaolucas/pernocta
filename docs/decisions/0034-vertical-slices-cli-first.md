@@ -651,3 +651,21 @@ findings resource, which `check` now registers itself.
 - **On this repository,** `HEAD` against a working tree with this part's changes: the
   working tree's state in 0.58 s, `HEAD`'s in 0.19 s, reusing the working tree's parses;
   `core.api` in scope in four files, and its `path:` binding naming one file more.
+
+**Step 5, fourth part (2026-11-17):** `pernocta status`, the first new operation slice.
+
+- **`src/pernocta/operations/status/`:** `work.py` compares the working tree's state with
+  `HEAD`'s; `text.py` prints one line a change, in sections left out when empty. The
+  command line's only, as §4's table says.
+- **Rule 3, measured:** the change that added it touched, outside the slice and its tests,
+  only `tests/system/test_offered.py`, whose list of commands names every slice, and the
+  model (`pernocta.operations.status` implemented and bound). No interface, no core module,
+  no other slice.
+- **Its own text, not `check`'s:** the coupling lines `check --stats` prints are `check`'s,
+  and a sibling can't use them (rule 1). `status` prints the change in coupling, which
+  `check` doesn't, so little is duplicated. Cycles are listed by path, the JSON's by ID.
+- **Its first run** reported its own three files as unmapped, with their D4 findings, before
+  the model bound them; once bound, the binding was a record change, not code changed.
+- **Not handled:** a repository without commits, where `HEAD` names nothing, exits 2 as an
+  unknown revision. `git status` says "No commits yet"; whether `status` should compare
+  with an empty project there is left until the friction log asks.

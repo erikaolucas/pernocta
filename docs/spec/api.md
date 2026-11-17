@@ -118,6 +118,8 @@ write transaction (`pernocta.api.writes.commit`).
 | `Session.refresh()`, `Session.revision()` | core | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | core | no | `ChangesResult` | (none) | (with the MCP server) |
 | `Session.watch(stop=None, step_ms=100)` | core | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
+| `Session.at(rev)`, `Session.state(rev=None)`, `compare(base, head)` | core (§2, §4.13.1) | no | `Snapshot`, `State`, `Comparison` | `show <ref>@<rev>`, `status` | tool `get` with `<ref>@<rev>` |
+| `status(session)` | `status` | no | `StatusResult` | `status` | (none: an agent compares with `diff`) |
 | `check(session, refs=(), select=(), ignore=(), stats=False)` | `check` | no | `CheckResult` | `check` | tool `check`; prompt `review_drift`; resource `findings` |
 | `context_for_change(session, ref, limit=30000)` | `context` | no | `ContextResult` | `context` | tool `context_for_change`; prompt `scope_change` |
 | `format(session, check_only=False, actor)` | `format` | unless `check_only` | `FormatResult` | `format` | (none) |
@@ -602,6 +604,9 @@ Its JSON, everything sorted by ID within each record type:
 - **`invariants`**: invariants whose status changed (`holds`, `possibly violated`,
   `violated`, as G10 grades it; `null` on a side without it), or whose kind's graph gained
   or lost an edge, a connection that is, or may be, of that kind.
+
+**`status(session)`** (the `status` slice) is the working tree against `HEAD`:
+`{"api": …, "base": {"rev": "HEAD", "commit": "<full SHA>"}, "comparison": {…}}`.
 
 ### 4.14 Kinds, types and domains
 

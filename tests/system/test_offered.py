@@ -67,6 +67,7 @@ def test_the_commands() -> None:
         "port",
         "req",
         "show",
+        "status",
         "template",
         "unlink",
         "view",

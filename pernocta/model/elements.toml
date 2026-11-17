@@ -215,9 +215,12 @@ id = "E-80J0YRG7"
 kinds = { exact = ["custom.slice"] }
 name = "status"
 parent = "E-T4A62MJY"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "The working tree against HEAD, as `git status` reports files: records changed, elements whose code changed, unmapped files, findings and coupling (ADR 0034 §2). New. Intended home: `src/pernocta/operations/status/`."
+binds = [
+  "path:src/pernocta/operations/status/**/*.py",
+]
+description = "The working tree against HEAD, as `git status` reports files: records changed, elements whose code changed, unmapped files, bindings, requirements, invariants, coupling and findings (ADR 0034 §2). The command line's only."
 
 [[element]]
 id = "E-81664C1P"

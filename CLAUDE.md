@@ -46,7 +46,7 @@ written as `format` in every file and read exactly, the core API `0.1.0` and the
 `0.0.0`); `status`, `diff` and `log` (ADR 0029, step 5; done: the project at a git
 revision, `Session.at` and `show <ref>@<rev>`; two states compared, all of ADR 0029 §2's
 parts, `pernocta.api.compare` and `Session.state`, and coupling, `pernocta.metrics`, in
-`check --stats`); ADR 0030's import edges,
+`check --stats`; `pernocta status`); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).

@@ -699,3 +699,22 @@ Each entry records:
     0032's question.
   - **The MCP server, restarted, answered with coupling at once;** the model needed no
     change through it this time.
+
+## 2026-11-17: `pernocta status` (ADR 0034, step 5)
+
+- **Done:** the `status` slice: the working tree against `HEAD`, text and JSON. 3 new tests.
+- **Records:** 263; `pernocta.operations.status` went from `proposed` to `implementation`.
+- **Measures:** ADR 0034's rule-3 test held for the first slice added after step 4: no
+  file outside the slice and its tests changed but the system test's command list and the
+  model.
+- **Found on the way:**
+  - **`status` reported itself first:** three unmapped files with D4 findings, then, once
+    bound, one record change and a lifecycle change. That is the review loop ADR 0029 §5
+    describes, run on pernocta.
+  - **A sibling's text can't be reused,** so coupling is printed twice, differently: once
+    as a state (`check --stats`) and once as a change (`status`). If `diff` needs the same
+    lines as `status`, they move to the core, which is rule 1's answer.
+  - **`status` from a project before its first commit exits 2.** Not yet worth an empty
+    base; noted for the log to ask.
+  - **Whether `status` is run before commits** (ADR 0034's measure) can only be logged from
+    here on.
