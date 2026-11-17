@@ -828,7 +828,13 @@ def invariant() -> None:
 @invariant.command("add")
 @click.argument("kind")
 @click.option("--shape", required=True, type=click.Choice(["no_path", "no_cycle"]))
-@click.option("--from", "from_refs", multiple=True, metavar="REF", help="Repeatable.")
+@click.option(
+    "--from",
+    "from_refs",
+    multiple=True,
+    metavar="REF",
+    help="An element, a port, or kind:<element kind> for every element of it (repeatable).",
+)
 @click.option("--to", "to_refs", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--within", multiple=True, metavar="REF", help="Repeatable.")
 @click.option("--unless-through", multiple=True, metavar="REF", help="Repeatable.")

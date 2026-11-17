@@ -247,6 +247,8 @@ it; `--context custom` on an `add` writes into the project's templates (`--conte
   record's shape (api.md §4.3), for what the options don't cover: `kinds` as `must` and
   `may`, `affected_by`, `attrs`, `templates`. Options win over the same field in it.
 - **`--kind`** sets `kinds = { exact = […] }`; **`--type`** sets `type = { exact = … }`.
+- **An invariant's `<ref>`** may be `kind:<element kind>`: every element of that kind,
+  including those added later (record-format §3.8).
 - **Output:** what was created, updated or removed, by path and ID, then the findings the
   change added and resolved. `--format json` prints the result of the operation. A change
   that is refused exits 2 and says why; one that adds findings is written, and exits 0.

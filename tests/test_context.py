@@ -174,3 +174,20 @@ def test_the_cli(example: api.Session) -> None:
         ["-C", str(root), "--packs-dir", str(PACKS), "context", "R-EY9YGQ5V", "--format", "json"],
     )
     assert json.loads(as_json.stdout)["requirement"]["id"] == "R-EY9YGQ5V"
+
+
+def test_an_invariant_over_a_kind(example: api.Session) -> None:
+    # ADR 0034 §3: an invariant over a kind names every element of it.
+    created = example.create(
+        "invariant",
+        {
+            "kind": "trigger",
+            "shape": "no_path",
+            "from": ["kind:c4.component"],
+            "to": ["quakelog.cli"],
+        },
+    ).created[0]
+    (cli_context,) = example.context_for_change("quakelog.cli").elements
+    statements = [i["statement"] for i in cli_context["invariants"] if i["relation"] == "names it"]
+    assert any("every element of kind `c4.component`" in s for s in statements)
+    assert example.get(created.id).neighbourhood["from"] == [{"kind": "c4.component"}]

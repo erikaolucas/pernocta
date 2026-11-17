@@ -16,6 +16,12 @@ context lists are upper bounds, so every step through an element is possible the
 
 A path of definite connections and definite steps violates the invariant (error); any other
 path may violate it (warning); an invariant no path breaks holds.
+
+A reference is an element (with its descendants), a port, or `kind:<element kind>`: every
+element whose kinds definitely include that kind or one refining it (ADR 0034 §3). Each
+element or port a reference stands for is a **member**. A `no_path` path from a member back
+to the same member doesn't count, so an invariant from a set to itself says its members are
+independent of one another; a cycle is `no_cycle`'s to report.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
 from pernocta.model.model import Model
+from pernocta.model.names import selected_kind
 from pernocta.model.records import Invariant, Port
 from pernocta.problems import Finding, Location, Severity
 from pernocta.registry import Registry
@@ -43,12 +50,13 @@ class _Graph:
 def invariant_findings(project: LoadResult, registry: Registry) -> list[Finding]:
     findings: list[Finding] = []
     domain = registry.kind_domain("connection")
+    element_kinds = registry.kind_domain("element")
     spaces: list[tuple[Model, Callable[[str, str], Location], bool]] = [
         (project.model, project.locate, False),
         *((c.model, c.locate, True) for _, c in sorted(registry.templates.items())),
     ]
     for model, locate, definite_only in spaces:
-        checker = _Checker(model, domain, exact_lists=not definite_only)
+        checker = _Checker(model, domain, element_kinds, exact_lists=not definite_only)
         for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
             for finding in checker.check(invariant, locate):
                 if not definite_only or finding.severity is Severity.ERROR:
@@ -56,10 +64,29 @@ def invariant_findings(project: LoadResult, registry: Registry) -> list[Finding]
     return findings
 
 
+def members(model: Model, refs: Iterable[str], element_kinds: NameSets) -> list[str]:
+    """What an invariant's references stand for, as IDs: each element or port named, and for
+    `kind:<name>` every element whose kinds definitely include that kind, or one refining it.
+    An element that only may have the kind isn't selected."""
+    found: set[str] = set()
+    for ref in refs:
+        kind = selected_kind(ref)
+        if kind is None:
+            found.add(ref)
+            continue
+        for element in model.elements.values():
+            if element_kinds.has(element_kinds.close(element.kinds.must), kind) is Answer.YES:
+                found.add(element.id)
+    return sorted(found)
+
+
 class _Checker:
-    def __init__(self, model: Model, domain: NameSets, exact_lists: bool) -> None:
+    def __init__(
+        self, model: Model, domain: NameSets, element_kinds: NameSets, exact_lists: bool
+    ) -> None:
         self.model = model
         self.domain = domain
+        self.element_kinds = element_kinds
         self.exact_lists = exact_lists  # in the model; in templates, lists are upper bounds
         self.graphs: dict[str, _Graph] = {}
 
@@ -133,18 +160,22 @@ class _Checker:
 
     # ---- one invariant
 
-    def _ports(self, refs: Iterable[str]) -> set[str]:
-        """The ports an invariant's references cover: a port, or every port of an element
-        and of its descendants."""
+    def _members(self, refs: Iterable[str]) -> list[str]:
+        return members(self.model, refs, self.element_kinds)
+
+    def _covered(self, member: str) -> set[str]:
+        """The ports one member covers: a port, or every port of an element and of its
+        descendants."""
         model = self.model
-        found: set[str] = set()
-        for ref in refs:
-            if ref in model.ports:
-                found.add(ref)
-            elif ref in model.elements:
-                for element in (ref, *model.descendants(ref)):
-                    found.update(model.ports_of(element))
-        return found
+        if member in model.ports:
+            return {member}
+        if member in model.elements:
+            return {p for e in (member, *model.descendants(member)) for p in model.ports_of(e)}
+        return set()
+
+    def _ports(self, refs: Iterable[str]) -> set[str]:
+        """The ports an invariant's references cover."""
+        return {p for member in self._members(refs) for p in self._covered(member)}
 
     def check(self, invariant: Invariant, locate: Callable[[str, str], Location]) -> list[Finding]:
         edges = self.graph(invariant.kind).edges
@@ -161,9 +192,26 @@ class _Checker:
         blocked: set[str],
         where: Location,
     ) -> list[Finding]:
-        starts = sorted(self._ports(invariant.from_refs) - blocked)
-        ends = self._ports(invariant.to_refs) - blocked
-        return self._graded(invariant, starts, ends, edges, blocked, replace(where, field="from"))
+        where = replace(where, field="from")
+        sources, targets = self._members(invariant.from_refs), self._members(invariant.to_refs)
+        shared = set(sources) & set(targets)
+        # Members in both sets are searched one by one, each with itself left out of the
+        # ends; the rest together.
+        searches: list[tuple[list[str], set[str]]] = []
+        apart = {p for m in sources if m not in shared for p in self._covered(m)}
+        if apart:
+            ends = {p for m in targets for p in self._covered(m)}
+            searches.append((sorted(apart - blocked), ends - blocked))
+        for member in sorted(shared):
+            ends = {p for m in targets if m != member for p in self._covered(m)}
+            searches.append((sorted(self._covered(member) - blocked), ends - blocked))
+        definite = {s: {t: d for t, d in ts.items() if d} for s, ts in edges.items()}
+        for graph, severity in ((definite, Severity.ERROR), (edges, Severity.WARNING)):
+            for starts, ends in searches:
+                path = self._search(starts, ends, graph, blocked)
+                if path is not None:
+                    return [self._finding(invariant, severity, path, where)]
+        return []
 
     def _no_cycle(
         self,
@@ -185,23 +233,6 @@ class _Checker:
                 path = self._search([start], {start}, graph, blocked)
                 if path is not None:
                     return [self._finding(invariant, severity, path, where)]
-        return []
-
-    def _graded(
-        self,
-        invariant: Invariant,
-        starts: list[str],
-        ends: set[str],
-        edges: dict[str, dict[str, bool]],
-        blocked: set[str],
-        where: Location,
-    ) -> list[Finding]:
-        """A definite path is a violation; failing that, a possible one may be."""
-        definite = {s: {t: d for t, d in ts.items() if d} for s, ts in edges.items()}
-        for graph, severity in ((definite, Severity.ERROR), (edges, Severity.WARNING)):
-            path = self._search(starts, ends, graph, blocked)
-            if path is not None:
-                return [self._finding(invariant, severity, path, where)]
         return []
 
     def _finding(

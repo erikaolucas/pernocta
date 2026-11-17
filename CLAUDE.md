@@ -4,9 +4,13 @@
 
 **pernocta** (working name) is an LLM-assisted development tool that lets developers and
 agents work on a codebase through three linked layers: **requirements** (intent),
-**structure** (architecture elements and relations), and **code**. The primary
-interface is an MCP server; the CLI is a client of the same core API. Diagrams are exported
-to LikeC4 and Mermaid ([ADR 0027](docs/decisions/0027-exported-diagrams-gui-paused.md)); a
+**structure** (architecture elements and relations), and **code**. Its first aim is to
+nudge people and agents toward good long-term systems-engineering decisions by default;
+vertical slices, in layers, are its first-class architecture
+([ADR 0034](docs/decisions/0034-vertical-slices-cli-first.md)). The primary interface is a
+git-like command line; the MCP server is the second, over the same API. Diagrams are
+exported to LikeC4 ([ADR 0027](docs/decisions/0027-exported-diagrams-gui-paused.md)), and
+are a low priority; a
 local web app embedded by editors ([ADR 0007](docs/decisions/0007-browser-first-frontend.md))
 is paused until the agent-facing work has usage behind it.
 
@@ -29,15 +33,17 @@ is a tree, template instances are `T-` records, views keep no positions, and rec
 `new_requirement`), `context_for_change` (also `pernocta context`), the resources and change
 notifications, the prompts `scope_change` and `review_drift`, and registration with
 `pernocta init --mcp` (steps 1–6); and pernocta models itself in `pernocta/`, with the
-server registered in `.mcp.json` (step 7). Then, in order
-(ADRs 0027–0031, accepted 2026-11-10; reordered 2026-11-13): `pernocta check --stats`
-(ADR 0031 §2, done); the LikeC4 exporter (ADR 0027, done: `pernocta export likec4`),
-then the Mermaid one; structural diffs (ADR 0029),
-whose Markdown and LikeC4 formats build on the exporters; the replay harness (ADR 0031
-§3); Python and TypeScript with import edges, D2, D3, the CI gate and
-guided onboarding (ADR 0030; its `requires` kind is done, and pernocta's model carries its
-dependency graph); and, throughout, the friction log and measurement
-([docs/friction-log.md](docs/friction-log.md), ADR 0031).
+server registered in `.mcp.json` (step 7). Done since: `pernocta check --stats` (ADR 0031
+§2), the LikeC4 exporter (ADR 0027: `pernocta export likec4`), and ADR 0030's `requires`
+kind, with pernocta's dependency graph lifted by hand. Then, in order (ADR 0034 §9,
+accepted 2026-11-16): pernocta's slices modelled in two layers, interfaces and operations
+(step 2, done); invariants over element kinds (step 3, done: `kind:<element kind>`,
+record-format revision 17); the outer ring refactored into the
+entry point, the API's registration and dispatch, the two interfaces and the operation
+slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
+D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
+ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
+and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
@@ -133,6 +139,10 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   record type of its own.
 - Pernocta focuses on two languages, Python and TypeScript, while the core stays
   language-agnostic (ADR 0030).
+- Vertical slices, in layers (ADR 0034): a layer is a parent whose children are slices,
+  crossed only through its API; siblings never require siblings; slices register
+  themselves, so adding or removing a feature changes no other file and no list of
+  features exists. pernocta's layers are interfaces (CLI, MCP) and operations.
 - Attributes first: a new property in its early stages is an attribute (`attrs.<key>`,
   declared by a kind); promoting it to a field of its own settles its behaviour. `external`
   (an element standing for something outside the system) is one, read by `check --stats`.

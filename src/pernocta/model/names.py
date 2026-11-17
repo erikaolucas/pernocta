@@ -23,6 +23,15 @@ def is_registry_name(text: str) -> bool:
     return _REGISTRY.fullmatch(text) is not None
 
 
+# An invariant's reference to every element of a kind (ADR 0034 §3): `kind:custom.slice`.
+KIND_SELECTOR = "kind:"
+
+
+def selected_kind(ref: str) -> str | None:
+    """The element kind an invariant reference selects, or None if it is an ID."""
+    return ref[len(KIND_SELECTOR) :] if ref.startswith(KIND_SELECTOR) else None
+
+
 def owner_of(name: str) -> str:
     """The owner of a registry name: its first segment (`python.call` → `python`)."""
     return name.split(".", 1)[0]

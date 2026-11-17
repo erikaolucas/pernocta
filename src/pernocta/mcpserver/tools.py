@@ -398,7 +398,8 @@ TOOLS: tuple[Tool, ...] = (
             "types. `fields` is the record as `get` returns it under `record`, without `id`, "
             "which pernocta assigns. References may be IDs or paths: an element's `parent`, a "
             "port's `element` and its `affected_by` inputs, a connection's `from` and `to`, an "
-            "invariant's `from`, `to`, `within` and `unless_through`. For example "
+            "invariant's `from`, `to`, `within` and `unless_through`, which may also name "
+            "`kind:<element kind>` for every element of that kind. For example "
             '`{"record_type": "element", "fields": {"name": "parser", "parent": "quakelog", '
             '"kinds": {"exact": ["c4.component"]}}}`, or a connection `{"record_type": '
             '"connection", "fields": {"from": "quakelog.cli:run", "to": "quakelog.sync:run", '

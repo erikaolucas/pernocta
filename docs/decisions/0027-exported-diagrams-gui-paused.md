@@ -7,6 +7,8 @@ the custom GUI paused; its code deleted, git history being enough).
 UI server) and [ADR 0024](0024-web-app.md) (the web app), all paused; [ADR 0021](0021-views-and-scenes.md)
 §2–§5 (containment, drawing modes, ports in scenes, positions) and its scenes. Its §1, the
 view record, stays without `boxes` and `instances`.
+**Amended:** 2026-11-16 by [ADR 0034](0034-vertical-slices-cli-first.md): the Mermaid exporter leaves the
+near plan; the LikeC4 exporter stays as it is.
 **Amends:** [ADR 0002](0002-structure-format.md) §1 ("no exporter" for LikeC4); FOUNDING
 **P4**, whose list of adopted tools names LikeC4 again, as a diagram format (project owner,
 2026-11-10);

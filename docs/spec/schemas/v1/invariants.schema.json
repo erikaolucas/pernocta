@@ -39,8 +39,8 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "description": "an E- or P- ID",
-            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+            "description": "an E- or P- ID, or `kind:<element kind>`",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8}|kind:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           },
           "uniqueItems": true
         },
@@ -49,8 +49,8 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "description": "an E- or P- ID",
-            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+            "description": "an E- or P- ID, or `kind:<element kind>`",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8}|kind:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           },
           "uniqueItems": true
         },
@@ -59,8 +59,8 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "description": "an E- or P- ID",
-            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+            "description": "an E- or P- ID, or `kind:<element kind>`",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8}|kind:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           },
           "uniqueItems": true
         },
@@ -69,8 +69,8 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "description": "an E- or P- ID",
-            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8})$"
+            "description": "an E- or P- ID, or `kind:<element kind>`",
+            "pattern": "^(?:[EP]-[0-9A-HJKMNP-TV-Z]{8}|kind:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           },
           "uniqueItems": true
         },

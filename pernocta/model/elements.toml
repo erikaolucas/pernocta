@@ -41,7 +41,7 @@ name = "format"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Rewriting model and template files in canonical form: `pernocta format`. Today in `api.session` and `cli`. Intended home: `src/pernocta/features/format/`."
+description = "Rewriting model and template files in canonical form: `pernocta format`. Today in `api.session` and `cli`. Intended home: `src/pernocta/operations/format/`."
 
 [[element]]
 id = "E-1AP5B3HZ"
@@ -61,9 +61,9 @@ attrs.technology = "Python package"
 
 [[element]]
 id = "E-1FVV8WY4"
-kinds = { exact = ["custom.container"] }
-name = "mcp_server"
-parent = "E-3V8Z7XSA"
+kinds = { exact = ["custom.container", "custom.slice"] }
+name = "mcp"
+parent = "E-81664C1P"
 lifecycle_status = "implementation"
 language = "python"
 phases = [
@@ -118,7 +118,7 @@ name = "context"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "What a change to an element or requirement needs: `pernocta context`, the MCP tool `context_for_change` and the prompt `scope_change`. Today in `api.context`, `cli` and `mcpserver`. Intended home: `src/pernocta/features/context/`."
+description = "What a change to an element or requirement needs: `pernocta context`, the MCP tool `context_for_change` and the prompt `scope_change`. Today in `api.context`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/context/`."
 
 [[element]]
 id = "E-62GV8D0B"
@@ -146,9 +146,9 @@ attrs.technology = "TOML and Markdown files"
 
 [[element]]
 id = "E-69E8HRWY"
-kinds = { exact = ["custom.container"] }
+kinds = { exact = ["custom.container", "custom.slice"] }
 name = "cli"
-parent = "E-3V8Z7XSA"
+parent = "E-81664C1P"
 lifecycle_status = "implementation"
 language = "python"
 phases = [
@@ -209,7 +209,16 @@ name = "status"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "The working tree against HEAD, as `git status` reports files: records changed, elements whose code changed, unmapped files, findings and coupling (ADR 0034 §2). New. Intended home: `src/pernocta/features/status/`."
+description = "The working tree against HEAD, as `git status` reports files: records changed, elements whose code changed, unmapped files, findings and coupling (ADR 0034 §2). New. Intended home: `src/pernocta/operations/status/`."
+
+[[element]]
+id = "E-81664C1P"
+kinds = { exact = ["custom.layer"] }
+name = "interfaces"
+parent = "E-3V8Z7XSA"
+lifecycle_status = "proposed"
+language = "python"
+description = "The interface layer: the command line and the MCP server, each presenting every operation registered with the API. Intended home: `src/pernocta/interfaces/` (ADR 0034 §4)."
 
 [[element]]
 id = "E-8933RS26"
@@ -218,7 +227,7 @@ name = "show"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Reading records: `pernocta show`, the MCP tools `get` and `list`, and the operation the MCP host serves resources with. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/features/show/`."
+description = "Reading records: `pernocta show`, the MCP tools `get` and `list`, and the operation the MCP host serves resources with. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/show/`."
 
 [[element]]
 id = "E-98JBC8YC"
@@ -252,7 +261,7 @@ name = "authoring"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Writing elements, ports, connections, invariants, views and template instances: `pernocta element`, `port`, `link`, `unlink`, `invariant`, `view` and `template use`; the MCP tools `create`, `update`, `remove` and `use_template`. Today in `api.writes`, `authoring`, `cli` and `mcpserver`. Intended home: `src/pernocta/features/authoring/`."
+description = "Writing elements, ports, connections, invariants, views and template instances: `pernocta element`, `port`, `link`, `unlink`, `invariant`, `view` and `template use`; the MCP tools `create`, `update`, `remove` and `use_template`. Today in `api.writes`, `authoring`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/authoring/`."
 
 [[element]]
 id = "E-CZ2ZXHWS"
@@ -314,7 +323,7 @@ name = "export_likec4"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "The model as a LikeC4 workspace, and LikeC4's server on it: `pernocta export likec4 [--serve]`. Today in `export`, `cli.serve` and `api.session`. Intended home: `src/pernocta/features/export_likec4/`."
+description = "The model as a LikeC4 workspace, and LikeC4's server on it: `pernocta export likec4 [--serve]`. Today in `export`, `cli.serve` and `api.session`. Intended home: `src/pernocta/operations/export_likec4/`."
 
 [[element]]
 id = "E-F992AP7Y"
@@ -323,7 +332,7 @@ name = "log"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "The commits that changed a record or its element's bound code, newest first (ADR 0034 §2). New. Intended home: `src/pernocta/features/log/`."
+description = "The commits that changed a record or its element's bound code, newest first (ADR 0034 §2). New. Intended home: `src/pernocta/operations/log/`."
 
 [[element]]
 id = "E-GF4XDY3X"
@@ -332,7 +341,7 @@ name = "diff"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Structural diffs between two states, and proposals applied as one batch: `pernocta diff` and `apply`, the MCP tools `diff` and `apply`, the prompt `propose_structure` (ADR 0029). New. Intended home: `src/pernocta/features/diff/`."
+description = "Structural diffs between two states, and proposals applied as one batch: `pernocta diff` and `apply`, the MCP tools `diff` and `apply`, the prompt `propose_structure` (ADR 0029). New. Intended home: `src/pernocta/operations/diff/`."
 
 [[element]]
 id = "E-H1DCTE6N"
@@ -380,7 +389,7 @@ name = "init"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Creates a project: `pernocta init`. Today in `api.session.init` and `cli`. Intended home: `src/pernocta/features/init/`."
+description = "Creates a project: `pernocta init`. Today in `api.session.init` and `cli`. Intended home: `src/pernocta/operations/init/`."
 
 [[element]]
 id = "E-QV0DHYRT"
@@ -389,7 +398,7 @@ name = "new_requirement"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Writing a requirement's Markdown file: `pernocta req new` and the MCP tool `new_requirement`. Today in `api.session`, `cli` and `mcpserver`. Intended home: `src/pernocta/features/new_requirement/`."
+description = "Writing a requirement's Markdown file: `pernocta req new` and the MCP tool `new_requirement`. Today in `api.session`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/new_requirement/`."
 
 [[element]]
 id = "E-RNSFNJAW"
@@ -398,16 +407,16 @@ name = "packs"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "The packs a project uses: `pernocta pack lock`, `install`, `fetch` and `list`. Today in `api.session`, `api.install` and `cli`. Intended home: `src/pernocta/features/packs/`."
+description = "The packs a project uses: `pernocta pack lock`, `install`, `fetch` and `list`. Today in `api.session`, `api.install` and `cli`. Intended home: `src/pernocta/operations/packs/`."
 
 [[element]]
 id = "E-T4A62MJY"
-kinds = { exact = ["custom.container"] }
-name = "features"
+kinds = { exact = ["custom.layer"] }
+name = "operations"
 parent = "E-3V8Z7XSA"
 lifecycle_status = "proposed"
 language = "python"
-description = "pernocta's features, one vertical slice each, under `src/pernocta/features/` (ADR 0034 §4). The command line and the MCP server mount them; each uses the core, which becomes the kernel."
+description = "The operations layer: one slice per feature, each registering its operations with the API, which the interfaces present. Intended home: `src/pernocta/operations/` (ADR 0034 §4)."
 
 [[element]]
 id = "E-VYXPTMAK"
@@ -457,7 +466,16 @@ name = "check"
 parent = "E-T4A62MJY"
 lifecycle_status = "proposed"
 language = "python"
-description = "Every finding, and the project's numbers with `--stats`: `pernocta check`, the MCP tool `check` and the prompt `review_drift`. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/features/check/`."
+description = "Every finding, and the project's numbers with `--stats`: `pernocta check`, the MCP tool `check` and the prompt `review_drift`. Today in `api.session`, `text`, `cli` and `mcpserver`. Intended home: `src/pernocta/operations/check/`."
+
+[[element]]
+id = "E-YD6EMARP"
+kinds = { exact = ["custom.slice"] }
+name = "mcp_registration"
+parent = "E-T4A62MJY"
+lifecycle_status = "proposed"
+language = "python"
+description = "Registering the MCP server with an agent host: `pernocta init --mcp` writes `.mcp.json` and the instruction section, verifies, and removes. Today in `mcpserver.registration` and `cli`. Intended home: `src/pernocta/operations/mcp_registration/`."
 
 [[element]]
 id = "E-YP6YCSEM"

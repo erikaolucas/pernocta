@@ -1,6 +1,9 @@
 # ADR 0029: Structural diffs
 
 **Status:** accepted (2026-11-10, project owner, who set the priority on 2026-10-30).
+**Amended:** 2026-11-16 by [ADR 0034](0034-vertical-slices-cli-first.md): formats come in the order
+text, JSON, Markdown (tables, without the Mermaid flowchart), LikeC4; `status`, `log` and
+`show <ref>@<rev>` join `diff`.
 **Builds on:** api.md §4.13 (revisions and their diffs), [ADR 0028](0028-mcp-server-first.md),
 [ADR 0027](0027-exported-diagrams-gui-paused.md) (the formats a diff is drawn in).
 **Amends:** phase 3's deferral of batch writes (they arrive here as `apply`).

@@ -29,6 +29,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 
 from pernocta.model.model import Model
+from pernocta.model.names import selected_kind
 from pernocta.model.records import Port, TemplateEntry
 from pernocta.problems import Finding, Location, Severity
 from pernocta.vocabulary import UNMODELLED
@@ -74,6 +75,8 @@ def _broken_references(model: Model, locate: Locate) -> Iterable[Finding]:
             ("unless_through", invariant.unless_through),
         ):
             for ref in sorted(refs):
+                if selected_kind(ref) is not None:
+                    continue  # a kind, which the registry checks (D7)
                 if ref not in model.elements and ref not in model.ports:
                     what = "element" if ref.startswith("E-") else "port"
                     yield _broken(locate, invariant.id, field, what, ref)

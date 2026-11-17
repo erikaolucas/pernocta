@@ -19,7 +19,7 @@ from pernocta.api.results import Ref, WriteResult
 from pernocta.authoring import instances
 from pernocta.model.ids import new_id
 from pernocta.model.model import Model
-from pernocta.model.names import is_snake_name, owner_of
+from pernocta.model.names import is_snake_name, owner_of, selected_kind
 from pernocta.model.records import LIFECYCLE
 from pernocta.problems import Finding, Location, Problem
 from pernocta.project import ProjectResult, load_project
@@ -549,6 +549,8 @@ class _Resolver:
         """One reference, as an ID of this context."""
         session, project = self.session, self.project
         text = ref.strip()
+        if wanted is None and selected_kind(text) is not None:
+            return text  # every element of a kind (ADR 0034 §3); the registry checks it
         if self.context != "model" and not text.startswith(f"{self.context}:"):
             text = f"{self.context}:{text}"
         resolved = session._resolve(project, text)  # pyright: ignore[reportPrivateUsage]

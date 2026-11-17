@@ -6,34 +6,12 @@ id = "I-2CDQY2ND"
 kind = "requires"
 shape = "no_path"
 from = [
-  "P-067P1DVB",
-  "P-32CQQHDJ",
-  "P-6WQNCY41",
-  "P-AVDV56CP",
-  "P-CMVZGH6M",
-  "P-CYHW4JE1",
-  "P-D699G9VA",
-  "P-H6WE8943",
-  "P-JKPWWRYJ",
-  "P-JMBN58XB",
-  "P-JQBBHPNJ",
-  "P-TYW38ASF",
+  "kind:custom.slice",
 ]
 to = [
-  "P-0JQKH8X7",
-  "P-1P3XCC8A",
-  "P-8BA9Y8M4",
-  "P-8ZCRJ40A",
-  "P-B5XDSP9R",
-  "P-EF5G50QR",
-  "P-HANN8PVZ",
-  "P-HAPAYS9G",
-  "P-KYQ0QWMS",
-  "P-SDB0A4F6",
-  "P-WFB301TB",
-  "P-X55Z6KT3",
+  "kind:custom.slice",
 ]
-description = "Slices never require slices: code two features share belongs in the kernel (ADR 0034 §3). Lists the slices until an invariant can range over a kind."
+description = "Slices never require slices: code two slices share belongs in the API or the kernel (ADR 0034 §3). Over every slice in both layers, the stronger form pernocta's layout keeps, interfaces and operations meeting only in the API; it covers slices added later."
 
 [[invariant]]
 id = "I-AAWGPJPV"

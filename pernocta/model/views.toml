@@ -50,6 +50,8 @@ depth = 1
 elements = [
   "E-1FVV8WY4",
   "E-69E8HRWY",
+  "E-81664C1P",
   "E-E2EZQJ99",
+  "E-YP6YCSEM",
 ]
-description = "pernocta as vertical slices (ADR 0034): the command line and the MCP server mount the features, and every feature uses the core, which becomes the kernel. Proposed."
+description = "pernocta as vertical slices in two layers (ADR 0034): the interfaces (the command line and the MCP server) and the operations, which meet only in the API. Each operation registers itself with the API, and each interface presents what is registered; siblings never require siblings. Proposed."

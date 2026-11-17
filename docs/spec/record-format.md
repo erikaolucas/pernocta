@@ -1,6 +1,6 @@
 # pernocta file formats, version 1
 
-> **Status: draft v1, revision 16 (2026-11-13).** This is the concrete format that ADRs
+> **Status: draft v1, revision 17 (2026-11-16).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -29,6 +29,13 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Revision 17 changes** ([ADR 0034](../decisions/0034-vertical-slices-cli-first.md) §3):
+- An invariant's `from`, `to`, `within` and `unless_through` may name `kind:<element kind>`,
+  every element whose kinds definitely include that kind or one refining it, including
+  elements added later (§3.8).
+- A `no_path` path from a member of the invariant's sets back to the same member doesn't
+  count: an invariant from a set to itself says its members are independent of one another.
 
 **Revision 16 changes** ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md) §3):
 - The core vocabulary gains the connection kind `requires` (§2.1): *a* needs *b* to be
@@ -594,16 +601,24 @@ are never filtered by type.
 | `id` | `I-` ID | yes | |
 | `kind` | connection kind | yes | The graph |
 | `shape` | `no_path` or `no_cycle` | yes | |
-| `from` | set of `E-` and `P-` ids | for `no_path` | No path may start at one of these, an element (with its descendants) or a port, and end at one in `to` |
-| `to` | set of `E-` and `P-` ids | for `no_path` | |
-| `within` | set of `E-` and `P-` ids | for `no_cycle` | No path among these may return to where it started |
-| `unless_through` | set of `E-` and `P-` ids | | Paths through one of these are allowed |
+| `from` | set of members | for `no_path` | No path may start at one of these and end at another in `to` |
+| `to` | set of members | for `no_path` | |
+| `within` | set of members | for `no_cycle` | No path among these may return to where it started |
+| `unless_through` | set of members | | Paths through one of these are allowed |
 | `satisfies` | set of requirement references | | Requirements the invariant formalises |
 | `templates` | set of `{ of, instance }` | | The template invariant this one is a copy of (§3.5) |
 | `description` | string | | Why it must hold, in a sentence or two (ADR 0033). Nothing checks it; a copy starts with its template's |
 
+A **member** is an element (with its descendants), as an `E-` ID; a port, as a `P-` ID; or
+`kind:<element kind>`, standing for every element whose `must` kinds include that kind or
+one refining it, including elements added later ([ADR 0034](../decisions/0034-vertical-slices-cli-first.md) §3). An element that only may have the
+kind isn't selected. A kind no pack or project defines is D7.
+
 - `no_path` is isolation: over `trigger` "A does not cause B", over `data` "B is
-  independent of A". With `unless_through` it is `only-via`.
+  independent of A". With `unless_through` it is `only-via`. A path from a member back to
+  the same member doesn't count, so `from` and `to` naming the same set say its members are
+  independent of one another: over `requires`, "no slice requires another"
+  (`from = ["kind:custom.slice"]`, `to = ["kind:custom.slice"]`).
 - `no_cycle` over a waiting kind is deadlock freedom.
 
 **How an invariant is checked** (finding G10, §6). Paths run over ports: along a

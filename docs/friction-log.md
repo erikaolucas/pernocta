@@ -428,3 +428,25 @@ Each entry records:
   The model above still shows the first shape: the command line and the MCP server
   require each slice, and `cli` requires `mcp_server`, a sibling dependency the revised
   ADR removes. It is re-cut once the ADR is reviewed.
+
+## 2026-11-16: ADR 0034 accepted; slices in two layers, and invariants over kinds
+
+- **Done:**
+  - **ADR 0034 accepted**, with FOUNDING §1, P6 and §5, CLAUDE.md, and the headers of the
+    ADRs it amends.
+  - **Step 2:** the model re-cut into `interfaces` (`cli`, `mcp`) and `operations`
+    (thirteen slices, `mcp_registration` added). The 18 connections from the interfaces to
+    the slices were removed, and a kind `custom.layer` added. 25 MCP calls.
+  - **Step 3:** invariants select elements by kind (`kind:custom.slice`, record-format
+    revision 17), and a `no_path` path back to the same member no longer counts. pernocta's
+    slice invariant is now one line that covers slices added later.
+- **Records:** 241 (from 253), 12.6 per thousand lines.
+- **Found on the way:**
+  - **The rule caught the one sibling dependency at once:** `cli` requires `mcp`, an
+    error now, and the work item for step 4.
+  - **Membership is definite only.** An element whose kinds are unstated, or only may
+    include the kind, isn't selected, so an invariant over a kind says nothing about
+    elements nobody has classified. Whether that should be a possible member, and a
+    warning, waits for a model where it matters.
+  - **A kind selection in a template** selects the whole model's elements once copied, not
+    the instance's. No template uses one yet.

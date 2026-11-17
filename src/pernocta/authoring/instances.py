@@ -18,6 +18,7 @@ from typing import Any
 
 from pernocta.authoring import in_template, put
 from pernocta.model.model import Model
+from pernocta.model.names import selected_kind
 from pernocta.model.records import (
     Connection,
     Element,
@@ -214,7 +215,8 @@ def instantiate(
         source = template.invariants[key]
 
         def mapped(refs: frozenset[str]) -> frozenset[str]:
-            return frozenset(image[r] for r in refs)
+            # A kind selection is copied as it is: in the copy it selects the model's.
+            return frozenset(image.get(r, r) if selected_kind(r) else image[r] for r in refs)
 
         # A copy, as strong as its template (ADR 0017 §6); requirements stay the template's.
         invariant = Invariant(

@@ -330,7 +330,13 @@ def _shape_fields(record: Invariant) -> str | None:
     return None
 
 
-REFERENCES = SetOf(ELEMENT_OR_PORT)
+# An element, a port, or every element of a kind (ADR 0034 §3).
+REFERENCES = SetOf(
+    Text(
+        pattern=rf"[EP]-[0-9A-HJKMNP-TV-Z]{{8}}|{names.KIND_SELECTOR}{names.REGISTRY_NAME}",
+        what="an E- or P- ID, or `kind:<element kind>`",
+    )
+)
 INVARIANT = RecordSpec(
     type="invariant",
     stem="invariants",

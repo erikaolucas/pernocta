@@ -568,6 +568,14 @@ affected_by.trigger = [
 ]
 
 [[port]]
+id = "P-QHYYQKGA"
+element = "E-YD6EMARP"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-R19ADSXK"
 element = "E-XA0N89J3"
 name = "provides"
@@ -744,6 +752,14 @@ direction = "consumes"
 kinds = { exact = ["data"] }
 type = { exact = "custom.model_files" }
 description = "Model, template and requirement files and `pernocta.toml`, read on each load."
+
+[[port]]
+id = "P-Z552DYDK"
+element = "E-YD6EMARP"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-ZBVKW060"

@@ -49,6 +49,7 @@ from pernocta.api.results import (
     RevisionResult,
     WriteResult,
 )
+from pernocta.check.invariants import members
 from pernocta.check.stats import stats as model_stats
 from pernocta.code import grammars
 from pernocta.code.index import matching_files
@@ -56,7 +57,7 @@ from pernocta.code.syntax import Range
 from pernocta.export import likec4
 from pernocta.model.ids import new_id, normalize_id
 from pernocta.model.model import Model
-from pernocta.model.names import is_snake_name
+from pernocta.model.names import is_snake_name, selected_kind
 from pernocta.model.records import Connection, Element, Instance, Invariant, Port, View
 from pernocta.problems import Finding
 from pernocta.project import ProjectResult, load_project, lock_packs
@@ -366,9 +367,11 @@ class Session:
         covered |= {
             c.id for c in model.connections.values() if c.from_port in ports or c.to_port in ports
         }
+        element_kinds = project.registry.kind_domain("element")
         for invariant in model.invariants.values():
-            named = invariant.from_refs | invariant.to_refs | invariant.within
-            if (named | invariant.unless_through) & (elements | ports):
+            refs = invariant.from_refs | invariant.to_refs | invariant.within
+            named = members(model, refs | invariant.unless_through, element_kinds)
+            if set(named) & (elements | ports):
                 covered.add(invariant.id)
         return covered
 
@@ -487,7 +490,10 @@ class Session:
                     ("unless_through", record.unless_through),
                 ):
                     found[name] = [
-                        obj("element" if r.startswith("E-") else "port", r) for r in sorted(refs)
+                        {"kind": kind}
+                        if (kind := selected_kind(r))
+                        else obj("element" if r.startswith("E-") else "port", r)
+                        for r in sorted(refs)
                     ]
             case View():
                 found["elements"] = [obj("element", e) for e in sorted(record.elements)]
@@ -504,10 +510,14 @@ class Session:
             ]
             found["images"] = self._images(project, ref)
         if isinstance(record, Element | Port):
+            element_kinds = project.registry.kind_domain("element")
             found["invariants"] = [
                 obj("invariant", i.id)
                 for i in sorted(model.invariants.values(), key=lambda i: i.id)
-                if record.id in i.from_refs | i.to_refs | i.within | i.unless_through
+                if record.id
+                in members(
+                    model, i.from_refs | i.to_refs | i.within | i.unless_through, element_kinds
+                )
             ]
         return found
 

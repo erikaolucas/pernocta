@@ -19,6 +19,13 @@ attrs.external = { type = "any" }
 attrs.technology = { type = "any" }
 
 [[kind]]
+name = "custom.layer"
+applies_to = [
+  "element",
+]
+description = "A parent whose children are slices, crossed only through its API: siblings never require siblings, and each registers itself (ADR 0034 §3)."
+
+[[kind]]
 name = "custom.person"
 applies_to = [
   "element",

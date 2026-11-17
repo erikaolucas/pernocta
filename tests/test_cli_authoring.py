@@ -156,3 +156,40 @@ def test_template_use(repo: Path) -> None:
     copied = _ok(repo, "template", "use", "custom:call", "--copy", "--format", "json")
     assert len(json.loads(copied.stdout)["created"]) == 5  # two elements, ports, a connection
     assert _run(repo, "template", "use", "custom:call", "--as", "caller").exit_code == 2
+
+
+def test_an_invariant_over_a_kind(repo: Path) -> None:
+    # ADR 0034 §3: `kind:<element kind>` selects every element of the kind, as written.
+    added = _ok(
+        repo,
+        "invariant",
+        "add",
+        "trigger",
+        "--shape",
+        "no_path",
+        "--from",
+        "kind:c4.component",
+        "--to",
+        "kind:c4.component",
+        "--format",
+        "json",
+    )
+    key = _created(added)
+    model = ModelStore(repo / "pernocta").load().model
+    assert model.invariants[key].from_refs == frozenset({"kind:c4.component"})
+    assert '"kind:c4.component"' in (repo / "pernocta" / "model" / "invariants.toml").read_text()
+    unknown = _ok(
+        repo,
+        "invariant",
+        "add",
+        "trigger",
+        "--shape",
+        "no_path",
+        "--from",
+        "kind:c4.no_such_kind",
+        "--to",
+        "quakelog.cli",
+        "--format",
+        "json",
+    )
+    assert "D7" in [f["code"] for f in json.loads(unknown.stdout)["findings_added"]]

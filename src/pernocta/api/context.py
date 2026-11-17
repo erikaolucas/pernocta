@@ -18,7 +18,9 @@ from typing import TYPE_CHECKING, Any
 
 from pernocta.api.errors import UsageError
 from pernocta.api.results import ContextResult, Ref, finding_json
+from pernocta.check.invariants import members
 from pernocta.model.model import Model
+from pernocta.model.names import selected_kind
 from pernocta.model.records import Element, Invariant, Port
 from pernocta.problems import Finding
 from pernocta.project import ProjectResult
@@ -124,7 +126,10 @@ class _Builder:
         return path or key
 
     def _names(self, keys: Iterable[str]) -> str:
-        shown = [self.name(k) for k in sorted(keys)]
+        shown = [
+            f"every element of kind `{kind}`" if (kind := selected_kind(k)) else self.name(k)
+            for k in sorted(keys)
+        ]
         return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " or " + shown[-1]
 
     # ---- requirements, as links
@@ -252,13 +257,15 @@ class _Builder:
         named: list[tuple[str, Invariant]] = []
         graph: list[tuple[str, Invariant]] = []
         for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
-            refs = (
+            refs = members(
+                model,
                 invariant.from_refs
                 | invariant.to_refs
                 | invariant.within
-                | invariant.unless_through
+                | invariant.unless_through,
+                self.project.registry.kind_domain("element"),
             )
-            if refs & (around | ports):
+            if set(refs) & (around | ports):
                 named.append(("names it", invariant))
             elif any(_may_carry(model.ports[p], invariant.kind) for p in ports):
                 graph.append(("same graph", invariant))

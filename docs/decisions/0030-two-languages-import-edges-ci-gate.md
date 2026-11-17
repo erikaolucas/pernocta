@@ -2,6 +2,8 @@
 
 **Status:** accepted (2026-11-10, project owner, who chose Python and TypeScript on
 2026-10-30, and named the core connection kind `requires`).
+**Amended:** 2026-11-16 by [ADR 0034](0034-vertical-slices-cli-first.md): declared `requires`
+connections are intent; the 62 lifted by hand are replaced by the extracted graph (§4).
 **Amends:** structure-format §0 D-10 (importing existing codebases is no longer
 deprioritised); [ADR 0020](0020-reading-code.md) §5 (D2 and D3 arrive on Tree-sitter
 import edges, before SCIP); the core vocabulary (core-architecture step 3c) gains the

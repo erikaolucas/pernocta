@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pernocta.model.model import Model
-from pernocta.model.names import owner_of
+from pernocta.model.names import owner_of, selected_kind
 from pernocta.model.records import AttrValue, DomainDef, Interval, Kind, NameSet, TypeDef
 from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry.registry import Entry, Origin, Registry, TemplateContext, Use
@@ -385,6 +385,15 @@ class _Checker:
         for invariant in sorted(model.invariants.values(), key=lambda i: i.id):
             where = locate("invariant", invariant.id)
             self.name(invariant.kind, "connection kind", replace(where, field="kind"), user)
+            for field, refs in (
+                ("from", invariant.from_refs),
+                ("to", invariant.to_refs),
+                ("within", invariant.within),
+                ("unless_through", invariant.unless_through),
+            ):
+                for ref in sorted(refs):
+                    if (kind := selected_kind(ref)) is not None:
+                        self.name(kind, "element kind", replace(where, field=field), user)
 
     def _default_conflicts(self, kind: Kind, where: Location) -> None:
         """K14 where two ancestors' defaults first meet, not again in every descendant."""

@@ -6,15 +6,20 @@
 
 ## 1. Purpose
 
+*(Amended by [ADR 0034](decisions/0034-vertical-slices-cli-first.md).)*
+
 Developers increasingly work alongside LLM agents that write much of their code. Reading
 that code line by line does not scale, but the developer still needs to understand
-and steer the system. pernocta lets a developer and an agent see, discuss and change a
-codebase at the level of **intent** and **structure**. Code is examined only when
-needed.
+and steer the system. pernocta's first aim is to **nudge whoever works on a codebase,
+person or agent, toward good long-term systems-engineering decisions by default**:
+structure that stays flexible, open, maintainable and testable. It does that by letting a
+developer and an agent see, discuss and change the codebase at the level of **intent** and
+**structure**, examining code only when needed. A nudge is a default, a cost shown when it
+is incurred, or a graded finding; never a refusal or a rewrite (P2).
 
-The second aim runs through every feature: **speed up the work of connecting software
-together.** That means connecting components inside a project, and connecting the
-project to the libraries, services and tools around it.
+The second aim runs through every feature: **work well with the tools around a project.**
+That includes connecting software together: components inside a project, and the project
+to the libraries, services and tools around it.
 
 ## 2. The three layers
 
@@ -93,9 +98,11 @@ go into the repository.
 
 ### P6. The API is the product
 
-The MCP server is the primary interface. The CLI and the GUI are clients of the same
-core. Anything the GUI can do, an agent can do through MCP and a person can do through
-the CLI.
+*(Amended by [ADR 0034](decisions/0034-vertical-slices-cli-first.md).)* The command line
+is the primary interface, modelled on git: it reports on structure as git reports on
+files. The MCP server is the second interface over the same operations. Anything one can
+do the other can, unless the operation belongs to one interface. Operations register
+themselves with the API, and each interface presents what is registered.
 
 ### P7. The core is deterministic
 
@@ -178,6 +185,8 @@ The defining test, applied at the month-six gate: after a month of agent-driven 
 a real repository, **does the structure stay in sync without becoming a chore, and does
 it measurably help developer and agent work together?** If the answer is no, later
 features do not matter, and the project changes course.
+The gate also asks whether the coupling of the projects pernocta models falls, or stays
+low, as they grow ([ADR 0034](decisions/0034-vertical-slices-cli-first.md) §7).
 
 ## 6. How decisions are made
 

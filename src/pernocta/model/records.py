@@ -239,7 +239,9 @@ class Invariant:
 
     `no_path`: no path from anything in `from_refs` to anything in `to_refs`. `no_cycle`: no
     path among `within` returns to where it started. Paths through `unless_through` are
-    allowed. Each reference is an element (with its descendants) or a port.
+    allowed. Each reference is an element (with its descendants), a port, or
+    `kind:<element kind>`, every element whose kinds definitely include that kind (ADR 0034
+    §3).
     """
 
     id: str

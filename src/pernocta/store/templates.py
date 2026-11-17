@@ -21,7 +21,7 @@ from typing import Any
 
 from pernocta import files
 from pernocta.model.model import Model
-from pernocta.model.names import is_snake_name
+from pernocta.model.names import is_snake_name, selected_kind
 from pernocta.model.records import Connection, Element, Invariant, Port
 from pernocta.problems import Location, Problem
 from pernocta.store.files import HEADER, Indexed, ParsedRecord, emit_file, index_records, parse_file
@@ -112,7 +112,8 @@ def _reaches(model: Model, record: Element | Port | Connection | Invariant) -> l
         case Connection():
             return sorted({record.from_port, record.to_port})
         case Invariant():
-            return sorted(record.from_refs | record.to_refs | record.within | record.unless_through)
+            refs = record.from_refs | record.to_refs | record.within | record.unless_through
+            return sorted(r for r in refs if selected_kind(r) is None)
 
 
 def render(model: Model, display: Path, header: str = HEADER) -> dict[Path, str]:

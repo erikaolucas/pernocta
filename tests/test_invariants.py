@@ -224,3 +224,74 @@ def test_example_f_without_the_vault(empty_project: Path) -> None:
             "is violated along kind 'data': authoring:packed → runtime:assets",
         )
     ]
+
+
+# ---- selection by element kind (ADR 0034 §3)
+
+SLICE = Kind("custom.slice", applies_to=frozenset({"element"}))
+FEATURE = Kind(
+    "custom.feature", applies_to=frozenset({"element"}), refines=frozenset({"custom.slice"})
+)
+SLICES = frozenset({"kind:custom.slice"})
+
+
+def _sliced(a: NameSet, b: NameSet) -> Model:
+    row = _row()
+    elements = {
+        **row.elements,
+        A: dataclasses.replace(row.elements[A], kinds=a),
+        B: dataclasses.replace(row.elements[B], kinds=b),
+    }
+    return dataclasses.replace(
+        row, elements=elements, kinds={SLICE.name: SLICE, FEATURE.name: FEATURE}
+    )
+
+
+def _independent(refs: frozenset[str] = SLICES) -> Invariant:
+    return Invariant("I-AAAAAAA1", "trigger", "no_path", from_refs=refs, to_refs=refs)
+
+
+def test_a_kind_selects_every_element_of_it(empty_project: Path) -> None:
+    # A and B are slices, M isn't: the path from one slice to the other counts.
+    model = _sliced(NameSet.exactly("custom.slice"), NameSet.exactly("custom.slice"))
+    assert _check(empty_project, model, _independent()) == [
+        (
+            "warning",
+            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "may be violated along kind 'trigger': a:out → m:in → m:out → b:in",
+        )
+    ]
+
+
+def test_a_kind_selects_the_kinds_refining_it(empty_project: Path) -> None:
+    model = _sliced(NameSet.exactly("custom.feature"), NameSet.exactly("custom.slice"))
+    assert len(_check(empty_project, model, _independent())) == 1
+
+
+def test_a_kind_selects_only_what_definitely_has_it(empty_project: Path) -> None:
+    # B may be a slice, or not: it isn't selected, so there is no second member.
+    maybe = NameSet(must=frozenset(), may=frozenset({"custom.slice"}))
+    model = _sliced(NameSet.exactly("custom.slice"), maybe)
+    assert _check(empty_project, model, _independent()) == []
+
+
+def test_a_path_back_to_the_same_member_doesnt_count(empty_project: Path) -> None:
+    # A's input reaches A's output through A: a member reaching itself, not another.
+    row = _row()
+    model = dataclasses.replace(row, ports={**row.ports, A_IN: Port(A_IN, A, "in", "consumes")})
+    assert _check(empty_project, model, _independent(frozenset({A}))) == []
+    # Two members in both sets: the path between them still counts.
+    assert len(_check(empty_project, model, _independent(frozenset({A, B})))) == 1
+
+
+def test_an_unknown_kind_is_reported(empty_project: Path) -> None:
+    (empty_project / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    invariant = _independent(frozenset({"kind:custom.nothing_like_it"}))
+    ModelStore(empty_project).save(
+        dataclasses.replace(_row(), invariants={invariant.id: invariant})
+    )
+    result = load_project(empty_project, Path(tempfile.mkdtemp()))
+    assert [(f.code, str(f.location)) for f in result.findings if f.code == "D7"] == [
+        ("D7", "model/invariants.toml:4 [I-AAAAAAA1].from"),
+        ("D7", "model/invariants.toml:4 [I-AAAAAAA1].to"),
+    ]

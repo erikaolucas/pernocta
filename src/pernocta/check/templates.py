@@ -33,6 +33,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 
 from pernocta.model.model import Model
+from pernocta.model.names import selected_kind
 from pernocta.model.records import (
     Connection,
     Element,
@@ -511,7 +512,11 @@ class _Checker:
             ("within", image.within, template.within, True),
             ("unless_through", image.unless_through, template.unless_through, False),
         ):
-            images = {mapped[r] for r in theirs if r in mapped}
+            images = {
+                r if selected_kind(r) else mapped[r]
+                for r in theirs
+                if selected_kind(r) or r in mapped
+            }
             weaker = sorted(images - ours) if larger else sorted(ours - images)
             if weaker:
                 what = "lacks" if larger else "adds"

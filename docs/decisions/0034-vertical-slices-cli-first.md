@@ -1,6 +1,6 @@
 # ADR 0034: Vertical slices in layers, and a git-like command line first
 
-**Status:** proposed (2026-11-16), for the project owner's review.
+**Status:** accepted (2026-11-16, project owner).
 **Amends:** FOUNDING §1 (the purpose), P6 (the primary interface) and §5 (what the
 month-six gate judges); [ADR 0028](0028-mcp-server-first.md) (the order of work);
 [ADR 0029](0029-structural-diffs.md) §3 (the order of formats);
@@ -296,8 +296,7 @@ under P5. ADR 0032 (tests as elements that verify) is unchanged.
 ### 9. Order of work
 
 1. This ADR.
-2. pernocta's intended slices modelled in `pernocta/`, as `proposed`, in their two layers,
-   for the project owner to accept.
+2. pernocta's intended slices modelled in `pernocta/`, as `proposed`, in their two layers.
 3. Invariants over element kinds (§3), so that pernocta's model can state rule 1 for
    slices it doesn't have yet.
 4. The outer ring refactored toward the model:
@@ -328,3 +327,36 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   leaves the rest loading and passing its tests, with the interfaces no longer offering
   it; and the commit that adds an operation changes no file outside its directory (and
   its tests'); and whether `status` is run before commits, per the log.
+
+## Added on implementation
+
+**Step 2 (2026-11-16):** pernocta's slices, modelled through the MCP tools.
+
+- **Two layers, as parents of kind `custom.layer`:** `pernocta.interfaces` holds `cli` and
+  `mcp` (renamed from `mcp_server`), which keep their bindings to today's code and gain the
+  kind `custom.slice`. `pernocta.operations` holds §4's thirteen operation slices,
+  `proposed` and unbound until step 4 moves their code.
+- **Each operation slice requires `core.api`,** the `Session` that stays in the kernel: a
+  port on `core` itself would be a parent's port not delegated to a child (S7). Interfaces
+  require the API through the connections they already had. No interface requires an
+  operation: the connections the first draft had from the command line and the MCP server
+  to each slice were removed when registration replaced mounting.
+- **A view, `slices`,** draws both layers with the core and the API.
+
+**Step 3 (2026-11-16):** invariants over element kinds (record-format revision 17).
+
+- **`kind:<element kind>`** may stand in an invariant's `from`, `to`, `within` and
+  `unless_through`: every element whose `must` kinds include that kind or one refining it,
+  including elements added later. An element that only may have the kind isn't selected:
+  a graded selection, possibly a member, is left until the friction log asks for it.
+- **A path from a member back to the same member doesn't count** for `no_path`, so `from`
+  and `to` naming one set say its members are independent of one another.
+- **A kind nobody defines is D7,** reported by the registry like any other unknown name.
+- **In a template, a kind selection is copied as it is,** so the copy selects the model's
+  elements of that kind, not only the instance's. Conformance compares kind selections by
+  name.
+- **Restricting a selection to the children of one parent is not built.** pernocta's own
+  rule needs no restriction: its invariant covers every slice in both layers, the stronger
+  form §3's rule 2 keeps. It reports one violation today, `cli` requiring `mcp` for
+  `pernocta mcp` and `init --mcp`, which step 4's entry point and `mcp_registration`
+  remove.
