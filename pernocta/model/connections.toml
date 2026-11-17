@@ -409,6 +409,13 @@ phase = "run"
 description = "`pernocta pack install`."
 
 [[connection]]
+id = "C-GRYRXEBC"
+from = "P-FGJXP1PS"
+to = "P-8EAFMEE2"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[connection]]
 id = "C-GT2YX5EV"
 from = "P-ESPQENR2"
 to = "P-R19ADSXK"
@@ -577,6 +584,13 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-P4QZK47E"
+from = "P-FGJXP1PS"
+to = "P-486J8R5B"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[connection]]
 id = "C-P99DY6B0"
 from = "P-P805B2DD"
 to = "P-XWSFTM3C"
@@ -713,6 +727,13 @@ to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-VFE6PAWD"
+from = "P-5FXSVY75"
+to = "P-9VNHFMYB"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[connection]]
 id = "C-WE9AH0A6"

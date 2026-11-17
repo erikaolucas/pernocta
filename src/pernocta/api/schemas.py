@@ -166,6 +166,59 @@ DEFS: dict[str, Schema] = {
         findings_added=_array(_ref("Finding")),
         findings_resolved=_array(_ref("Finding")),
     ),
+    # ---- two states compared (ADR 0029 §2), and coupling (ADR 0034 §7)
+    "Coupling": _object(
+        "Coupling",
+        elements=INTEGER,
+        edges=INTEGER,
+        reachable_pairs=INTEGER,
+        propagation_cost=_nullable({"type": "number"}),
+        cycles=_array(_array(_ref("RefObject"))),
+    ),
+    "FieldChange": _object("FieldChange", field=STRING, before={}, after={}),
+    "RecordChange": _object(
+        "RecordChange",
+        optional={"body": BOOLEAN},
+        ref=_ref("RefObject"),
+        fields=_array(_ref("FieldChange")),
+    ),
+    "LifecycleChange": _object(
+        "LifecycleChange", ref=_ref("RefObject"), before=_nullable(STRING), after=_nullable(STRING)
+    ),
+    "EdgeChange": _object_of(
+        "EdgeChange",
+        {
+            "connection": _ref("RefObject"),
+            "from": _ref("RefObject"),
+            "to": _ref("RefObject"),
+            "pairs": INTEGER,
+        },
+    ),
+    "CouplingChange": _object(
+        "CouplingChange",
+        before=_nullable(_ref("Coupling")),
+        after=_nullable(_ref("Coupling")),
+        edges_added=_array(_ref("EdgeChange")),
+        edges_removed=_array(_ref("EdgeChange")),
+        cycles_formed=_array(_array(_ref("RefObject"))),
+        cycles_broken=_array(_array(_ref("RefObject"))),
+    ),
+    "Comparison": _object(
+        "Comparison",
+        records=_object(
+            "ComparedRecords",
+            added=_array(_ref("RefObject")),
+            changed=_array(_ref("RecordChange")),
+            removed=_array(_ref("RefObject")),
+        ),
+        lifecycle=_array(_ref("LifecycleChange")),
+        findings=_object(
+            "ComparedFindings",
+            added=_array(_ref("Finding")),
+            resolved=_array(_ref("Finding")),
+        ),
+        coupling=_ref("CouplingChange"),
+    ),
 }
 
 

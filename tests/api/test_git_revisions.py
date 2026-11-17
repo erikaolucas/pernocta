@@ -77,6 +77,8 @@ def test_a_project_that_doesnt_load_there(tmp_path: Path) -> None:
         session.get(f"quakelog.sync@{before}")
     assert str(raised.value).startswith(f"the project can't be loaded at {before}: 1 problem")
     assert "the project isn't in commit" in raised.value.problems[0].message
+    with session.at(before) as snapshot:
+        assert snapshot.project is None  # a state without the project, for comparing
     with pytest.raises(api.ProjectLoadError) as raised:
         session.get(f"quakelog.sync@{older}")
     assert "format 0.16.0: this pernocta reads only format 0.17.0" in str(raised.value.problems)
@@ -92,5 +94,5 @@ def test_packs_are_read_from_disk(tmp_path: Path) -> None:
     commit_all(root, "with packs")
     shutil.rmtree(root / "packs" / "c4")
     with session.at("HEAD") as snapshot:
-        codes = {f.code for f in snapshot.project.findings}
+        codes = {f.code for f in snapshot.loaded(session.dir).findings}
     assert "K10" in codes  # c4 is locked, and no longer installed

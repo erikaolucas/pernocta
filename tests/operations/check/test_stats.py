@@ -67,3 +67,29 @@ def test_stats(project: api.Session) -> None:
         "unmapped: 1 file",
         "bound code: 20 lines; 550.0 records per thousand lines",
     ]
+
+
+def test_coupling_comes_with_the_stats(project: api.Session) -> None:
+    requires = {"kinds": {"exact": ["requires"]}, "type": {"exact": "nothing"}}
+    for name in ("a", "b"):
+        add(project, "element", {"name": name})
+        for port, direction in (("needs", "produces"), ("offers", "consumes")):
+            add(
+                project, "port", {"element": name, "name": port, "direction": direction, **requires}
+            )
+    add(project, "connection", {"from": "a:needs", "to": "b:offers", **requires})
+    add(project, "connection", {"from": "b:needs", "to": "a:offers", **requires})
+    found = check(project, stats=True)
+    assert check(project).coupling is None
+    assert found.coupling is not None
+    assert (found.coupling["elements"], found.coupling["edges"]) == (2, 2)
+    assert found.coupling["propagation_cost"] == 1.0
+    [cycle] = found.coupling["cycles"]
+    assert {member["path"] for member in cycle} == {"a", "b"}
+    assert found.to_json()["coupling"] == found.coupling
+    lines = check_text.coupling_lines(found.coupling)
+    assert (
+        lines[0]
+        == "coupling: propagation cost 100.0% over 2 elements and 2 requires edges; 1 cycle"
+    )
+    assert lines[1] in ("  cycle: a, b", "  cycle: b, a")  # by ID

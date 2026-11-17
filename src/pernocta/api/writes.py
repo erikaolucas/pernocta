@@ -7,15 +7,14 @@ only if no file changed meanwhile; the result says what the write added and reso
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pernocta.api import reading
+from pernocta.api.compare import findings_difference
 from pernocta.api.errors import InvalidChange, StaleWrite
 from pernocta.api.results import Ref, WriteResult
 from pernocta.model.model import Model
-from pernocta.problems import Finding
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.store import StaleFiles
@@ -63,34 +62,6 @@ def commit(
         findings_resolved=resolved,
         revision=session.revision_number,
     )
-
-
-def findings_difference(
-    before: Iterable[Finding], after: Iterable[Finding]
-) -> tuple[tuple[Finding, ...], tuple[Finding, ...]]:
-    """Findings added and resolved, compared without lines: they shift with every write."""
-
-    def key(f: Finding) -> tuple[object, ...]:
-        where = f.location
-        return (f.code, f.severity, f.message, where.file, where.record, where.field)
-
-    old, new = list(before), list(after)
-    old_count, new_count = Counter(map(key, old)), Counter(map(key, new))
-    added = _take(new, new_count - old_count, key)
-    resolved = _take(old, old_count - new_count, key)
-    return added, resolved
-
-
-def _take(
-    findings: list[Finding], wanted: Counter[tuple[object, ...]], key: Any
-) -> tuple[Finding, ...]:
-    taken: list[Finding] = []
-    for finding in findings:
-        k = key(finding)
-        if wanted[k] > 0:
-            wanted[k] -= 1
-            taken.append(finding)
-    return tuple(taken)
 
 
 def reference(project: ProjectResult, context: str, record_type: str, key: str) -> Ref:

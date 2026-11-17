@@ -211,6 +211,14 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 
 [[port]]
+id = "P-9VNHFMYB"
+element = "E-14RKGHPE"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
 id = "P-AAKVSW2F"
 element = "E-1AP5B3HZ"
 name = "requires"
@@ -342,6 +350,14 @@ affected_by.data = [
 [[port]]
 id = "P-ESPQENR2"
 element = "E-VYXPTMAK"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+
+[[port]]
+id = "P-FGJXP1PS"
+element = "E-14RKGHPE"
 name = "requires"
 direction = "produces"
 kinds = { exact = ["requires"] }

@@ -64,9 +64,11 @@ print(result.to_json())
   grammar cache are read from disk, as for the working tree. Within it, whatever reads
   files under the repository reads the commit's. Symbolic links and submodules are left
   out. A session keeps the last 8 commits it loaded. `rev` naming no commit raises
-  `UsageError`; a project that doesn't load there, including one that isn't in the commit
-  or whose files are of another format version (ADR 0035), raises `ProjectLoadError`
-  naming the revision.
+  `UsageError`; a project that doesn't load there, such as one whose files are of another
+  format version (ADR 0035), raises `ProjectLoadError` naming the revision. A commit that
+  doesn't hold the project, from before it existed, gives a `Snapshot` whose `project` is
+  `None`: a state without the project, which a comparison (§4.13.1) treats as empty and
+  `get` reports as `ProjectLoadError`.
 
 ## 3. References
 
@@ -199,6 +201,24 @@ With `stats`, the result adds the model's size beside its code, the measure of A
 | `unmapped` | Files with code no element binds: the D4 findings |
 | `bound_lines` | Lines some binding names, each counted once: a path binding's whole files, a symbol binding's definitions |
 | `per_thousand_lines` | `total` per thousand `bound_lines`, to one decimal; `null` when no code is bound |
+
+With `stats`, the result also has the project's **coupling** along declared `requires`
+connections (ADR 0034 §7; `pernocta.metrics`), the whole project's too:
+
+```json
+"coupling": {"elements": 36, "edges": 83, "reachable_pairs": 354, "propagation_cost": 0.2731,
+             "cycles": [[{"id": "E-…", "record_type": "element", "context": "model", "path": "pernocta.core.store"}]]}
+```
+
+| Key | Meaning |
+|---|---|
+| `elements` | The graph's nodes: every element of the model except external ones |
+| `edges` | Connections whose kinds definitely include `requires`, or a kind refining it, between two of those elements. Possible edges, and edges to external elements, aren't counted |
+| `reachable_pairs` | Ordered pairs (*a*, *b*) where *a* reaches *b*, each element reaching itself |
+| `propagation_cost` | `reachable_pairs` over the number of ordered pairs, to four places: the expected share of the system a change to one element can affect. `null` without elements |
+| `cycles` | Groups of more than one element that all reach one another, each sorted by ID |
+
+Which elements count, parents beside their children or not, is still open.
 
 ### 4.3 `get`
 
@@ -503,8 +523,8 @@ look, it starts a **revision**:
 - **`files`** are the files that changed, relative to `pernocta/` (code as `../src/…`),
   or absolute outside the project (the packs directory). **`added`, `changed` and
   `removed`** are records, of the model, the project's templates, and requirements; the
-  findings are compared without lines, as for writes (§4.9). The first revision, 1, is
-  the first load, with nothing listed.
+  findings are compared without lines, as for writes (§4.9). Both parts are a comparison's
+  (§4.13.1). The first revision, 1, is the first load, with nothing listed.
 - **A project that stops loading** gives a revision with `loadable: false` and its
   `problems`, once until they change; operations meanwhile raise `ProjectLoadError`, and
   a client keeps showing what it had. The next good load is compared with the last good
@@ -521,6 +541,41 @@ look, it starts a **revision**:
   watched too. Events are gathered until `step_ms` pass without one, and once a second it
   also looks for changes nothing signalled. It uses `watchfiles`. A session is not
   thread-safe (§2): while it watches, use it from the watching thread only.
+
+
+#### 4.13.1 Two states compared
+
+`pernocta.api.compare.compare(base, head)` compares two states of a project (ADR 0029 §2):
+each a loaded project (`Session.load()`, or a `Snapshot`'s from `Session.at`), or `None`
+for a state without the project, as at a commit from before it existed. It is the core's,
+since `status`, `diff`, revisions and writes all use it; it is not an operation of its own.
+Its JSON, everything sorted by ID within each record type:
+
+```json
+{
+  "records": {
+    "added": [{"id": "E-…", "record_type": "element", "context": "model", "path": "quakelog.cache"}],
+    "changed": [{"ref": {}, "fields": [{"field": "lifecycle_status", "before": "proposed", "after": "implementation"}]},
+                {"ref": {"id": "R-EY9YGQ5V", "record_type": "requirement", "context": "model", "path": null}, "fields": [], "body": true}],
+    "removed": []
+  },
+  "lifecycle": [{"ref": {}, "before": "proposed", "after": "implementation"}],
+  "findings": {"added": [], "resolved": []},
+  "coupling": {"before": {}, "after": {}, "edges_added": [{"connection": {}, "from": {}, "to": {}, "pairs": 30}],
+               "edges_removed": [], "cycles_formed": [], "cycles_broken": []}
+}
+```
+
+- **`records`**: the model's, the project's templates' and requirements'. A changed record
+  lists the fields that differ, in its file's order, with their values as `get` gives them;
+  `null` is an absent field. A requirement is changed when its front matter or its text
+  changes, not its generated block, which pernocta writes from the model; `body` says
+  whether its text changed, which is a file diff's to show.
+- **`lifecycle`**: elements on both sides whose `lifecycle_status` changed.
+- **`findings`**: added and resolved, compared without lines.
+- **`coupling`**: each side's (§4.2), `null` for a side without the project; the `requires`
+  edges added and removed, each with the ordered pairs it makes reachable on its side that
+  would not be without it; and the cycles formed and broken.
 
 ### 4.14 Kinds, types and domains
 

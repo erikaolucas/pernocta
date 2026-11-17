@@ -1,5 +1,6 @@
 """Checking (api.md §4.2): the project's findings, kept to some codes or to the records some
-references cover, with the project's numbers if asked (ADR 0031 §2), and its result."""
+references cover, with the project's numbers if asked (ADR 0031 §2) and its coupling (ADR
+0034 §7), and its result."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pernocta.api import reading
+from pernocta.api import compare, reading
 from pernocta.api.results import Json, Result, counted, counts, finding_json
 from pernocta.check.stats import Stats
 from pernocta.check.stats import stats as model_stats
@@ -21,6 +22,7 @@ if TYPE_CHECKING:
 class CheckResult(Result):
     findings: tuple[Finding, ...]
     stats: Stats | None = None  # the whole project's, when asked for (ADR 0031 §2)
+    coupling: Json | None = None  # with the stats (ADR 0034 §7)
 
     def body(self) -> Json:
         found: Json = {
@@ -29,6 +31,8 @@ class CheckResult(Result):
         }
         if self.stats is not None:
             found["stats"] = stats_json(self.stats)
+        if self.coupling is not None:
+            found["coupling"] = self.coupling
         return found
 
     def summary(self) -> str:
@@ -65,6 +69,8 @@ def check(
     project = session.load()
     findings = project.findings
     sizes = model_stats(project.project, project.code, findings) if stats else None
+    measured = compare.coupling_of(project) if stats else None
+    coupling = None if measured is None else compare.coupling_json(measured, project.project.model)
     wanted, unwanted = set(select), set(ignore)
     if wanted:
         findings = tuple(f for f in findings if f.code in wanted)
@@ -76,4 +82,4 @@ def check(
         for ref in scoped:
             records |= reading.scope(project, reading.resolve(project, ref))
         findings = tuple(f for f in findings if f.location.record in records)
-    return CheckResult(findings, sizes)
+    return CheckResult(findings, sizes, coupling)

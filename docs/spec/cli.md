@@ -111,7 +111,10 @@ warnings and info.
   elements: 25, 17 bound, 0 planned, 6 external
   unmapped: 0 files
   bound code: 17,966 lines; 4.6 records per thousand lines
+  coupling: propagation cost 27.3% over 36 elements and 83 requires edges; 1 cycle
+    cycle: pernocta.core.registry, pernocta.core.store, pernocta.core.code, pernocta.core.requirements
   ```
+  The last lines are the coupling along `requires` (api.md §4.2, ADR 0034 §7).
 - **Exit code:** 1 if any error remains, otherwise 0. Warnings and info never fail.
 - **Load errors** (the model can't be read) are printed like findings, with exit code 2.
 

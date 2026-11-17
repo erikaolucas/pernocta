@@ -44,7 +44,8 @@ entry point, the API's registration and dispatch (done: `pernocta.api.operations
 `pernocta.operations`, with its work, text, results and prompts, and its tests in `tests/operations/<slice>/`), the two interfaces and the operation slices (step 4, done); versions (ADR 0035, done: three semver versions, the format `0.17.0`,
 written as `format` in every file and read exactly, the core API `0.1.0` and the pack API
 `0.0.0`); `status`, `diff` and `log` (ADR 0029, step 5; done: the project at a git
-revision, `Session.at` and `show <ref>@<rev>`); ADR 0030's import edges,
+revision, `Session.at` and `show <ref>@<rev>`; two states compared, `pernocta.api.compare`,
+and coupling, `pernocta.metrics`, in `check --stats`); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).

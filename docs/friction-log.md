@@ -657,3 +657,25 @@ Each entry records:
     `code_locations`; ruff's unused-import warning caught it.
   - **The running MCP server held the old code** again, so the model was changed through
     the command line. A server that notices its own code changed would remove this step.
+
+## 2026-11-17: two states compared, and coupling (ADR 0034, step 5)
+
+- **Done:** `pernocta.api.compare` (records with field changes, lifecycle, findings,
+  coupling), used by revisions and writes too; `pernocta.metrics` (propagation cost and
+  cycles along `requires`); coupling in `check --stats`; a commit without the project as a
+  state. 9 new tests.
+- **Records:** 263: `pernocta.core.metrics`, its two ports and three `requires` edges.
+- **Measures** (ADR 0034 §7), pernocta's declared graph: propagation cost 27.3% over 36
+  elements and 83 edges; 1 cycle, `store` → `registry` → `code` → `requirements`.
+- **Found on the way:**
+  - **The first measure found the known cycle at once.** ADR 0034 §4 named it by reading;
+    `check --stats` now names it by computing, and `diff` will say when a change breaks it.
+  - **Externals had to leave the graph,** or `requires` edges to the packs directory or
+    the grammar cache would count as coupling of the system. `attrs.external` decides it,
+    the attribute's second reader after `check --stats`.
+  - **Two comparisons existed** (revisions, writes' findings), and a third was coming. They
+    are one now; the one change in behaviour is that a requirement whose generated block
+    alone changed is no longer listed as changed by a revision.
+  - **Cycle members are sorted by ID,** so a cycle reads in an order a person didn't
+    choose. Sorting by path would read better and stay deterministic; left for the text of
+    `status` and `diff` to decide.

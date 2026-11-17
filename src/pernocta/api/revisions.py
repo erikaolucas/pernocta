@@ -12,17 +12,15 @@ from __future__ import annotations
 
 import os
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from pernocta.api import reading
-from pernocta.api.results import ChangesResult, Ref, RevisionResult
-from pernocta.authoring import STEMS
+from pernocta.api import compare
+from pernocta.api.results import ChangesResult, RevisionResult
 from pernocta.files import Recording
 from pernocta.problems import Problem
 from pernocta.project import ProjectResult
-from pernocta.vocabulary import PROJECT
 
 if TYPE_CHECKING:
     from pernocta.api.session import Session
@@ -51,10 +49,10 @@ class Revisions:
             return
         changed_files = recording.changed(before) if recording else set[Path]()
         files = _display(session, changed_files, result.project.config.root)
-        added, changed, removed = _records(previous, result)
-        from pernocta.api.writes import findings_difference
-
-        found, resolved = findings_difference(previous.findings, result.findings)
+        compared = compare.records(previous, result)
+        added, removed = compared.added, compared.removed
+        changed = tuple(c.ref for c in compared.changed)
+        found, resolved = compare.findings_difference(previous.findings, result.findings)
         if not (was_unloadable or files or added or changed or removed or found or resolved):
             return
         self._add(
@@ -87,38 +85,6 @@ class Revisions:
     def _add(self, revision: RevisionResult) -> None:
         self.number = revision.number
         self.history.append(revision)
-
-
-def _records(
-    old: ProjectResult, new: ProjectResult
-) -> tuple[tuple[Ref, ...], tuple[Ref, ...], tuple[Ref, ...]]:
-    added: list[Ref] = []
-    changed: list[Ref] = []
-    removed: list[Ref] = []
-    spaces = (
-        ("model", old.project.model, new.project.model),
-        (PROJECT, old.project.templates, new.project.templates),
-    )
-    for context, before, after in spaces:
-        for record_type, stem in STEMS.items():
-            was: Mapping[str, Any] = getattr(before, stem)
-            now: Mapping[str, Any] = getattr(after, stem)
-            for key in sorted(now.keys() - was.keys()):
-                added.append(reading.reference(after, context, record_type, key))
-            for key in sorted(now.keys() & was.keys()):
-                if now[key] != was[key]:
-                    changed.append(reading.reference(after, context, record_type, key))
-            for key in sorted(was.keys() - now.keys()):
-                removed.append(reading.reference(before, context, record_type, key))
-    was_r, now_r = old.project.requirements, new.project.requirements
-    added += [Ref(k, "requirement", "model", None) for k in sorted(now_r.keys() - was_r.keys())]
-    changed += [
-        Ref(k, "requirement", "model", None)
-        for k in sorted(now_r.keys() & was_r.keys())
-        if now_r[k] != was_r[k]
-    ]
-    removed += [Ref(k, "requirement", "model", None) for k in sorted(was_r.keys() - now_r.keys())]
-    return tuple(added), tuple(changed), tuple(removed)
 
 
 def _display(session: Session, paths: Iterable[Path], root: Path) -> tuple[str, ...]:

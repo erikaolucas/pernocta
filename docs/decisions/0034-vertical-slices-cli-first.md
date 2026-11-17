@@ -609,3 +609,25 @@ findings resource, which `check` now registers itself.
   holds, read by `store` and `code`; `gittree.py` is bound to `store`.
 - **Not yet:** a revision without the project is an error. `diff` (5b) will treat it as an
   empty project.
+
+**Step 5, second part (2026-11-17):** two states compared, and the first measures.
+
+- **`pernocta.api.compare`** compares two states, each a loaded project or none (ADR 0029
+  §2): records with their fields before and after, lifecycle changes, findings added and
+  resolved, and coupling. Revisions and writes now use its record and finding parts, so the
+  project has one comparison. A requirement counts as changed when its front matter or its
+  text does; a change to its generated block alone, which revisions listed before, is the
+  model's change, listed there.
+- **A commit without the project is a state, not an error:** `Session.at` gives a snapshot
+  with no project, which a comparison treats as empty. Only `get` refuses it.
+- **`pernocta.metrics`, a core element of its own,** holds the measures of §7, starting with
+  coupling along declared `requires`: propagation cost and cycles. External elements are
+  left out of the graph, and only definite edges count. `check --stats` reports both, and
+  a comparison gives each side's, with the edges added and removed and the pairs each made
+  reachable, and the cycles formed and broken. Which elements count, parents beside their
+  children or not, stays open.
+- **pernocta's own coupling,** declared: propagation cost 27.3% over 36 elements and 83
+  `requires` edges, with one cycle, `store`, `registry`, `code` and `requirements`, the one
+  §4 says is broken as a step of its own.
+- **Next (5b-ii):** scope, bindings, requirement coverage and invariants, which need each
+  state's code.

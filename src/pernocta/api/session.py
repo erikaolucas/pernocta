@@ -69,7 +69,16 @@ class Snapshot:
 
     rev: str  # as it was asked for
     commit: str  # the full SHA it names
-    project: ProjectResult
+    project: ProjectResult | None  # None: the commit doesn't hold the project
+
+    def loaded(self, session_dir: Path) -> ProjectResult:
+        """The project, or `ProjectLoadError` if the commit doesn't hold it."""
+        if self.project is None:
+            message = f"the project isn't in commit {self.commit[:12]}"
+            raise ProjectLoadError(
+                [Problem(Location(file=Path(session_dir.name)), message)], self.rev
+            )
+        return self.project
 
     def revision(self) -> Json:
         return {"rev": self.rev, "commit": self.commit}
@@ -118,7 +127,7 @@ class Session:
         self.packs_dir = packs_dir or default_packs_dir()
         self._cache = files.Cache()
         self._revisions = revisions.Revisions()
-        self._snapshots: OrderedDict[str, tuple[gittree.Tree, ProjectResult]] = OrderedDict()
+        self._snapshots: OrderedDict[str, tuple[gittree.Tree, ProjectResult | None]] = OrderedDict()
 
     # ---- loading
 
@@ -149,7 +158,8 @@ class Session:
         """The project as it was at the git revision `rev` (a ref, a SHA, `HEAD~1`).
         Within it, files under the repository are read from that commit, so what is read
         from the project's code there is the commit's too. Raises `UsageError` if `rev`
-        names no commit, and `ProjectLoadError` if the project didn't load there."""
+        names no commit, and `ProjectLoadError` if the project didn't load there. A commit
+        that doesn't hold the project, from before it existed, gives no project."""
         tree, project = self._snapshot(rev)
         try:
             with files.from_tree(tree):
@@ -157,7 +167,7 @@ class Session:
         finally:
             tree.close()
 
-    def _snapshot(self, rev: str) -> tuple[gittree.Tree, ProjectResult]:
+    def _snapshot(self, rev: str) -> tuple[gittree.Tree, ProjectResult | None]:
         try:
             root = gittree.toplevel(self.dir)
             commit = gittree.commit_of(root, rev)
@@ -170,13 +180,11 @@ class Session:
         if isinstance(source := grammars.current(), grammars.LanguagePack):
             outside.append(source.cache_dir)
         tree = gittree.Tree(root, commit, outside)
+        project = None
         try:
             with self._cache.loading(record=False), files.from_tree(tree):
-                if not files.is_file(self.dir / CONFIG):
-                    where = Location(file=self.dir.relative_to(root))
-                    message = f"the project isn't in commit {commit[:12]}"
-                    raise ProjectLoadError([Problem(where, message)], rev)
-                project = load_project(self.dir, self.packs_dir)
+                if files.is_file(self.dir / CONFIG):
+                    project = load_project(self.dir, self.packs_dir)
         except LoadError as error:
             raise ProjectLoadError(error.problems, rev) from error
         finally:
@@ -262,7 +270,8 @@ class Session:
         if rev is None:
             return reading.get(self.load(), ref, depth)
         with self.at(rev) as snapshot:
-            return replace(reading.get(snapshot.project, base, depth), revision=snapshot.revision())
+            found = reading.get(snapshot.loaded(self.dir), base, depth)
+            return replace(found, revision=snapshot.revision())
 
     def list(
         self,

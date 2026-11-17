@@ -49,6 +49,22 @@ binds = [
 description = "Rewriting model and template files in canonical form: `pernocta format`, its work, text and result."
 
 [[element]]
+id = "E-14RKGHPE"
+kinds = { exact = ["custom.component"] }
+name = "metrics"
+parent = "E-E2EZQJ99"
+lifecycle_status = "implementation"
+language = "python"
+phases = [
+  "run",
+]
+binds = [
+  "path:src/pernocta/metrics/**/*.py",
+]
+description = "Measures of one state of a model, without thresholds: propagation cost and cycles along requires (ADR 0034 §7)."
+attrs.technology = "Python package"
+
+[[element]]
 id = "E-1AP5B3HZ"
 kinds = { exact = ["custom.component"] }
 name = "authoring"
