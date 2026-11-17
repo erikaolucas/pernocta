@@ -617,3 +617,25 @@ Each entry records:
   - **`CheckResult` followed the findings resource into `check`,** with `Stats` and both
     schemas. Once the reason for keeping it in the core was gone, nothing else held it
     there; only the samples testing a name clash borrowed it.
+
+## 2026-11-17: versions (ADR 0035, before step 5)
+
+- **Done:** ADR 0035, accepted and applied. Three semver versions: the format (`0.17.0`), in
+  every file as `format` and read exactly; the core API (`"api": "0.1.0"` in every result);
+  the pack API (`[code] api = "0.0.0"`). The rules for older revisions are gone.
+- **Records:** 252, and every model file one key longer.
+- **Measures** (ADR 0035): the revision-specific load rules removed were 4 (retired fields,
+  retired files, flat templates, `[plugins]`), about 35 lines of code and 3 test cases, against
+  one 20-line module. The migration script did only what the version needed.
+- **Found on the way:**
+  - **Planning `diff` asked for it.** Step 5 reads the model at older git revisions, and
+    revision 17 had changed what `no_path` means with no field to show it. A file's version
+    is what lets a diff say "this side can't be read" instead of misreading it.
+  - **Most of the work was tests,** not code: about 150 tests wrote files inline or
+    expected line numbers. A shared `PREAMBLE` in `tests/support` means the next format
+    change edits one line there, though expected line numbers still move.
+  - **The running MCP server held the old code,** and refused the migrated project
+    (`format` must be an integer) until restarted. The store's binding was updated through
+    the command line's `element edit` instead, the same operation. A server that reports
+    "this project's format is newer than mine" would say what to do; today it says the
+    file is wrong.

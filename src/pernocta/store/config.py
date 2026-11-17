@@ -8,20 +8,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.model.names import is_registry_name
 from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import check_range
 from pernocta.store.manifest import check_pack_id
 from pernocta.store.specs import SPECS_BY_TYPE
 
-FORMAT = 1
 MAX_SHARD_KEY_LENGTH = 8
 
 
 @dataclass(frozen=True)
 class Config:
-    format: int
+    format: str
     name: str | None
     root: Path  # the project root, absolute
     shards: Mapping[str, int]  # record type → shard key length
@@ -54,19 +53,9 @@ def load_config(pernocta_dir: Path) -> Config:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
         raise LoadError([Problem(location, f"cannot read: {error}")]) from error
 
+    if message := format_version.problem(data.get("format")):
+        raise LoadError([Problem(Location(file=Path("pernocta.toml"), field="format"), message)])
     problems: list[Problem] = []
-    format_version = data.get("format")
-    if isinstance(format_version, bool) or not isinstance(format_version, int):
-        problems.append(Problem(location, "`format` must be an integer"))
-        format_version = FORMAT
-    elif format_version > FORMAT:
-        problems.append(
-            Problem(
-                location, f"format {format_version} is newer than this pernocta supports ({FORMAT})"
-            )
-        )
-    elif format_version < 1:
-        problems.append(Problem(location, f"unknown format {format_version}"))
 
     project = _table(data.get("project"), "project", problems, location)
     root = project.get("root", "..")
@@ -117,7 +106,7 @@ def load_config(pernocta_dir: Path) -> Config:
     if problems:
         raise LoadError(problems)
     return Config(
-        format=format_version,
+        format=format_version.VERSION,
         name=name,
         root=(pernocta_dir / root).resolve(),
         shards=shards,
@@ -133,13 +122,6 @@ def _packs(
     data: Mapping[str, object], problems: list[Problem], location: Location
 ) -> tuple[dict[str, str], dict[str, Mapping[str, Any]]]:
     """`[packs]`: the packs the project uses directly; `[pack.<id>]`: their configuration."""
-    for retired in ("plugins", "plugin"):
-        if retired in data:
-            problems.append(
-                Problem(
-                    location, f"`[{retired}]` is replaced by `[packs]` and `[pack.<id>]` (ADR 0014)"
-                )
-            )
     packs: dict[str, str] = {}
     for pack_id, version_range in _table(data.get("packs"), "packs", problems, location).items():
         if (message := check_pack_id(pack_id)) is not None:

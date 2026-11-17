@@ -29,7 +29,8 @@ def test_new_requirement(fresh: api.Session) -> None:
     assert parent.file == f"requirements/{parent.id}-fetch-a-time-window-of-events.md"
     text = (fresh.dir / parent.file).read_text(encoding="utf-8")
     assert text.startswith(
-        f"---\nid: {parent.id}\ntitle: 'Fetch a time window: of events'\nkind: functional\n---\n"
+        f"---\nformat: 0.17.0\nid: {parent.id}\n"
+        "title: 'Fetch a time window: of events'\nkind: functional\n---\n"
     )
     child = new_requirement(fresh, "At most a day", "constraint", parent.id.lower(), PERSON)
     assert fresh.get(child.id).record["parent"] == parent.id
@@ -56,7 +57,7 @@ def test_req_new(tmp_path: Path) -> None:
     created = json.loads(
         run("req", "new", "A day", "--kind", "constraint", "--parent", key, "--format", "json")
     )
-    assert created["api"] == 0
+    assert created["api"] == "0.1.0"
     assert f"parent: {key}" in (tmp_path / "pernocta" / created["file"]).read_text("utf-8")
     children = api.open_project(tmp_path).get(key).neighbourhood["children"]
     assert [c["id"] for c in children] == [created["id"]]

@@ -1,5 +1,7 @@
 # pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
-# Format: docs/spec/record-format.md, version 1.
+# Format: docs/spec/record-format.md.
+
+format = "0.17.0"
 
 [[type]]
 name = "custom.command"

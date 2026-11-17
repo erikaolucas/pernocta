@@ -56,10 +56,10 @@ def test_the_example_project(example: Path) -> None:
     # The four G6 findings are types the model leaves open or a JSON value whose relation to
     # an abstract type only the json pack's code could decide.
     assert sorted(loc for c, _, loc in _summary(result) if c == "G6") == [
-        "model/connections.toml:10 [C-2CVHS08P].type",
-        "model/connections.toml:29 [C-G315S0ZT].type",
-        "model/ports.toml:108 [P-QK3RZN04].type",
-        "model/ports.toml:135 [P-VJ1KW5V5].type",
+        "model/connections.toml:12 [C-2CVHS08P].type",
+        "model/connections.toml:31 [C-G315S0ZT].type",
+        "model/ports.toml:110 [P-QK3RZN04].type",
+        "model/ports.toml:137 [P-VJ1KW5V5].type",
     ]
 
 

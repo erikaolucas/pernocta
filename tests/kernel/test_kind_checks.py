@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.packapi.testing import check_domain
 from pernocta.project import ProjectResult, load_project
-from pernocta.store.files import HEADER
-from tests.support import REPO
+from tests.support import PREAMBLE, REPO
 
 E = '[[element]]\nid = "{id}"\nkinds = {{ exact = ["{kind}"] }}\nname = "{name}"\n'
 P = (
@@ -29,11 +29,11 @@ def packs(tmp_path: Path) -> Path:
 
 def _load(project: Path, packs: Path, conventions: str = "", **files: str) -> ProjectResult:
     (project / "pernocta.toml").write_text(
-        f'format = 1\n\n[packs]\ntestkit = "*"\n{conventions}', encoding="utf-8"
+        f'{format_version.LINE}\n[packs]\ntestkit = "*"\n{conventions}', encoding="utf-8"
     )
     (project / "model").mkdir(exist_ok=True)
     for stem, body in files.items():
-        (project / "model" / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
+        (project / "model" / f"{stem}.toml").write_text(PREAMBLE + "\n" + body, encoding="utf-8")
     return load_project(project, packs)
 
 
@@ -203,7 +203,7 @@ def test_inherited_attributes_and_icons(empty_project: Path, packs: Path) -> Non
     # Conflicting defaults are reported where they meet, once.
     assert [(str(f.location), f.message) for f in result.findings if f.code == "K14"] == [
         (
-            "model/kinds.toml:18 [custom.both].attrs.size",
+            "model/kinds.toml:20 [custom.both].attrs.size",
             "inherits different defaults for attrs.size (1 from custom.a, 2 from custom.b): "
             "declare one here",
         )

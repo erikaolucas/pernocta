@@ -385,8 +385,6 @@ TEMPLATE_SPECS: tuple[RecordSpec, ...] = (
     INVARIANT,
 )
 PACK_SPECS: tuple[RecordSpec, ...] = (KIND, TYPE, DOMAIN)
-# Record files that earlier revisions had, and what replaced them.
-RETIRED_STEMS = {"protocols": "protocols were replaced by templates (ADR 0017)"}
 RECORD_SPECS: tuple[RecordSpec, ...] = (*MODEL_SPECS, DOMAIN)
 SPECS_BY_TYPE = {spec.type: spec for spec in RECORD_SPECS}
 SPECS_BY_STEM = {spec.stem: spec for spec in RECORD_SPECS}

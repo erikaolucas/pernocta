@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, cast
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.model.names import owner_of
 from pernocta.problems import Location, Problem
 from pernocta.store.codecs import describe, emit_field_lines, parse_fields
@@ -17,9 +17,9 @@ from pernocta.vocabulary import PROJECT
 
 HEADER = (
     "# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).\n"
-    "# Format: docs/spec/record-format.md, version 1.\n"
+    "# Format: docs/spec/record-format.md.\n"
 )
-PACK_HEADER = "# pernocta pack file. Format: docs/spec/record-format.md, version 1.\n"
+PACK_HEADER = "# pernocta pack file. Format: docs/spec/record-format.md.\n"
 
 
 @dataclass(frozen=True)
@@ -38,9 +38,10 @@ def emit_record(spec: RecordSpec, record: object) -> str:
 
 
 def emit_file(spec: RecordSpec, records: Iterable[object], header: str = HEADER) -> str:
-    """C2 and C3: the header, then records sorted by key, one blank line apart."""
+    """C2 and C3: the header and the format version, then records sorted by key, one blank
+    line apart."""
     ordered = sorted(records, key=lambda record: record_key(spec, record))
-    return header + "\n" + "\n".join(emit_record(spec, record) for record in ordered)
+    return "\n".join((header, format_version.LINE, *(emit_record(spec, r) for r in ordered)))
 
 
 def parse_file(
@@ -67,9 +68,11 @@ def _parse_file(
     except tomllib.TOMLDecodeError as error:
         return (), (Problem(file_location, f"invalid TOML: {error}"),)
 
+    if message := format_version.problem(data.get("format")):
+        return (), (Problem(replace(file_location, field="format"), message),)
     problems: list[Problem] = []
     for top_level_key in data:
-        if top_level_key != spec.type:
+        if top_level_key not in (spec.type, "format"):
             problems.append(
                 Problem(
                     file_location,

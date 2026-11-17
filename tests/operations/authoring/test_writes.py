@@ -55,7 +55,7 @@ def test_create_resolves_references_and_writes_canonically(example: api.Session)
     assert record["lifecycle_status"] == "design"
     assert canonical(example)
     json = result.to_json()
-    assert json["api"] == 0 and json["created"][0]["id"] == ref.id
+    assert json["api"] == "0.1.0" and json["created"][0]["id"] == ref.id
 
     port = create(
         example, "port", {"element": "quakelog.parser", "name": "text", "direction": "consumes"}

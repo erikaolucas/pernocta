@@ -7,14 +7,14 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.registry import RegistryResult, assemble
 from pernocta.sets.logic import Answer
 from pernocta.store import Finding, LoadError, ModelStore
-from pernocta.store.files import HEADER
 from pernocta.store.packs import Pack, load_pack
 from pernocta.types import TypeEngine, parse_type
 from pernocta.types.ast import DomainRef, Union
-from tests.support import EXAMPLE, REPO
+from tests.support import EXAMPLE, PREAMBLE, REPO
 
 PACKS = REPO / "tests" / "packs"
 TESTKIT = load_pack(PACKS / "testkit" / "0.1.0").pack
@@ -23,7 +23,9 @@ MORE = load_pack(PACKS / "testkit_more" / "0.1.0").pack
 
 def _project(project: Path, packs: str, **files: str) -> None:
     """Write `pernocta.toml` and model files; `templates_<stem>` writes a file of a template."""
-    (project / "pernocta.toml").write_text(f"format = 1\n\n[packs]\n{packs}", encoding="utf-8")
+    (project / "pernocta.toml").write_text(
+        f"{format_version.LINE}\n[packs]\n{packs}", encoding="utf-8"
+    )
     for stem, body in files.items():
         directory, _, stem = (
             ("templates/one", "", stem.removeprefix("templates_"))
@@ -31,7 +33,7 @@ def _project(project: Path, packs: str, **files: str) -> None:
             else ("model", "", stem)
         )
         (project / directory).mkdir(parents=True, exist_ok=True)
-        (project / directory / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
+        (project / directory / f"{stem}.toml").write_text(PREAMBLE + "\n" + body, encoding="utf-8")
 
 
 def _assemble(project: Path, *packs: Pack) -> RegistryResult:
@@ -75,7 +77,7 @@ def test_assembles_the_core_packs_and_project(empty_project: Path) -> None:
     assert (origin.owner, origin.version, str(origin.location)) == (
         "testkit_more",
         "0.1.0",
-        "testkit_more/0.1.0/kinds.toml:3 [testkit_more.worker]",
+        "testkit_more/0.1.0/kinds.toml:5 [testkit_more.worker]",
     )
     assert registry.kinds["custom.special"].origin.owner == "custom"
     assert sorted(registry.domains) == [
@@ -170,7 +172,7 @@ def test_names_from_undeclared_packs(empty_project: Path, tmp_path: Path) -> Non
         kinds='[[kind]]\nname = "custom.k"\nrefines = [\n  "testkit.component",\n]\n',
     )
     [(code, where, message)] = _findings(_assemble(empty_project, TESTKIT, MORE))
-    assert (code, where) == ("K3", "model/kinds.toml:4 [custom.k].refines")
+    assert (code, where) == ("K3", "model/kinds.toml:6 [custom.k].refines")
     assert message == (
         "'testkit.component' comes from pack 'testkit', which `[packs]` doesn't list: it is "
         "here only as another pack's dependency"
@@ -181,18 +183,19 @@ def test_names_from_undeclared_packs(empty_project: Path, tmp_path: Path) -> Non
     loose = tmp_path / "packs" / "loose" / "1.0.0"
     loose.mkdir(parents=True)
     (loose / "pack.toml").write_text(
-        'format = 1\nid = "loose"\nversion = "1.0.0"\ntitle = "l"\nlicense = "MIT"\n',
+        format_version.LINE + 'id = "loose"\nversion = "1.0.0"\ntitle = "l"\nlicense = "MIT"\n',
         encoding="utf-8",
     )
     (loose / "kinds.toml").write_text(
-        '[[kind]]\nname = "loose.k"\nrefines = [\n  "testkit.component",\n]\n', encoding="utf-8"
+        PREAMBLE + '\n[[kind]]\nname = "loose.k"\nrefines = [\n  "testkit.component",\n]\n',
+        encoding="utf-8",
     )
     _project(empty_project, 'loose = "*"\ntestkit = "*"\n')
     [finding] = _relevant(_assemble(empty_project, TESTKIT, load_pack(loose).pack))
     assert (finding.code, finding.severity, str(finding.location)) == (
         "K3",
         "warning",
-        "loose/1.0.0/kinds.toml:1 [loose.k].refines",
+        "loose/1.0.0/kinds.toml:6 [loose.k].refines",
     )
 
 
@@ -207,8 +210,8 @@ def test_cycles(empty_project: Path) -> None:
         '[[type]]\nname = "custom.v"\nrefines = [\n  "any",\n]\n',
     )
     assert _findings(_assemble(empty_project)) == [
-        ("K4", "model/kinds.toml:4 [custom.a].refines", "kind cycle through custom.a, custom.b"),
-        ("K4", "model/types.toml:4 [custom.t]", "type cycle through custom.t, custom.u"),
+        ("K4", "model/kinds.toml:6 [custom.a].refines", "kind cycle through custom.a, custom.b"),
+        ("K4", "model/types.toml:6 [custom.t]", "type cycle through custom.t, custom.u"),
     ]
 
 
@@ -227,33 +230,33 @@ def test_wrong_categories_and_capabilities(empty_project: Path) -> None:
     assert _findings(_assemble(empty_project, TESTKIT)) == [
         (
             "K6",
-            "model/elements.toml:4 [E-AAAAAAAA].binds",
+            "model/elements.toml:6 [E-AAAAAAAA].binds",
             "domain 'testkit.int' doesn't declare the 'binding' capability needed for bindings",
         ),
         (
             "K5",
-            "model/elements.toml:4 [E-AAAAAAAA].kinds",
+            "model/elements.toml:6 [E-AAAAAAAA].kinds",
             "'testkit.count' is a type, not an element kind",
         ),
         (
             "K6",
-            "model/elements.toml:4 [E-AAAAAAAA].version",
+            "model/elements.toml:6 [E-AAAAAAAA].version",
             "domain 'testkit.int' doesn't declare the 'version_scheme' capability needed for "
             "versions",
         ),
         (
             "K5",
-            "model/kinds.toml:4 [custom.k].refines",
+            "model/kinds.toml:6 [custom.k].refines",
             "'testkit.int' is a domain, not a kind",
         ),
         (
             "K6",
-            "model/ports.toml:4 [P-AAAAAAAA].type",
+            "model/ports.toml:6 [P-AAAAAAAA].type",
             "domain 'testkit' doesn't declare the 'set' capability needed for values in types",
         ),
         (
             "K6",
-            "model/types.toml:4 [custom.t].definition",
+            "model/types.toml:6 [custom.t].definition",
             "domain 'testkit.int' doesn't declare the 'type_source' capability needed for type "
             "references",
         ),
@@ -312,12 +315,12 @@ def test_languages_come_from_packs(empty_project: Path) -> None:
         (where, message) for _, where, message in _findings(_assemble(empty_project, TESTKIT))
     ] == [
         (
-            "model/elements.toml:9 [E-BAAAAAAA].language",
+            "model/elements.toml:11 [E-BAAAAAAA].language",
             "domain 'testkit.int' doesn't declare the 'binding' capability needed for an "
             "element's language",
         ),
         (
-            "model/elements.toml:14 [E-CAAAAAAA].language",
+            "model/elements.toml:16 [E-CAAAAAAA].language",
             "domain 'cobol' is unknown: no pack 'cobol' is listed in `[packs]`",
         ),
     ]

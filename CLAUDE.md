@@ -41,7 +41,9 @@ accepted 2026-11-16): pernocta's slices modelled in two layers, interfaces and o
 record-format revision 17); the outer ring refactored into the
 entry point, the API's registration and dispatch (done: `pernocta.api.operations`, api.md
 §10, and every operation in a slice of
-`pernocta.operations`, with its work, text, results and prompts, and its tests in `tests/operations/<slice>/`), the two interfaces and the operation slices (step 4); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
+`pernocta.operations`, with its work, text, results and prompts, and its tests in `tests/operations/<slice>/`), the two interfaces and the operation slices (step 4, done); versions (ADR 0035, done: three semver versions, the format `0.17.0`,
+written as `format` in every file and read exactly, the core API `0.1.0` and the pack API
+`0.0.0`); `status`, `diff` and `log` (ADR 0029, step 5); ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
@@ -53,7 +55,7 @@ and `uv run ruff format`; `uv run pernocta` runs the CLI. Tests are laid out by 
 (`tests/kernel/`, `api/`, `interfaces/<cli|mcp>/`, `operations/<slice>/`, `system/`), and
 `uv run pytest -S check,cli` runs only the named slices' tests. After changing record
 specifications, regenerate the schemas with
-`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`. The API's result schema
+`uv run python -m pernocta.store.jsonschema docs/spec/schemas`. The API's result schema
 is made from what is registered and not committed; `uv run python -m pernocta.api.schemas`
 prints it.
 At the end of every slice step or modelling session, add an entry to
@@ -80,10 +82,10 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   [structure-format.md](docs/spec/structure-format.md) (the structure model: elements, ports,
   relations, templates), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
-  [record-format.md](docs/spec/record-format.md) (the v1 file formats: model records,
+  [record-format.md](docs/spec/record-format.md) (the file formats, version 0.17.0: model records,
   bindings, requirements, `pernocta.toml`, packs, integration manifests) and
   [pack-api.md](docs/spec/pack-api.md) (how pack code implements domains) and
-  [api.md](docs/spec/api.md) (the core API every frontend uses; version 0 until the first
+  [api.md](docs/spec/api.md) (the core API every frontend uses; version 0.1.0 until the first
   release) and [cli.md](docs/spec/cli.md) (the `pernocta` command line)
 - [docs/design/core-architecture.md](docs/design/core-architecture.md): preparation for the
   Python core
@@ -110,6 +112,11 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   no shorthand ([ADR 0010](docs/decisions/0010-tool-written-model-files.md)). The format is
   pernocta's own TOML records, one file per record type, sorted by ID
   ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
+- Three versions, all semver ([ADR 0035](docs/decisions/0035-versions.md)): the format
+  (`0.17.0`), the core API (`0.1.0`) and the pack API (`0.0.0`). Every file in pernocta's
+  format says its `format`, and only that exact version is read: no compatibility between
+  versions yet. Any change to the format raises its minor version, with a migration script
+  in `tools/`.
 - Files in the repo are the source of truth; SQLite is a disposable working store, and
   provenance lives in git commit trailers ([ADR 0001](docs/decisions/0001-source-of-truth.md)).
 - IDs are `E-`/`P-`/`C-`/`R-`/`V-`/`I-` (invariant)/`T-` (template instance) plus 8 Crockford base32 characters

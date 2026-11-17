@@ -1,6 +1,6 @@
-# pernocta file formats, version 1
+# pernocta file formats, format 0.17.0
 
-> **Status: draft v1, revision 17 (2026-11-16).** This is the concrete format that ADRs
+> **Status: draft, format 0.17.0 (2026-11-17).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -29,6 +29,19 @@
 > packs (`tests/packs/quakelog/`), every check runs on it end to end
 > (`tests/test_end_to_end.py`). The TOML excerpts in §4 are copied
 > verbatim from it, and a test checks that they stay so.
+
+**Versions** ([ADR 0035](../decisions/0035-versions.md)): every file in this format says
+its version, a semver string, and pernocta reads only its own (§10). Draft revision *N*
+below is format `0.N.0`; files written before 0.17.0 carry no version and are not read.
+
+**0.17.0 changes** ([ADR 0035](../decisions/0035-versions.md)):
+- Every file in this format has `format = "0.17.0"`: model, template and pack data files
+  after their header (C2), `pernocta.toml`, `packs.lock` and `pack.toml` as a key, and
+  requirement files as the first key of their front matter (§7.1). A file with no version,
+  or another, is not read. The header comments no longer name a version.
+- `[code] api` in `pack.toml` is the pack API's semver version, `"0.0.0"`.
+- The load rules that recognised earlier revisions (retired fields, `protocols.toml`, flat
+  template files, `[plugins]`) are gone: such files have no version.
 
 **Revision 17 changes** ([ADR 0034](../decisions/0034-vertical-slices-cli-first.md) §3):
 - An invariant's `from`, `to`, `within` and `unless_through` may name `kind:<element kind>`,
@@ -210,7 +223,8 @@ form; views, kinds and types stay in `model/`.
     determines.
 - **Shards** apply to `model/` only; a template's files are always single files.
 - **Each model file contains records of its one type only**, as a TOML array of tables
-  named after the type (`[[element]]`), plus the fixed header comment (§5).
+  named after the type (`[[element]]`), after the fixed header comment and the format
+  version (§5).
 
 ## 2. Common values
 
@@ -756,7 +770,7 @@ exactly one byte representation.
 | # | Rule |
 |---|---|
 | C1 | UTF-8 without a byte-order mark; LF line endings; a final newline; no tabs; no trailing whitespace |
-| C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md, version 1.` No other comments anywhere |
+| C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md.` Then the format version, `format = "0.17.0"`, and one blank line before the records, if any (§10). No other comments anywhere |
 | C3 | Records appear as `[[<type>]]` blocks, sorted by key (`id` or `name`) in code-point order, separated by exactly one blank line |
 | C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then the dotted tables, each in the order of §3 and sorted by key within it (`affected_by.<kind>`, `attrs.<key>`). Fields equal to their default, and dotted entries with nothing in them, are omitted (§2.2) |
 | C5 | Keys are bare (`[A-Za-z0-9_-]+`) where possible, otherwise basic-quoted |
@@ -776,13 +790,12 @@ Two outcomes are distinguished:
 
 | Condition | Outcome |
 |---|---|
+| No `format`, or a format version other than this document's (§10), in any file of this format | error: the file is not read further |
 | Not UTF-8, invalid TOML, unknown record type or top-level key | error |
 | Unknown core field, wrong value kind, malformed ID or wrong prefix, a name that isn't snake_case, `exact` together with `must`/`may`, a `type` record with both `refines` and `definition`, a `templates` entry without an `instance`, a template element with `binds`, an unparseable type expression, an interval bound that isn't a value of its field's kind (§2.3) | error |
 | Duplicate ID or registry name (across all shards), or a type stored as both file and shard directory | error |
 | A name defined outside its owner's namespace (§2.1); a `domain` record in a project; a file a pack may not hold (§9.1); a malformed `pack.toml` (§9.2) | error |
-| A `protocols.toml`, in a project or a pack: protocols were replaced by templates | error |
-| A field earlier revisions had: `parents`, `root` or `transient` (revision 13), a view's `boxes` or `instances` (revision 14); the message names the revision | error |
-| A record file directly in `templates/`, rather than in a template's directory (revision 13); a template directory whose name isn't snake_case | error |
+| A record file directly in `templates/`, rather than in a template's directory; a template directory whose name isn't snake_case | error |
 | A template record that refers to a record of another template: a parent, element, port, `affected_by` entry or invariant reference (§3.5) | error |
 | An ID used in both the project's model and its templates (§2.1) | error |
 | Valid but not canonical (for example after a hand edit or a git merge), including records stored in the wrong shard | finding **S1** (info). The next write rewrites the file canonically |
@@ -864,6 +877,7 @@ preserving everything else byte for byte.
 
 | Key | Kind | Req. |
 |---|---|---|
+| `format` | the format version, `0.17.0` (§10) | yes |
 | `id` | `R-` ID | yes |
 | `title` | string (natural language) | yes |
 | `kind` | `functional`, `quality`, `constraint`, `external` | yes |
@@ -933,7 +947,7 @@ where they apply, without the model-file header.
 
 | Key | Kind | Meaning |
 |---|---|---|
-| `format` | int, required | Format version. This document is `1` |
+| `format` | string, required | The format version (§10): `"0.17.0"` |
 | `[project] name` | name | |
 | `[project] root` | path | Project root, relative to `pernocta/`. Default `".."` |
 | `[packs]` | table: pack ID → version range | The packs this project uses directly (§9.1). Their dependencies are resolved automatically |
@@ -994,8 +1008,8 @@ domains, with icons, type-source files, integration manifests and optional code
   - pernocta's own semver (`src/pernocta/semver.py`) is separate from any pack that models
     semver for projects (ADR 0014 §10).
 - **Record files** use the record specs, canonical form and errors of a project's model
-  files, with the header `# pernocta pack file. Format: docs/spec/record-format.md, version
-  1.` A non-canonical pack file is reported (S1); pernocta never rewrites pack files.
+  files, with the header `# pernocta pack file. Format: docs/spec/record-format.md.` and
+  the format version. A non-canonical pack file is reported (S1); pernocta never rewrites pack files.
 - **Names** in a pack's files are in the pack's namespace (§2.1).
 - **Paths** (`icon`, `@<path>` in type sources) resolve against the pack's directory.
 - **A pack may not hold** elements, ports, connections or invariants except as templates in
@@ -1008,18 +1022,18 @@ Written by the pack's author.
 
 | Key | Kind | Req. | Meaning |
 |---|---|---|---|
-| `format` | int | yes | The pack format version: `1` |
+| `format` | string | yes | The format version (§10): `"0.17.0"` |
 | `id` | pack ID | yes | The pack's namespace (§2.1) |
 | `version` | semver version | yes | [semver 2.0.0](https://semver.org) |
 | `title` | string | yes | |
 | `description` | string | | |
 | `license` | string | yes | An SPDX license expression |
 | `[code] entry` | `<module>:<function>` | with `[code]` | The entry point of the pack's code, in `code/`. Whether a pack has code is derived from this table |
-| `[code] api` | int | with `[code]` | The version of the pack API the code is written against: `1` ([pack-api.md](pack-api.md)) |
+| `[code] api` | semver version | with `[code]` | The version of the pack API the code is written against: `"0.0.0"` ([pack-api.md](pack-api.md)). Another version is K12 |
 | `[requires]` | table: pack ID → version range | | Other packs this one uses |
 
 ```toml
-format = 1
+format = "0.17.0"
 id = "testkit"
 version = "0.1.0"
 title = "Test kit"
@@ -1070,7 +1084,7 @@ pack lock`), by resolving afresh:
 ```toml
 # pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
 
-format = 1
+format = "0.17.0"
 
 [[pack]]
 id = "testkit"
@@ -1094,16 +1108,23 @@ hash = "sha256:…"
 ## 10. Schemas and versioning
 
 - **JSON Schemas** for every record type and for `pack.toml` are generated from the core's
-  record specifications into `docs/spec/schemas/v1/`
-  (`uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1`). They validate
-  *parsed* data, whatever the file syntax. Schemas for the front matter, `pernocta.toml` and
-  integration manifests follow when the core reads those files.
-- **`format` changes with any change to core fields.** Unknown core fields are errors, so
-  even an added optional field is incompatible with older readers. Until format 1 is
-  released, its draft revisions (listed at the top) change fields without changing
-  `format`.
-  - pernocta refuses to load a newer format.
-  - `pernocta migrate` upgrades older formats, writing canonical files.
+  record specifications into `docs/spec/schemas/`
+  (`uv run python -m pernocta.store.jsonschema docs/spec/schemas`), each `$id` naming the
+  format version. They validate *parsed* data, whatever the file syntax. Schemas for the
+  front matter, `pernocta.toml` and integration manifests follow when the core reads those
+  files.
+- **Every file in this format says its version** ([ADR 0035](../decisions/0035-versions.md)):
+  `format`, a [semver 2.0.0](https://semver.org) string, now `"0.17.0"`. pernocta reads
+  exactly its own version: a file with none, or with any other, older or newer, is not read.
+  - **Any change** to what a file may contain or what it means raises the version: a field,
+    a record type, a file's name or layout, the canonical form (§5), the core vocabulary, or
+    the meaning of a value. New findings don't.
+  - **Until compatibility between versions is decided**, every change raises the minor
+    version, and the patch stays 0.
+  - **No `pernocta migrate` before 1.0.0.** A change that needs files rewritten comes with a
+    script in `tools/` (`tools/migrate_0_17.py` added the versions).
+  - The pack API (pack-api.md) and the core API (api.md §1) have semver versions of their
+    own.
 - **Packs version their own kinds and attribute declarations, templates, domains, abstract
   types and symbol syntaxes**, through their semver `version` (§9.2).
 

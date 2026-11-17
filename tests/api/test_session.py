@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from pernocta import api
+from tests.support import PREAMBLE
 
 
 def test_finding_the_project(tmp_path: Path) -> None:
@@ -26,7 +27,7 @@ def test_init(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text("an existing repository\n", encoding="utf-8")
     result = api.init(tmp_path, "quakelog", api.Actor("person", "tester"))
     assert result.to_json() == {
-        "api": 0,
+        "api": "0.1.0",
         "written": [
             "pernocta/pernocta.toml",
             "pernocta/.gitignore",
@@ -44,7 +45,7 @@ def test_init(tmp_path: Path) -> None:
 
 def test_references(example: api.Session) -> None:
     assert example.resolve("quakelog.sync").to_json() == {
-        "api": 0,
+        "api": "0.1.0",
         "ref": "quakelog.sync",
         "id": "E-4V92381F",
         "record_type": "element",
@@ -115,9 +116,8 @@ def test_code_locations_for_path_bindings(tmp_path: Path) -> None:
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
     (tmp_path / "pernocta" / "model" / "elements.toml").write_text(
-        "# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).\n"
-        "# Format: docs/spec/record-format.md, version 1.\n\n"
-        '[[element]]\nid = "E-AAAAAAAA"\nname = "app"\nbinds = [\n  "path:src/*.py",\n]\n',
+        PREAMBLE
+        + '\n[[element]]\nid = "E-AAAAAAAA"\nname = "app"\nbinds = [\n  "path:src/*.py",\n]\n',
         encoding="utf-8",
     )
     [code] = api.open_project(tmp_path).get("app").neighbourhood["code"]

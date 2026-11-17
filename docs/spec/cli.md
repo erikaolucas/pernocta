@@ -51,7 +51,7 @@ says what was looked for.
   `NO_COLOR` is set.
 - **`--format json`** is for machines and agents, on the commands that offer it: one JSON
   object on standard output, the operation's result as [api.md §4](api.md#4-operations)
-  gives it, with `"api": 0`. An error is printed as its JSON form (api.md §6).
+  gives it, with `"api": "0.1.0"`. An error is printed as its JSON form (api.md §6).
 - **Exit codes:**
 
   | Code | Meaning |
@@ -80,7 +80,7 @@ there:
 
 ```
 <dir>/pernocta/
-  pernocta.toml     # format = 1, [project] name, and an empty [packs]
+  pernocta.toml     # format = "0.17.0", [project] name, and an empty [packs]
   .gitignore        # ".cache/"
   model/            # empty
   packs.lock        # empty: no packs yet, so nothing unpinned (K9)
@@ -328,4 +328,4 @@ Node.js and fetches LikeC4 the first time. With none of them, it exits 2.
 | `pernocta doctor` | Health of the model, index, indexers and integrations | phase 2 |
 | `pernocta export mermaid [--view <name>]` | Mermaid diagrams ([ADR 0027](../decisions/0027-exported-diagrams-gui-paused.md) §2) | after the LikeC4 exporter |
 | `pernocta index [--rebuild]` | Build or update the index | with the index |
-| `pernocta migrate` | Upgrade files from an older format | after format 1 |
+| `pernocta migrate` | Upgrade files from an older format | after format 1.0.0 ([ADR 0035](../decisions/0035-versions.md)) |

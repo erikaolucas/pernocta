@@ -186,7 +186,7 @@ def schema() -> Schema:
         "$schema": DRAFT,
         "$id": f"urn:pernocta:schema:api:v{API_VERSION}",
         "title": "Api",
-        "description": "pernocta's API results, version 0 (docs/spec/api.md).",
+        "description": f"pernocta's API results, version {API_VERSION} (docs/spec/api.md).",
         "anyOf": [_ref(name) for name in defs if name != "ApiVersion"],
         "$defs": dict(defs),
     }

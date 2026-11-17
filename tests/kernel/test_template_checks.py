@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.model import (
     Connection,
     Element,
@@ -109,7 +110,7 @@ def _load(
     project: Path, packs: Path, model: Model, templates: Model | None = None
 ) -> ProjectResult:
     (project / "pernocta.toml").write_text(
-        'format = 1\n\n[packs]\ntestkit = "*"\n', encoding="utf-8"
+        format_version.LINE + '\n[packs]\ntestkit = "*"\n', encoding="utf-8"
     )
     ModelStore(project).save(model, templates or Model())
     return load_project(project, packs)
@@ -187,14 +188,14 @@ def test_missing_and_duplicate_images(empty_project: Path, packs: Path) -> None:
         (
             "M2",
             "warning",
-            "model/instances.toml:4 [T-RRRRRRR0].template",
+            "model/instances.toml:6 [T-RRRRRRR0].template",
             "instance of template testkit:call is incomplete: no image of connection "
             "testkit:C-TKC00002, invariant testkit:I-TKC00001",
         ),
         (
             "M1",
             "error",
-            "model/ports.toml:26 [P-AAAAAAA3].templates",
+            "model/ports.toml:28 [P-AAAAAAA3].templates",
             "is a second image of port call (testkit:P-TKC00001) in instance T-RRRRRRR0, "
             "after P-AAAAAAA1",
         ),
@@ -217,17 +218,17 @@ def test_entries_and_instances(empty_project: Path, packs: Path) -> None:
     ]
     assert (
         "D7",
-        "model/elements.toml:13 [E-BBBBBBBB].templates",
+        "model/elements.toml:15 [E-BBBBBBBB].templates",
         "template nowhere:E-TKC00002 is unknown: no pack 'nowhere' is listed in `[packs]`",
     ) in messages
     assert (
         "D7",
-        "model/instances.toml:12 [T-RRRRRRR2].template",
+        "model/instances.toml:14 [T-RRRRRRR2].template",
         "pack testkit has no template nothing",
     ) in messages
     assert (
         "M1",
-        "model/ports.toml:4 [P-AAAAAAA1].templates",
+        "model/ports.toml:6 [P-AAAAAAA1].templates",
         "follows testkit:P-TKC00001, which is part of template testkit:call, but its instance "
         "T-RRRRRRR1 follows testkit:feed",
     ) in messages
@@ -270,21 +271,21 @@ def test_kinds_and_types_within_their_templates(empty_project: Path, packs: Path
         (
             "G5",
             "warning",
-            "model/elements.toml:13 [E-BBBBBBBB].kinds",
+            "model/elements.toml:15 [E-BBBBBBBB].kinds",
             "may not lie within the kinds of element callee (testkit:E-TKC00002): it may lack "
             "kind 'testkit.component'",
         ),
         (
             "G6",
             "info",
-            "model/ports.toml:4 [P-AAAAAAA1].type",
+            "model/ports.toml:6 [P-AAAAAAA1].type",
             "may have a type outside that of port call (testkit:P-TKC00001) (at most "
             "testkit.request)",
         ),
         (
             "G6",
             "error",
-            "model/ports.toml:15 [P-AAAAAAA2].type",
+            "model/ports.toml:17 [P-AAAAAAA2].type",
             "has a type that can't lie within that of port result (testkit:P-TKC00004) (at "
             "most testkit.response): no type is in both",
         ),
@@ -342,7 +343,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
         (
             "G7",
             "warning",
-            "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
+            "model/ports.toml:15 [P-SSSSSSS3].affected_by.data",
             "may be affected along kind 'data' by P-SSSSSSS4, unmodelled, which port out "
             "(custom:P-TTTTTTT2) doesn't allow (instance T-SSSSSSS0)",
         )
@@ -356,7 +357,7 @@ def test_what_may_affect_an_output(empty_project: Path, packs: Path) -> None:
         (
             "G7",
             "error",
-            "model/ports.toml:13 [P-SSSSSSS3].affected_by.data",
+            "model/ports.toml:15 [P-SSSSSSS3].affected_by.data",
             "is affected along kind 'data' by P-SSSSSSS4, which port out (custom:P-TTTTTTT2) "
             "doesn't allow (instance T-SSSSSSS0)",
         )
@@ -403,8 +404,8 @@ def test_template_contexts_report_errors_only(empty_project: Path, packs: Path) 
     )
     found = _found(_load(empty_project, packs, Model(), templates))
     assert [(c, s, loc) for c, s, loc, _ in found] == [
-        ("M1", "error", "templates/rpc/elements.toml:4 [E-TTTTTTT1].templates"),
-        ("M3", "error", "templates/rpc/elements.toml:11 [E-TTTTTTT2].templates"),
+        ("M1", "error", "templates/rpc/elements.toml:6 [E-TTTTTTT1].templates"),
+        ("M3", "error", "templates/rpc/elements.toml:13 [E-TTTTTTT2].templates"),
     ]
     assert found[1][3] == "template cycle custom:rpc → custom:rpc: a template can't follow itself"
 
@@ -424,12 +425,12 @@ def test_flows_between_ports(empty_project: Path, packs: Path) -> None:
     assert [(s, loc, m) for _, s, loc, m in found] == [
         (
             "warning",
-            "model/connections.toml:4 [C-AAAAAAA1].type",
+            "model/connections.toml:6 [C-AAAAAAA1].type",
             "carries values port system.a:ask doesn't produce (for example testkit.response)",
         ),
         (
             "warning",
-            "model/connections.toml:4 [C-AAAAAAA1].type",
+            "model/connections.toml:6 [C-AAAAAAA1].type",
             "carries values port system.b:take doesn't accept (for example testkit.response)",
         ),
     ]

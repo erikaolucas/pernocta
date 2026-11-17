@@ -10,7 +10,7 @@ import pytest
 from pernocta import api
 from pernocta.operations.check import text as check_text
 from pernocta.operations.check.work import check
-from pernocta.store.files import HEADER
+from tests.support import PREAMBLE
 from tests.support.python import element, python_project
 from tests.support.records import add
 
@@ -48,7 +48,7 @@ def test_stats(project: api.Session) -> None:
     workers = project.dir / "templates" / "workers"
     workers.mkdir(parents=True)
     (workers / "elements.toml").write_text(
-        f'{HEADER}\n[[element]]\nid = "E-AAAAAAAA"\nname = "worker"\n', "utf-8"
+        f'{PREAMBLE}\n[[element]]\nid = "E-AAAAAAAA"\nname = "worker"\n', "utf-8"
     )
 
     found = check(project, ["app.util"], stats=True)

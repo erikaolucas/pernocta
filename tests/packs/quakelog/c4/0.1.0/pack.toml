@@ -1,5 +1,5 @@
 # A stand-in for a real pack, for pernocta's end-to-end tests.
-format = 1
+format = "0.17.0"
 id = "c4"
 version = "0.1.0"
 title = "C4 model (test stand-in)"

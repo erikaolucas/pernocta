@@ -21,7 +21,11 @@ def test_format(example: api.Session) -> None:
     canonical = ports.read_text(encoding="utf-8")
     ports.write_text(canonical.replace('name = "results"', 'name   =   "results"'), "utf-8")
     checked = format_project(example, check_only=True)
-    assert checked.to_json() == {"api": 0, "rewritten": ["model/ports.toml"], "canonical": False}
+    assert checked.to_json() == {
+        "api": "0.1.0",
+        "rewritten": ["model/ports.toml"],
+        "canonical": False,
+    }
     assert ports.read_text(encoding="utf-8") != canonical  # nothing written
     assert format_project(example, actor=api.Actor("person", "tester")).rewritten == (
         "model/ports.toml",
@@ -68,7 +72,7 @@ def test_stale_blocks_are_reported_and_formatted(example: api.Session) -> None:
     original = path.read_text(encoding="utf-8")
     path.write_text(original.replace("- [E-Z8H0AMQJ]", "- [E-Z8H0AMQX]"), encoding="utf-8")
     (stale,) = [f for f in example.load().findings if f.code == "RL2"]
-    assert (stale.location.line, str(stale.severity)) == (18, "warning")
+    assert (stale.location.line, str(stale.severity)) == (19, "warning")
     checked = format_project(example, check_only=True)
     assert not checked.canonical
     assert list(checked.rewritten) == ["requirements/R-EY9YGQ5V-fetch-window.md"]
@@ -77,7 +81,7 @@ def test_stale_blocks_are_reported_and_formatted(example: api.Session) -> None:
 
 
 def test_format_adds_a_missing_block(fresh: api.Session) -> None:
-    text = "---\nid: R-AAAAAAAA\ntitle: a\nkind: functional\n---\n\nBody.\n"
+    text = "---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: a\nkind: functional\n---\n\nBody.\n"
     path = _write(fresh, "R-AAAAAAAA-a.md", text)
     assert "RL2" in _codes(fresh)
     format_project(fresh, actor=PERSON)

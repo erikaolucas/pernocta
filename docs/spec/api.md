@@ -1,19 +1,23 @@
-# The core API, version 0
+# The core API, version 0.1.0
 
 > **Status: draft (2026-10-23; requirements added 2026-10-27).** The operations every frontend uses: the CLI
 > ([cli.md](cli.md)), the MCP server (phase 2), and later the GUI
 > ([ADR 0007](../decisions/0007-browser-first-frontend.md)). FOUNDING P6: anything one
-> frontend can do, the others can, because they all call this API. Version 0 lasts until
-> the first release, which is version 1.
+> frontend can do, the others can, because they all call this API. Its version is semver
+> ([ADR 0035](../decisions/0035-versions.md)): 0.1.0 until the first release is published,
+> and 1.0.0 at the first stable one.
 
 ## 1. Principles
 
 - **One module, `pernocta.api`.** Frontends import it and nothing deeper. Every operation
   returns an immutable result with one JSON form, so a command's `--format json` output
   and the MCP tool's structured result are the same object.
-- **Every result carries the API version:** `"api": 0`. A change that removes or renames a
-  key, or changes a value's meaning, raises the version; adding a key doesn't. MCP tools'
-  output schemas are generated from the same shapes.
+- **Every result carries the API version:** `"api": "0.1.0"`, a semver string (ADR 0035).
+  A change that removes or renames a key, or changes a value's meaning, raises it; adding a
+  key doesn't. It is raised when a release is published, by comparing the release's result
+  schema with the last one published, not on each change: nothing refuses a result for its
+  version, and slices add and remove operations without touching one. MCP tools' output
+  schemas are generated from the same shapes.
 - **Every result also has a summary:** a few lines of text for an agent's context (the
   MCP text content). The CLI's text output is the CLI's own and may say more.
 - **Deterministic, quiet and local.** The same files give the same results, in the same
@@ -66,7 +70,7 @@ lists. A `T-` ID names an instance (ADR 0026).
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
 
 ```json
-{"api": 0, "ref": "quakelog.sync", "record_type": "element", "id": "E-4V92381F", "context": "model", "path": "quakelog.sync"}
+{"api": "0.1.0", "ref": "quakelog.sync", "record_type": "element", "id": "E-4V92381F", "context": "model", "path": "quakelog.sync"}
 ```
 
 `context` is `model`, the owner of a template context (`custom`, a pack ID), or
@@ -121,13 +125,13 @@ Operations planned for later versions, so that today's shapes leave room for the
 
 ### 4.1 `init`
 
-Creates `<dir>/pernocta/` with `pernocta.toml` (`format = 1`, `[project] name`, an empty
+Creates `<dir>/pernocta/` with `pernocta.toml` (`format = "0.17.0"`, `[project] name`, an empty
 `[packs]`), `.gitignore`, an empty `model/` and an empty `packs.lock`; reads and changes
 nothing else. Raises `AlreadyExists` if `<dir>/pernocta/` exists, and `UsageError` for a
 name that isn't snake_case.
 
 ```json
-{"api": 0, "written": ["pernocta/pernocta.toml", "pernocta/.gitignore", "pernocta/model", "pernocta/packs.lock"]}
+{"api": "0.1.0", "written": ["pernocta/pernocta.toml", "pernocta/.gitignore", "pernocta/model", "pernocta/packs.lock"]}
 ```
 
 Paths are relative to `dir`.
@@ -141,7 +145,7 @@ codes.
 
 ```json
 {
-  "api": 0,
+  "api": "0.1.0",
   "findings": [
     {
       "code": "G5",
@@ -189,7 +193,7 @@ level deeper (an element's descendants, each with its own `children`).
 
 ```json
 {
-  "api": 0,
+  "api": "0.1.0",
   "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
   "record": {"id": "E-4V92381F", "kinds": {"exact": ["c4.component"]}, "name": "sync", "parent": "E-8JRH24SB"},
   "neighbourhood": {
@@ -207,7 +211,7 @@ level deeper (an element's descendants, each with its own `children`).
 ```
 
 - **`record`** is the record's table as its file holds it, read as JSON: the shape the
-  JSON Schemas in [`schemas/v1/`](schemas/v1/) describe. Absent fields are left out.
+  JSON Schemas in [`schemas/`](schemas/) describe. Absent fields are left out.
 - **`neighbourhood`** has the lists that apply to the record's type, as
   [cli.md §5.3](cli.md#53-pernocta-show) tabulates; each entry is built around reference
   objects (`{}` above stands for one). A port's entry for an output adds
@@ -237,7 +241,7 @@ neighbourhood says what it is linked to:
 
 ```json
 {
-  "api": 0,
+  "api": "0.1.0",
   "ref": {"id": "R-3FC8JVSW", "record_type": "requirement", "context": "model", "path": null},
   "record": {"id": "R-3FC8JVSW", "title": "What happens to events deleted upstream", "kind": "functional", "file": "requirements/R-3FC8JVSW-deleted-events.md"},
   "neighbourhood": {
@@ -261,7 +265,7 @@ requirement, each with the section named (`null` for the whole requirement). `pa
 The records of one type in one context, ordered by ID, a page at a time:
 
 ```json
-{"api": 0, "items": [{"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync", "name": "sync"}], "next": "E-5F97P994"}
+{"api": "0.1.0", "items": [{"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync", "name": "sync"}], "next": "E-5F97P994"}
 ```
 
 `next` is the cursor for the following page, or `null` after the last. `record_type` is
@@ -280,7 +284,7 @@ Rewrites the project's model and template files in canonical form (record-format
 records are unchanged. With `check_only`, writes nothing.
 
 ```json
-{"api": 0, "rewritten": ["model/ports.toml"], "canonical": false}
+{"api": "0.1.0", "rewritten": ["model/ports.toml"], "canonical": false}
 ```
 
 `canonical` says whether every file already was. Raises `ProjectLoadError` if the model
@@ -289,11 +293,11 @@ can't be loaded.
 ### 4.6 `lock` and `packs`
 
 ```json
-{"api": 0, "changed": true, "locked": [{"id": "c4", "version": "0.1.0", "hash": "sha256:…"}], "findings": []}
+{"api": "0.1.0", "changed": true, "locked": [{"id": "c4", "version": "0.1.0", "hash": "sha256:…"}], "findings": []}
 ```
 
 ```json
-{"api": 0, "packs": [{"id": "c4", "range": "*", "locked": "0.1.0", "installed": ["0.1.0"], "current": true}]}
+{"api": "0.1.0", "packs": [{"id": "c4", "range": "*", "locked": "0.1.0", "installed": ["0.1.0"], "current": true}]}
 ```
 
 `packs` lists each pack the project lists or needs; `range` is `null` for a pack needed
@@ -302,7 +306,7 @@ only by another, and `locked` is `null` for one not in the lock.
 ### 4.7 `read_resource`
 
 ```json
-{"api": 0, "uri": "pernocta://element/E-4V92381F", "mime_type": "application/json", "text": "{…}"}
+{"api": "0.1.0", "uri": "pernocta://element/E-4V92381F", "mime_type": "application/json", "text": "{…}"}
 ```
 
 `read_resource(uri, media_type=None)`: `media_type` asks for another form of a resource,
@@ -340,7 +344,7 @@ for a person or an agent to write next. The slug is the title's words in lower-c
 joined by hyphens and cut at 60 characters.
 
 ```json
-{"api": 0, "id": "R-RQ3YNQSJ", "file": "requirements/R-RQ3YNQSJ-fetch-a-time-window-of-events.md"}
+{"api": "0.1.0", "id": "R-RQ3YNQSJ", "file": "requirements/R-RQ3YNQSJ-fetch-a-time-window-of-events.md"}
 ```
 
 Raises `UsageError` for a title that is empty or more than one line, or a `kind` §7.1
@@ -355,7 +359,7 @@ instances, invariants and views, and the project's own kinds and types. Each loa
 before writing anything (§7).
 
 - **`create(record_type, fields, context)`** adds one record. `fields` is its table in the
-  shape `get` returns as `record` (§4.3; the JSON Schemas in `schemas/v1/`), without an
+  shape `get` returns as `record` (§4.3; the JSON Schemas in `schemas/`), without an
   `id`: pernocta assigns a new one, unused in the model and its templates. `context` is `model`,
   or `custom` for the project's templates (ADR 0017); packs are never written. A new
   top-level element or instance of the project's templates goes in one template, named in
@@ -380,7 +384,7 @@ before writing anything (§7).
 
 ```json
 {
-  "api": 0,
+  "api": "0.1.0",
   "revision": 7,
   "created": [{"id": "E-7KQ2M4XD", "record_type": "element", "context": "model", "path": "quakelog.parser"}],
   "updated": [],
@@ -438,7 +442,7 @@ writes nothing in the project. Grammars come from `tree-sitter-language-pack` at
 version pernocta pins, whose release pins each platform's bundle of grammars by SHA-256.
 
 ```json
-{"api": 0, "fetched": ["python"], "present": [], "source": "tree-sitter-language-pack 1.22.1"}
+{"api": "0.1.0", "fetched": ["python"], "present": [], "source": "tree-sitter-language-pack 1.22.1"}
 ```
 
 `present` are the grammars fetched already. Raises `FetchFailed` if the download fails,
@@ -454,7 +458,7 @@ project. The pack is loaded first, as a project would load it, and refused with
 caches.
 
 ```json
-{"api": 0, "id": "python", "version": "0.1.0", "path": "/…/pernocta/packs/python/0.1.0", "replaced": false, "already": false, "hash": "sha256:…"}
+{"api": "0.1.0", "id": "python", "version": "0.1.0", "path": "/…/pernocta/packs/python/0.1.0", "replaced": false, "already": false, "hash": "sha256:…"}
 ```
 
 - **The same pack again** writes nothing: `already` is `true`.
@@ -471,7 +475,7 @@ different from its last good load, whether an operation, a write or a watcher ma
 look, it starts a **revision**:
 
 ```json
-{"api": 0, "revision": 4, "loadable": true, "files": ["../src/quakelog/extra.py", "model/elements.toml"],
+{"api": "0.1.0", "revision": 4, "loadable": true, "files": ["../src/quakelog/extra.py", "model/elements.toml"],
  "added": [], "changed": [{"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"}], "removed": [],
  "findings_added": [], "findings_resolved": [], "problems": []}
 ```
@@ -561,7 +565,7 @@ the `omitted` list are always there, so a very small limit can be exceeded; `siz
 result's exact length.
 
 ```json
-{"api": 0, "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
+{"api": "0.1.0", "ref": {"id": "E-4V92381F", "record_type": "element", "context": "model", "path": "quakelog.sync"},
  "limit": 30000, "size": 6278, "requirement": null,
  "elements": [{"ref": {}, "record": {}, "parent": {}, "requirements": [], "invariants": [], "findings": [],
    "ports": [], "neighbours": [], "code": [], "templates": [], "children": []}],
@@ -580,7 +584,7 @@ written: the result holds the files, and the CLI writes them. The output is cano
 the same model gives the same files, byte for byte.
 
 ```json
-{"api": 0, "format": "likec4", "out": "/repo/pernocta/.cache/likec4",
+{"api": "0.1.0", "format": "likec4", "out": "/repo/pernocta/.cache/likec4",
  "files": {"likec4.config.json": "…", "pernocta.c4": "…"}}
 ```
 
@@ -594,7 +598,7 @@ unknown view an `UnknownReference`.
 ## 6. Errors
 
 All errors derive from `api.PernoctaError` and have a JSON form,
-`{"api": 0, "error": {"type": …, "message": …}}`, with more keys where a type has them:
+`{"api": "0.1.0", "error": {"type": …, "message": …}}`, with more keys where a type has them:
 
 | Type | Raised when | Extra keys |
 |---|---|---|

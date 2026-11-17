@@ -1,5 +1,5 @@
-# pernocta project configuration. Format: docs/spec/record-format.md, version 1.
-format = 1
+# pernocta project configuration. Format: docs/spec/record-format.md.
+format = "0.17.0"
 
 [project]
 name = "pernocta"

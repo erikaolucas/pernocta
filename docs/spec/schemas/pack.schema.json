@@ -1,11 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:v1:pack",
-  "title": "pernocta pack manifest pack.toml (format 1)",
+  "$id": "urn:pernocta:schema:0.17.0:pack",
+  "title": "pernocta pack manifest pack.toml (format 0.17.0)",
   "type": "object",
   "properties": {
     "format": {
-      "type": "integer"
+      "type": "string",
+      "minLength": 1,
+      "description": "a format version",
+      "pattern": "^(?:(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?)$"
     },
     "id": {
       "type": "string",
@@ -45,7 +48,10 @@
           "pattern": "^(?:[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*)$"
         },
         "api": {
-          "type": "integer"
+          "type": "string",
+          "minLength": 1,
+          "description": "a pack API version",
+          "pattern": "^(?:(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?)$"
         }
       },
       "required": [

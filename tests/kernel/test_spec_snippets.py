@@ -9,8 +9,7 @@ import pytest
 
 from pernocta import api
 from pernocta.store import ModelStore
-from pernocta.store.files import HEADER
-from tests.support import REPO
+from tests.support import PREAMBLE, REPO
 from tests.support.records import rewrite
 
 SPEC = REPO / "docs" / "spec" / "structure-format.md"
@@ -40,7 +39,8 @@ def _requirement_stubs(snippet: str, project: Path) -> None:
         body = "".join(f"\n## {slug.replace('-', ' ').capitalize()}\n" for slug in sorted(slugs))
         (project / "requirements").mkdir(exist_ok=True)
         (project / "requirements" / f"{key}-stub.md").write_text(
-            f"---\nid: {key}\ntitle: Stub\nkind: functional\n---\n{body}", encoding="utf-8"
+            f"---\nformat: 0.17.0\nid: {key}\ntitle: Stub\nkind: functional\n---\n{body}",
+            encoding="utf-8",
         )
 
 
@@ -49,7 +49,7 @@ def test_snippet_loads_in_canonical_form(snippet: str, empty_project: Path) -> N
     for name, body in _files(snippet).items():
         path = empty_project / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(HEADER + "\n" + body, encoding="utf-8")
+        path.write_text(PREAMBLE + "\n" + body, encoding="utf-8")
     _requirement_stubs(snippet, empty_project)
     rewrite(api.open_project(empty_project))  # writes the stubs' generated blocks
     assert ModelStore(empty_project).load().findings == ()

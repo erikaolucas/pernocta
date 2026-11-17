@@ -30,13 +30,11 @@ from pernocta.code.bindings import (
     SourceFile,
 )
 from pernocta.code.syntax import Grammar, Match, Position, Query, Range, SyntaxNode, SyntaxTree
-from pernocta.registry.code import API_VERSIONS, Registrar
+from pernocta.registry.code import API_VERSION, Registrar
 from pernocta.sets.domain import Domain
 from pernocta.sets.finite import FinitePoset
 from pernocta.sets.logic import Answer
 from pernocta.sets.ranges import KeyScheme, RangeDomain
-
-API_VERSION = max(API_VERSIONS)
 
 __all__ = [
     "API_VERSION",

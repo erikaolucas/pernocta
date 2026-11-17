@@ -17,7 +17,7 @@ import pytest
 import tree_sitter
 import tree_sitter_python
 
-from pernocta import api
+from pernocta import api, format_version
 from pernocta.code import grammars
 from tests.support import copy_example, example_session
 
@@ -96,7 +96,7 @@ def empty_project(tmp_path: Path) -> Path:
     """A `pernocta/` directory with only a minimal pernocta.toml."""
     target = tmp_path / "project" / "pernocta"
     target.mkdir(parents=True)
-    (target / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    (target / "pernocta.toml").write_text(format_version.LINE, encoding="utf-8")
     return target
 
 

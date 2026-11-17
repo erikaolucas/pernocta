@@ -29,10 +29,6 @@ from pernocta.store.specs import TEMPLATE_SPECS
 from pernocta.vocabulary import PROJECT
 
 TEMPLATE_FILES = {spec.stem: spec for spec in TEMPLATE_SPECS}
-FLAT = (
-    "templates are directories since record-format revision 13: one per template, named "
-    "after it, holding its record files (ADR 0026)"
-)
 
 
 def read_texts(directory: Path, display: Path, problems: list[Problem]) -> dict[Path, str]:
@@ -43,8 +39,7 @@ def read_texts(directory: Path, display: Path, problems: list[Problem]) -> dict[
     for entry in files.iterdir(directory):
         where = Location(file=display / entry.name)
         if files.is_file(entry):
-            known = entry.suffix == ".toml" and entry.stem in TEMPLATE_FILES
-            problems.append(Problem(where, FLAT if known else "unknown template file"))
+            problems.append(Problem(where, "unknown template file: a template is a directory"))
             continue
         if not is_snake_name(entry.name):
             problems.append(Problem(where, "a template's directory is its name, in snake_case"))

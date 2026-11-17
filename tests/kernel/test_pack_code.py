@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from pernocta import format_version
 from pernocta.model import Element
 from pernocta.packapi import Answer, Domain, FinitePoset, KeyScheme, RangeDomain
 from pernocta.packapi.testing import (
@@ -55,7 +56,7 @@ def packs(tmp_path: Path) -> Path:
 
 def _project(pernocta_dir: Path, packs_toml: str) -> Path:
     (pernocta_dir / "pernocta.toml").write_text(
-        f"format = 1\n\n[packs]\n{packs_toml}", encoding="utf-8"
+        f"{format_version.LINE}\n[packs]\n{packs_toml}", encoding="utf-8"
     )
     return pernocta_dir
 
@@ -81,7 +82,7 @@ def test_testkit_code_loads() -> None:
         "testkit.version",
     ]
     assert [(f.code, f.severity, str(f.location)) for f in code.findings] == [
-        ("K11", "info", "testkit/0.1.0/domains.toml:3 [testkit]")
+        ("K11", "info", "testkit/0.1.0/domains.toml:5 [testkit]")
     ]
     assert "the pack provides no implementation" in code.findings[0].message
     assert not list(TESTKIT.rglob("__pycache__"))  # nothing written into the pack
@@ -180,8 +181,8 @@ def test_relative_imports_and_packapi_are_allowed(tmp_path: Path) -> None:
     ("changes", "message"),
     [
         (
-            {"pack_toml": "api = 1→api = 2"},
-            "pack testkit uses pack API 2; this pernocta supports 1",
+            {"pack_toml": 'api = "0.0.0"→api = "0.1.0"'},
+            "pack testkit uses pack API 0.1.0; this pernocta implements only 0.0.0 (ADR 0035)",
         ),
         (
             {"pack_toml": "testkit_code:register→testkit_code:missing"},
@@ -343,6 +344,6 @@ def test_core_domains_obey_the_laws() -> None:
 def test_pack_problems_reports_load_errors(tmp_path: Path) -> None:
     broken = tmp_path / "broken" / "1.0.0"
     broken.mkdir(parents=True)
-    (broken / "pack.toml").write_text('format = 1\nid = "broken"\n', encoding="utf-8")
+    (broken / "pack.toml").write_text(format_version.LINE + 'id = "broken"\n', encoding="utf-8")
     problems = pack_problems(broken)
     assert any("version: required field is missing" in p for p in problems)

@@ -6,11 +6,12 @@ from typing import Any
 
 import jsonschema
 
+from pernocta.format_version import VERSION
 from pernocta.store.jsonschema import render_schemas
 from pernocta.store.specs import MODEL_SPECS, PACK_SPECS, TEMPLATE_SPECS
 from tests.support import EXAMPLE, REPO
 
-SCHEMAS = REPO / "docs" / "spec" / "schemas" / "v1"
+SCHEMAS = REPO / "docs" / "spec" / "schemas"
 TESTKIT = REPO / "tests" / "packs" / "testkit" / "0.1.0"
 
 
@@ -21,7 +22,7 @@ def _schema(name: str) -> dict[str, Any]:
 
 
 def test_committed_schemas_match_the_specifications() -> None:
-    """Regenerate with: uv run python -m pernocta.store.jsonschema docs/spec/schemas/v1"""
+    """Regenerate with: uv run python -m pernocta.store.jsonschema docs/spec/schemas"""
     committed = {
         path.name: path.read_text(encoding="utf-8") for path in SCHEMAS.glob("*.schema.json")
     }
@@ -43,6 +44,7 @@ def test_example_files_validate_against_their_schemas() -> None:
 def test_schemas_reject_what_the_loader_rejects() -> None:
     schema = json.loads((SCHEMAS / "ports.schema.json").read_text(encoding="utf-8"))
     bad = {
+        "format": VERSION,
         "port": [
             {
                 "id": "P-AAAAAAAA",
@@ -51,7 +53,7 @@ def test_schemas_reject_what_the_loader_rejects() -> None:
                 "direction": "produces",
                 "type": {"exact": "x", "may": "y"},
             }
-        ]
+        ],
     }
     validator: Any = jsonschema.Draft202012Validator(schema)
     messages = sorted(e.message for e in validator.iter_errors(bad))
@@ -59,6 +61,7 @@ def test_schemas_reject_what_the_loader_rejects() -> None:
     assert messages[0].startswith("'Bad' does not match")
     assert "should not be valid" in messages[1]  # exact combined with may
     with_unknown = {
+        "format": VERSION,
         "port": [
             {
                 "id": "P-AAAAAAAA",
@@ -67,11 +70,15 @@ def test_schemas_reject_what_the_loader_rejects() -> None:
                 "direction": "produces",
                 "colour": 1,
             }
-        ]
+        ],
     }
     assert not validator.is_valid(with_unknown)
-    without_direction = {"port": [{"id": "P-AAAAAAAA", "element": "E-AAAAAAAA", "name": "p"}]}
+    without_direction = {
+        "format": VERSION,
+        "port": [{"id": "P-AAAAAAAA", "element": "E-AAAAAAAA", "name": "p"}],
+    }
     assert not validator.is_valid(without_direction)
+    assert not validator.is_valid({"port": []})  # no format version (ADR 0035)
 
 
 def test_pack_files_validate_against_their_schemas() -> None:

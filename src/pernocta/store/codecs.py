@@ -368,22 +368,6 @@ class AttrValueCodec(Codec[AttrValue]):
         }
 
 
-# Fields earlier record-format revisions had, and what replaced them.
-RETIRED_FIELDS = {
-    "parents": (
-        "`parents` became `parent`, one element: containment is a tree "
-        "(record-format revision 13, ADR 0026)"
-    ),
-    "root": "`root` became `instance`, a T- record (record-format revision 13, ADR 0026)",
-    "transient": (
-        "`transient` was removed: instances are records, never drawn "
-        "(record-format revision 13, ADR 0026)"
-    ),
-    "boxes": "`boxes` was removed: views keep no positions (record-format revision 14, ADR 0027)",
-    "instances": "`instances` was removed from views (record-format revision 14, ADR 0027)",
-}
-
-
 @dataclass(frozen=True)
 class FieldSpec:
     """One field of a record or inline table, in canonical order."""
@@ -419,7 +403,7 @@ def parse_fields(
     errors: list[tuple[str | None, str]] = []
     known = {f.key for f in fields} | {d.key for d in dotted}
     for unknown in sorted(set(raw) - known):
-        errors.append((unknown, RETIRED_FIELDS.get(unknown, "unknown field")))
+        errors.append((unknown, "unknown field"))
     for spec in fields:
         if spec.key not in raw:
             if spec.required:

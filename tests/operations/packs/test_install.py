@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from pernocta import api
+from pernocta import api, format_version
 from pernocta.cli import main
 from pernocta.operations.packs.install import install_pack
 from pernocta.operations.packs.work import lock
@@ -57,7 +57,7 @@ def test_what_is_refused(tmp_path: Path) -> None:
         install_pack(tmp_path, tmp_path / "packs")
     broken = tmp_path / "broken"
     shutil.copytree(PYTHON, broken)
-    (broken / "pack.toml").write_text("format = 1\n", "utf-8")
+    (broken / "pack.toml").write_text(format_version.LINE, "utf-8")
     with pytest.raises(api.InvalidChange, match="can't be loaded"):
         install_pack(broken, tmp_path / "packs")
     forbidden = tmp_path / "forbidden"

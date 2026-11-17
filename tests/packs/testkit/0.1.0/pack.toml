@@ -1,5 +1,5 @@
 # The test pack: synthetic technology, so pernocta's tests need no real pack (ADR 0009).
-format = 1
+format = "0.17.0"
 id = "testkit"
 version = "0.1.0"
 title = "Test kit"
@@ -8,4 +8,4 @@ license = "MIT"
 
 [code]
 entry = "testkit_code:register"
-api = 1
+api = "0.0.0"

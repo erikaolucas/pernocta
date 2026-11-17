@@ -64,8 +64,8 @@ def test_a_requirement_file() -> None:
     assert requirement.kind == "functional"
     assert requirement.references == ("https://earthquake.usgs.gov/fdsnws/event/1/",)
     assert list(requirement.slugs) == ["acceptance-criteria"]
-    assert requirement.headings[0].line == 12
-    assert requirement.block_line == 18
+    assert requirement.headings[0].line == 13
+    assert requirement.block_line == 19
 
 
 @pytest.mark.parametrize(
@@ -73,12 +73,20 @@ def test_a_requirement_file() -> None:
     [
         ("# no front matter\n", "doesn't start with front matter"),
         ("---\nid: R-AAAAAAAA\n", "no closing"),
-        ("---\nid: [\n---\n", "isn't valid YAML"),
+        ("---\nformat: 0.17.0\nid: [\n---\n", "isn't valid YAML"),
         ("---\n- a list\n---\n", "a mapping"),
-        ("---\nid: E-AAAAAAAA\ntitle: t\nkind: functional\n---\n", "expected an R- ID"),
-        ("---\nid: R-AAAAAAAA\nkind: functional\n---\n", "has a title"),
-        ("---\nid: R-AAAAAAAA\ntitle: t\nkind: wish\n---\n", "expected one of"),
-        ("---\nid: R-AAAAAAAA\ntitle: t\nkind: functional\nreferences: x\n---\n", "strings"),
+        ("---\nid: R-AAAAAAAA\ntitle: t\nkind: functional\n---\n", "no format version"),
+        ("---\nformat: 0.16.0\nid: R-AAAAAAAA\ntitle: t\nkind: functional\n---\n", "format 0.16.0"),
+        (
+            "---\nformat: 0.17.0\nid: E-AAAAAAAA\ntitle: t\nkind: functional\n---\n",
+            "expected an R- ID",
+        ),
+        ("---\nformat: 0.17.0\nid: R-AAAAAAAA\nkind: functional\n---\n", "has a title"),
+        ("---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: t\nkind: wish\n---\n", "expected one of"),
+        (
+            "---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: t\nkind: functional\nreferences: x\n---\n",
+            "strings",
+        ),
     ],
 )
 def test_malformed_files_stop_loading(fresh: api.Session, text: str, message: str) -> None:
@@ -98,7 +106,7 @@ def test_duplicate_ids_stop_loading(fresh: api.Session) -> None:
 
 
 def test_unknown_keys_and_misnamed_files(fresh: api.Session) -> None:
-    text = "---\nid: R-AAAAAAAA\ntitle: t\nkind: quality\npriority: high\n---\n"
+    text = "---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: t\nkind: quality\npriority: high\n---\n"
     _write(fresh, "R-BBBBBBBB-t.md", f"{text}\n{render_block([])}\n")
     found = {f.code: f for f in fresh.load().findings}
     assert found["RQ1"].location.field == "priority"
@@ -162,7 +170,7 @@ def test_stale_references_and_links(fresh: api.Session) -> None:
         ),
     )
     front = (
-        "---\nid: R-AAAAAAAA\ntitle: a\nkind: functional\nreferences:\n"
+        "---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: a\nkind: functional\nreferences:\n"
         "  - docs/design.md#storage\n  - docs/design.md#title\n  - src/gone.py\n"
         "  - https://example.com/nowhere\n  - ../outside.md\n---\n"
     )
@@ -179,16 +187,16 @@ def test_stale_references_and_links(fresh: api.Session) -> None:
     }
     assert found == {
         (
-            7,
+            8,
             "references",
             "reference `docs/design.md#title` names a heading #title that design.md doesn't have",
         ),
-        (8, "references", "reference `src/gone.py` names a file that doesn't exist"),
-        (10, "references", "reference `../outside.md` leads outside the project"),
-        (14, None, "link `#nothing` names a heading #nothing that R-AAAAAAAA-a.md doesn't have"),
-        (14, None, "link `img/missing.svg` names a file that doesn't exist"),
+        (9, "references", "reference `src/gone.py` names a file that doesn't exist"),
+        (11, "references", "reference `../outside.md` leads outside the project"),
+        (15, None, "link `#nothing` names a heading #nothing that R-AAAAAAAA-a.md doesn't have"),
+        (15, None, "link `img/missing.svg` names a file that doesn't exist"),
         (
-            14,
+            15,
             None,
             "link `R-BBBBBBBB-b.md#none` names a heading #none that R-BBBBBBBB-b.md doesn't have",
         ),

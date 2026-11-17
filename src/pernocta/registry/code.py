@@ -45,7 +45,7 @@ from pernocta.sets.logic import Answer
 from pernocta.sets.ranges import KeyScheme, RangeDomain
 from pernocta.store.packs import CODE_DIR, Pack
 
-API_VERSIONS = frozenset({1})
+API_VERSION = "0.0.0"  # the pack API (pack-api.md, ADR 0035)
 PACKAGE = "pernocta_packs"
 PUBLIC_API = "pernocta.packapi"
 # Standard-library modules pack code may not import: networking, processes, native code,
@@ -419,11 +419,10 @@ class _Unusable(Exception):
 def _register(pack: Pack) -> Registrar:
     manifest = pack.manifest
     assert manifest.code is not None
-    if manifest.code.api not in API_VERSIONS:
-        supported = ", ".join(str(v) for v in sorted(API_VERSIONS))
+    if manifest.code.api != API_VERSION:
         raise _Unusable(
-            f"pack {manifest.id} uses pack API {manifest.code.api}; this pernocta supports "
-            f"{supported}"
+            f"pack {manifest.id} uses pack API {manifest.code.api}; this pernocta implements "
+            f"only {API_VERSION} (ADR 0035)"
         )
     code_dir = pack.root / CODE_DIR
     if problems := import_problems(code_dir):

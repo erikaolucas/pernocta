@@ -1,16 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:v1:connections",
-  "title": "pernocta model file connections.toml (format 1)",
+  "$id": "urn:pernocta:schema:0.17.0:ports",
+  "title": "pernocta model file ports.toml (format 0.17.0)",
   "type": "object",
   "properties": {
-    "connection": {
+    "format": {
+      "const": "0.17.0"
+    },
+    "port": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/record"
       }
     }
   },
+  "required": [
+    "format"
+  ],
   "additionalProperties": false,
   "$defs": {
     "record": {
@@ -19,20 +25,26 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "a C- ID",
-          "pattern": "^(?:C-[0-9A-HJKMNP-TV-Z]{8})$"
-        },
-        "from": {
-          "type": "string",
-          "minLength": 1,
           "description": "a P- ID",
           "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
         },
-        "to": {
+        "element": {
           "type": "string",
           "minLength": 1,
-          "description": "a P- ID",
-          "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
+          "description": "a E- ID",
+          "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a snake_case name",
+          "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+        },
+        "direction": {
+          "enum": [
+            "produces",
+            "consumes"
+          ]
         },
         "kinds": {
           "type": "object",
@@ -137,13 +149,6 @@
             ]
           }
         },
-        "phase": {
-          "enum": [
-            "build",
-            "load",
-            "run"
-          ]
-        },
         "templates": {
           "type": "array",
           "items": {
@@ -153,8 +158,8 @@
               "of": {
                 "type": "string",
                 "minLength": 1,
-                "description": "a template reference `<owner>:C-…`",
-                "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:C-[0-9A-HJKMNP-TV-Z]{8})$"
+                "description": "a template reference `<owner>:P-…`",
+                "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:P-[0-9A-HJKMNP-TV-Z]{8})$"
               },
               "instance": {
                 "type": "string",
@@ -175,6 +180,22 @@
           "type": "string",
           "minLength": 1,
           "description": "a description"
+        },
+        "affected_by": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a P- ID or 'unmodelled'",
+              "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8}|unmodelled)$"
+            },
+            "uniqueItems": true
+          },
+          "propertyNames": {
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
+          }
         },
         "attrs": {
           "type": "object",
@@ -240,8 +261,9 @@
       },
       "required": [
         "id",
-        "from",
-        "to"
+        "element",
+        "name",
+        "direction"
       ],
       "additionalProperties": false
     }

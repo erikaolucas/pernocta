@@ -6,13 +6,16 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from pernocta import api
+from pernocta import api, format_version
 from pernocta.project import lock_packs
+from pernocta.store.files import HEADER
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLE = REPO / "docs" / "spec" / "examples" / "records" / "pernocta"
 PACKS = REPO / "tests" / "packs" / "quakelog"  # stand-ins for the packs the example lists
 PERSON = api.Actor("person", "tester")
+# A model file's header and format version: `PREAMBLE + "\n" + records` is canonical.
+PREAMBLE = HEADER + "\n" + format_version.LINE
 
 
 def locked(session: api.Session) -> None:

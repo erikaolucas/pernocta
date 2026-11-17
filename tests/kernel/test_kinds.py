@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from pernocta import format_version
 from pernocta.registry import RegistryResult, assemble
 from pernocta.sets.hierarchy import Hierarchy
 from pernocta.store import ModelStore
-from pernocta.store.files import HEADER
 from pernocta.store.packs import load_pack
-from tests.support import REPO
+from tests.support import PREAMBLE, REPO
 
 TESTKIT = load_pack(REPO / "tests" / "packs" / "testkit" / "0.1.0").pack
 
@@ -28,11 +28,11 @@ def test_hierarchies_are_acyclic_graphs_asked_three_valued() -> None:
 
 def _project(project: Path, packs: str, conventions: str = "", **files: str) -> Path:
     (project / "pernocta.toml").write_text(
-        f"format = 1\n\n[packs]\n{packs}\n{conventions}", encoding="utf-8"
+        f"{format_version.LINE}\n[packs]\n{packs}\n{conventions}", encoding="utf-8"
     )
     (project / "model").mkdir(exist_ok=True)
     for stem, body in files.items():
-        (project / "model" / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
+        (project / "model" / f"{stem}.toml").write_text(PREAMBLE + "\n" + body, encoding="utf-8")
     return project
 
 
@@ -86,27 +86,27 @@ def test_kinds_are_checked_by_sort(empty_project: Path) -> None:
     assert _messages(_assemble(empty_project)) == [
         (
             "K5",
-            "model/elements.toml:4 [E-AAAAAAAA].kinds",
+            "model/elements.toml:6 [E-AAAAAAAA].kinds",
             "'testkit.wait' is a connection kind, not an element kind",
         ),
         (
             "K5",
-            "model/invariants.toml:4 [I-AAAAAAAA].kind",
+            "model/invariants.toml:6 [I-AAAAAAAA].kind",
             "'testkit.component' is an element kind, not a connection kind",
         ),
         (
             "K5",
-            "model/kinds.toml:4 [custom.bad].refines",
+            "model/kinds.toml:6 [custom.bad].refines",
             "'testkit.component' is an element kind, not a connection kind",
         ),
         (
             "D7",
-            "model/ports.toml:4 [P-AAAAAAAA].affected_by.nowhere",
+            "model/ports.toml:6 [P-AAAAAAAA].affected_by.nowhere",
             "connection kind 'nowhere' is unknown: no pack 'nowhere' is listed in `[packs]`",
         ),
         (
             "K5",
-            "model/ports.toml:4 [P-AAAAAAAA].kinds",
+            "model/ports.toml:6 [P-AAAAAAAA].kinds",
             "'testkit.queue' is an element kind, not a connection kind",
         ),
         (
@@ -123,24 +123,24 @@ def test_templates_name_kinds_of_the_right_sort(empty_project: Path) -> None:
     templates = empty_project / "templates" / "serving"
     templates.mkdir(parents=True)
     (templates / "elements.toml").write_text(
-        HEADER + '\n[[element]]\nid = "E-AAAAAAAA"\nkinds = { must = ["testkit.wait"] }\n'
+        PREAMBLE + '\n[[element]]\nid = "E-AAAAAAAA"\nkinds = { must = ["testkit.wait"] }\n'
         'name = "server"\n',
         encoding="utf-8",
     )
     (templates / "ports.toml").write_text(
-        HEADER + '\n[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "m"\n'
+        PREAMBLE + '\n[[port]]\nid = "P-AAAAAAAA"\nelement = "E-AAAAAAAA"\nname = "m"\n'
         'direction = "consumes"\nkinds = { must = ["testkit.queue", "trigger"] }\n',
         encoding="utf-8",
     )
     assert _messages(_assemble(empty_project)) == [
         (
             "K5",
-            "templates/serving/elements.toml:4 [E-AAAAAAAA].kinds",
+            "templates/serving/elements.toml:6 [E-AAAAAAAA].kinds",
             "'testkit.wait' is a connection kind, not an element kind",
         ),
         (
             "K5",
-            "templates/serving/ports.toml:4 [P-AAAAAAAA].kinds",
+            "templates/serving/ports.toml:6 [P-AAAAAAAA].kinds",
             "'testkit.queue' is an element kind, not a connection kind",
         ),
     ]

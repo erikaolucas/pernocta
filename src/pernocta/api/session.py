@@ -17,7 +17,7 @@ from typing import Literal
 
 import watchfiles
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.api import reading, revisions
 from pernocta.api.errors import AlreadyExists, ProjectLoadError, ProjectNotFound, UsageError
 from pernocta.api.results import (
@@ -78,8 +78,8 @@ def init(directory: Path, name: str = "project", actor: Actor | None = None) -> 
         raise AlreadyExists(root)
     (root / MODEL).mkdir(parents=True)
     (root / CONFIG).write_text(
-        "# pernocta project configuration. Format: docs/spec/record-format.md, version 1.\n"
-        "format = 1\n\n"
+        "# pernocta project configuration. Format: docs/spec/record-format.md.\n"
+        f"{format_version.LINE}\n"
         "[project]\n"
         f'name = "{name}"\n\n'
         "[packs]\n",

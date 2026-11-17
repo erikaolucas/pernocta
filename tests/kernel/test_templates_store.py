@@ -7,14 +7,15 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.model import Element, Instance, Model, TemplateEntry
 from pernocta.store import LoadError, ModelStore
-from pernocta.store.files import HEADER
+from tests.support import PREAMBLE
 
 
 def _write(project: Path, directory: str, stem: str, body: str) -> None:
     (project / directory).mkdir(parents=True, exist_ok=True)
-    (project / directory / f"{stem}.toml").write_text(HEADER + "\n" + body, encoding="utf-8")
+    (project / directory / f"{stem}.toml").write_text(PREAMBLE + "\n" + body, encoding="utf-8")
 
 
 def _problems(project: Path) -> list[str]:
@@ -44,7 +45,7 @@ def test_templates_load_beside_the_model(empty_project: Path) -> None:
     assert result.templates.templates() == ("pair",)
     assert result.templates.path("E-TTTTTTT1") == "pair.side.part"
     assert str(result.locate_template("element", "E-TTTTTTT1")) == (
-        "templates/pair/elements.toml:4 [E-TTTTTTT1]"
+        "templates/pair/elements.toml:6 [E-TTTTTTT1]"
     )
     assert result.model.elements["E-AAAAAAAA"].templates == {
         TemplateEntry("custom:E-TTTTTTTT", "T-AAAAAAAA")
@@ -53,7 +54,7 @@ def test_templates_load_beside_the_model(empty_project: Path) -> None:
 
 
 def test_written_canonically(empty_project: Path) -> None:
-    (empty_project / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    (empty_project / "pernocta.toml").write_text(format_version.LINE, encoding="utf-8")
     store = ModelStore(empty_project)
     templates = Model(
         elements={
@@ -91,7 +92,7 @@ def test_only_definite_errors_inside_templates(empty_project: Path) -> None:
     )
     findings = ModelStore(empty_project).load().findings
     assert [(f.code, str(f.location)) for f in findings] == [
-        ("D7", "templates/pair/ports.toml:4 [P-TTTTTTT1].element")
+        ("D7", "templates/pair/ports.toml:6 [P-TTTTTTT1].element")
     ]
 
 
@@ -106,7 +107,7 @@ def test_instances_must_exist(empty_project: Path) -> None:
     [finding] = ModelStore(empty_project).load().findings
     assert (finding.code, str(finding.location), finding.message) == (
         "D7",
-        "model/elements.toml:4 [E-AAAAAAAA].templates",
+        "model/elements.toml:6 [E-AAAAAAAA].templates",
         "instance T-ZZZZZZZ9 does not exist",
     )
 
@@ -118,21 +119,21 @@ def test_entry_and_file_rules(empty_project: Path) -> None:
         "model",
         "elements",
         # The same ID in the model and its templates; an element entry of the wrong type;
-        # an entry with a root, from before revision 13.
+        # an entry with a field entries don't have.
         '[[element]]\nid = "E-TTTTTTTT"\nname = "a"\ntemplates = [\n'
         '  { of = "custom:P-TTTTTTTT", instance = "T-AAAAAAAA" },\n'
         '  { of = "custom:E-TTTTTTTT", root = "E-AAAAAAAA" },\n]\n',
     )
     _write(empty_project, "templates/pair", "views", "")
-    _write(empty_project, "templates", "elements", "")  # flat, as before revision 13
+    _write(empty_project, "templates", "elements", "")  # a file, not a template's directory
     problems = _problems(empty_project)
     assert "templates/pair/views.toml: unknown template file" in problems
-    assert any("templates/elements.toml: templates are directories" in p for p in problems)
+    assert "templates/elements.toml: unknown template file: a template is a directory" in problems
     assert any(
         "[E-TTTTTTTT].templates: item 1: of: expected a template reference `<owner>:E-…`" in p
         for p in problems
     )
-    assert any("`root` became `instance`" in p for p in problems)
+    assert any("item 2: root: unknown field" in p for p in problems)
 
 
 def test_records_stay_within_their_template(empty_project: Path) -> None:
@@ -144,7 +145,7 @@ def test_records_stay_within_their_template(empty_project: Path) -> None:
         '[[element]]\nid = "E-TTTTTTT2"\nname = "in_other"\nparent = "E-TTTTTTTT"\n',
     )
     [problem] = _problems(empty_project)
-    assert problem.startswith("templates/other/elements.toml:4 [E-TTTTTTT2]: belongs to template")
+    assert problem.startswith("templates/other/elements.toml:6 [E-TTTTTTT2]: belongs to template")
     assert "refers to E-TTTTTTTT, of template pair" in problem
 
 
@@ -152,6 +153,6 @@ def test_ids_are_shared_with_the_model(empty_project: Path) -> None:
     _write(empty_project, "templates/pair", "elements", SIDE)
     _write(empty_project, "model", "elements", '[[element]]\nid = "E-TTTTTTTT"\nname = "a"\n')
     assert _problems(empty_project) == [
-        "templates/pair/elements.toml:4 [E-TTTTTTTT]: ID E-TTTTTTTT is also used at "
-        "model/elements.toml:4 [E-TTTTTTTT]"
+        "templates/pair/elements.toml:6 [E-TTTTTTTT]: ID E-TTTTTTTT is also used at "
+        "model/elements.toml:6 [E-TTTTTTTT]"
     ]

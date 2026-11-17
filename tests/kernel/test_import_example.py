@@ -12,6 +12,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from pernocta import format_version
 from pernocta.model import (
     Connection,
     Element,
@@ -91,7 +92,7 @@ def _load(tmp_path: Path, empty_project: Path, provide: Interval) -> ProjectResu
     packs = tmp_path / "packs"
     shutil.copytree(REPO / "tests" / "packs" / "testkit", packs / "testkit")
     (empty_project / "pernocta.toml").write_text(
-        'format = 1\n\n[packs]\ntestkit = "*"\n', encoding="utf-8"
+        format_version.LINE + '\n[packs]\ntestkit = "*"\n', encoding="utf-8"
     )
     ModelStore(empty_project).save(_model(provide))
     lock_packs(empty_project, packs)

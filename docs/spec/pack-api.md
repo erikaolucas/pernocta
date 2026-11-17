@@ -1,4 +1,4 @@
-# The pack API, version 1
+# The pack API, version 0.0.0
 
 > **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22; reading code, §8, and bindings, §9, added 2026-10-27 with [ADR 0020](../decisions/0020-reading-code.md)).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
@@ -24,7 +24,7 @@ including a template's own `version`, through version schemes (§6).
 # pack.toml
 [code]
 entry = "testkit_code:register"   # <module>:<function>, inside code/
-api = 1                           # the version of this API the code is written against
+api = "0.0.0"                     # the version of this API the code is written against
 ```
 
 - The code is the pack's `code/` directory. It is loaded as a package of its own, with a
@@ -32,7 +32,9 @@ api = 1                           # the version of this API the code is written 
   (`from . import ranges`).
 - The entry function is called once, with a `Registrar`.
 - pernocta writes no byte-code caches into pack directories.
-- A pack that has code but whose `api` this pernocta doesn't support is not loaded (K12).
+- A pack that has code but whose `api` isn't this pernocta's, exactly, is not loaded (K12).
+  The version is semver ([ADR 0035](../decisions/0035-versions.md)): until compatibility
+  between versions is decided, every change to this API raises its minor version.
 
 ## 2. Imports
 

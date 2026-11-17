@@ -11,11 +11,11 @@ import re
 import tempfile
 from pathlib import Path
 
+from pernocta import format_version
 from pernocta.model import Connection, Element, Invariant, Kind, Model, NameSet, Port
 from pernocta.project import ProjectResult, load_project
 from pernocta.store import ModelStore
-from pernocta.store.files import HEADER
-from tests.support import EXAMPLE, REPO
+from tests.support import EXAMPLE, PREAMBLE, REPO
 
 A, M, B, P = "E-AAAAAAAA", "E-MMMMMMMM", "E-BBBBBBBB", "E-PPPPPPPP"
 A_OUT, M_IN, M_OUT, B_IN = "P-AAAAAAA1", "P-MMMMMMM1", "P-MMMMMMM2", "P-BBBBBBB1"
@@ -54,7 +54,7 @@ def _no_path(kind: str = "trigger", unless: frozenset[str] = frozenset()) -> Inv
 
 
 def _check(project: Path, model: Model, *invariants: Invariant) -> list[tuple[str, str, str]]:
-    (project / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    (project / "pernocta.toml").write_text(format_version.LINE, encoding="utf-8")
     model = dataclasses.replace(model, invariants={i.id: i for i in invariants})
     ModelStore(project).save(model)
     result: ProjectResult = load_project(project, Path(tempfile.mkdtemp()))
@@ -66,7 +66,7 @@ def test_a_path_through_an_unlisted_element_is_possible(empty_project: Path) -> 
     assert _check(empty_project, _row(), _no_path()) == [
         (
             "warning",
-            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "model/invariants.toml:6 [I-AAAAAAA1].from",
             "may be violated along kind 'trigger': a:out → m:in → m:out → b:in",
         )
     ]
@@ -78,7 +78,7 @@ def test_a_written_list_is_exact(empty_project: Path) -> None:
     assert _check(empty_project, listed, _no_path()) == [
         (
             "error",
-            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "model/invariants.toml:6 [I-AAAAAAA1].from",
             "is violated along kind 'trigger': a:out → m:in → m:out → b:in",
         )
     ]
@@ -120,7 +120,7 @@ def test_a_direct_definite_connection_violates(empty_project: Path) -> None:
     assert _check(empty_project, model, _no_path()) == [
         (
             "error",
-            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "model/invariants.toml:6 [I-AAAAAAA1].from",
             "is violated along kind 'trigger': a:out → b:in",
         )
     ]
@@ -156,7 +156,7 @@ def test_no_cycle(empty_project: Path) -> None:
     )
     cycle = Invariant("I-AAAAAAA2", "trigger", "no_cycle", within=frozenset({A, M, B}))
     [(severity, where, message)] = _check(empty_project, model, cycle)
-    assert (severity, where) == ("warning", "model/invariants.toml:4 [I-AAAAAAA2].within")
+    assert (severity, where) == ("warning", "model/invariants.toml:6 [I-AAAAAAA2].within")
     assert message == (
         "may be violated along kind 'trigger': a:out → m:in → m:out → b:in → b:out → a:in → a:out"
     )
@@ -191,14 +191,14 @@ def _example_f(project: Path, extra_connection: str = "") -> list[tuple[str, str
     [snippet] = [
         s for s in re.findall(r"```toml\n(.*?)```", spec, flags=re.DOTALL) if "E-F1ATH5KN" in s
     ]
-    (project / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    (project / "pernocta.toml").write_text(format_version.LINE, encoding="utf-8")
     parts = re.split(r"^# (model/\w+\.toml)\n", snippet, flags=re.MULTILINE)
     for name, body in zip(parts[1::2], parts[2::2], strict=True):
         text = body.rstrip("\n") + "\n"
         if name == "model/connections.toml":
             text += extra_connection
         (project / name).parent.mkdir(exist_ok=True)
-        (project / name).write_text(HEADER + "\n" + text, encoding="utf-8")
+        (project / name).write_text(PREAMBLE + "\n" + text, encoding="utf-8")
     result = load_project(project, Path(tempfile.mkdtemp()))
     return [
         (f.severity, f.location.record or "", f.message) for f in result.findings if f.code == "G10"
@@ -256,7 +256,7 @@ def test_a_kind_selects_every_element_of_it(empty_project: Path) -> None:
     assert _check(empty_project, model, _independent()) == [
         (
             "warning",
-            "model/invariants.toml:4 [I-AAAAAAA1].from",
+            "model/invariants.toml:6 [I-AAAAAAA1].from",
             "may be violated along kind 'trigger': a:out → m:in → m:out → b:in",
         )
     ]
@@ -284,13 +284,13 @@ def test_a_path_back_to_the_same_member_doesnt_count(empty_project: Path) -> Non
 
 
 def test_an_unknown_kind_is_reported(empty_project: Path) -> None:
-    (empty_project / "pernocta.toml").write_text("format = 1\n", encoding="utf-8")
+    (empty_project / "pernocta.toml").write_text(format_version.LINE, encoding="utf-8")
     invariant = _independent(frozenset({"kind:custom.nothing_like_it"}))
     ModelStore(empty_project).save(
         dataclasses.replace(_row(), invariants={invariant.id: invariant})
     )
     result = load_project(empty_project, Path(tempfile.mkdtemp()))
     assert [(f.code, str(f.location)) for f in result.findings if f.code == "D7"] == [
-        ("D7", "model/invariants.toml:4 [I-AAAAAAA1].from"),
-        ("D7", "model/invariants.toml:4 [I-AAAAAAA1].to"),
+        ("D7", "model/invariants.toml:6 [I-AAAAAAA1].from"),
+        ("D7", "model/invariants.toml:6 [I-AAAAAAA1].to"),
     ]

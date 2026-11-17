@@ -1,10 +1,10 @@
 """JSON Schemas for parsed model files, generated from the record specifications.
 
-    python -m pernocta.store.jsonschema docs/spec/schemas/v1
+    python -m pernocta.store.jsonschema docs/spec/schemas
 
 The schemas validate *parsed* data (what `tomllib` returns), whatever the file syntax.
 Rules that need code, such as reference integrity or the binding grammar, are checked by
-the loader only.
+the loader only. Each schema's `$id` names the format version (ADR 0035).
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pernocta.format_version import VERSION
 from pernocta.model import names
 from pernocta.store import manifest
 from pernocta.store.codecs import DottedSpec, FieldSpec
@@ -49,10 +50,14 @@ def record_schema(spec: RecordSpec) -> dict[str, Any]:
 def file_schema(spec: RecordSpec) -> dict[str, Any]:
     return {
         "$schema": DRAFT,
-        "$id": f"urn:pernocta:schema:v1:{spec.stem}",
-        "title": f"pernocta model file {spec.stem}.toml (format 1)",
+        "$id": f"urn:pernocta:schema:{VERSION}:{spec.stem}",
+        "title": f"pernocta model file {spec.stem}.toml (format {VERSION})",
         "type": "object",
-        "properties": {spec.type: {"type": "array", "items": {"$ref": "#/$defs/record"}}},
+        "properties": {
+            "format": {"const": VERSION},
+            spec.type: {"type": "array", "items": {"$ref": "#/$defs/record"}},
+        },
+        "required": ["format"],
         "additionalProperties": False,
         "$defs": {"record": record_schema(spec)},
     }
@@ -61,8 +66,8 @@ def file_schema(spec: RecordSpec) -> dict[str, Any]:
 def manifest_schema() -> dict[str, Any]:
     return {
         "$schema": DRAFT,
-        "$id": "urn:pernocta:schema:v1:pack",
-        "title": f"pernocta pack manifest {manifest.MANIFEST} (format 1)",
+        "$id": f"urn:pernocta:schema:{VERSION}:pack",
+        "title": f"pernocta pack manifest {manifest.MANIFEST} (format {VERSION})",
         **table_schema(manifest.FIELDS, manifest.DOTTED, names.SNAKE_NAME),
     }
 

@@ -17,7 +17,7 @@ def test_show(repo: Path) -> None:
     assert any("peer quakelog.fetcher:query (P-4XWX1WD3)" in line for line in lines)
     as_json = json.loads(run(repo, "show", "e-4v92381f", "--format", "json", "--depth", "0").stdout)
     assert (as_json["api"], as_json["ref"]["path"], as_json["neighbourhood"]) == (
-        0,
+        "0.1.0",
         "quakelog.sync",
         {},
     )

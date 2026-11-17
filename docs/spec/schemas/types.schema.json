@@ -1,16 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:v1:domains",
-  "title": "pernocta model file domains.toml (format 1)",
+  "$id": "urn:pernocta:schema:0.17.0:types",
+  "title": "pernocta model file types.toml (format 0.17.0)",
   "type": "object",
   "properties": {
-    "domain": {
+    "format": {
+      "const": "0.17.0"
+    },
+    "type": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/record"
       }
     }
   },
+  "required": [
+    "format"
+  ],
   "additionalProperties": false,
   "$defs": {
     "record": {
@@ -19,26 +25,23 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "a domain name",
+          "description": "a type name",
           "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
         },
-        "capabilities": {
+        "refines": {
           "type": "array",
           "items": {
-            "enum": [
-              "set",
-              "version_scheme",
-              "type_source",
-              "binding"
-            ]
+            "type": "string",
+            "minLength": 1,
+            "description": "a registry name",
+            "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
           },
           "uniqueItems": true
         },
-        "grammar": {
+        "definition": {
           "type": "string",
           "minLength": 1,
-          "description": "a grammar name",
-          "pattern": "^(?:[a-z][a-z0-9_]*)$"
+          "description": "a type expression"
         },
         "description": {
           "type": "string",
@@ -47,10 +50,15 @@
         }
       },
       "required": [
-        "name",
-        "capabilities"
+        "name"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "refines",
+          "definition"
+        ]
+      }
     }
   }
 }

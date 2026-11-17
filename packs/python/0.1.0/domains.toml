@@ -1,4 +1,6 @@
-# pernocta pack file. Format: docs/spec/record-format.md, version 1.
+# pernocta pack file. Format: docs/spec/record-format.md.
+
+format = "0.17.0"
 
 [[domain]]
 name = "python"

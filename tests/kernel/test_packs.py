@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.model import AttrDecl
 from pernocta.store import LoadError, ModelStore
 from pernocta.store.manifest import parse_manifest
@@ -15,7 +16,9 @@ from pernocta.store.packs import load_pack
 from tests.support import REPO
 
 TESTKIT = REPO / "tests" / "packs" / "testkit" / "0.1.0"
-MANIFEST = 'format = 1\nid = "{id}"\nversion = "{version}"\ntitle = "t"\nlicense = "MIT"\n'
+MANIFEST = (
+    format_version.LINE + 'id = "{id}"\nversion = "{version}"\ntitle = "t"\nlicense = "MIT"\n'
+)
 
 
 @pytest.fixture
@@ -60,10 +63,10 @@ def test_testkit_loads_without_findings() -> None:
     assert len(pack.templates.ports) == 8
     assert len(pack.templates.invariants) == 1
     assert str(pack.template_locations["element", "E-TKC00002"]) == (
-        "testkit/0.1.0/templates/call/elements.toml:8 [E-TKC00002]"
+        "testkit/0.1.0/templates/call/elements.toml:10 [E-TKC00002]"
     )
     assert str(pack.locations["kind", "testkit.queue"]) == (
-        "testkit/0.1.0/kinds.toml:22 [testkit.queue]"
+        "testkit/0.1.0/kinds.toml:24 [testkit.queue]"
     )
 
 
@@ -97,7 +100,7 @@ def test_packs_hold_only_vocabulary(testkit_copy: Path) -> None:
         "testkit/0.1.0/elements.toml: a pack holds element records only as templates, in "
         "templates/ (ADR 0017)",
         "testkit/0.1.0/notes.toml: unknown pack file",
-        "testkit/0.1.0/protocols.toml: protocols were replaced by templates (ADR 0017)",
+        "testkit/0.1.0/protocols.toml: unknown pack file",
         "testkit/0.1.0/views.toml: packs don't hold view records (ADR 0014 §1)",
         "testkit/0.1.0/code: code without a [code] table in pack.toml: it would never be loaded",
         "testkit/0.1.0/templates/call/views.toml: unknown template file",
@@ -111,7 +114,7 @@ def test_template_elements_have_no_bindings(testkit_copy: Path) -> None:
     )
     elements.write_text(text, encoding="utf-8")
     assert _problems(lambda: load_pack(testkit_copy)) == [
-        "testkit/0.1.0/templates/call/elements.toml:8 [E-TKC00002]: template elements don't bind "
+        "testkit/0.1.0/templates/call/elements.toml:10 [E-TKC00002]: template elements don't bind "
         "to code (ADR 0017 §1)"
     ]
 
@@ -136,7 +139,7 @@ def test_non_canonical_pack_files_are_reported_not_rewritten(testkit_copy: Path)
 
 def test_manifest_problems() -> None:
     bad = (
-        'format = 2\nid = "Bad"\nversion = "1.0"\ntitle = "t"\nextra = 1\n'
+        format_version.LINE + 'id = "Bad"\nversion = "1.0"\ntitle = "t"\nextra = 1\n'
         '[requires]\ncustom = "*"\n[code]\nentry = "not an entry"\n'
     )
     problems = _problems(lambda: parse_manifest(bad, Path("pack.toml")))
@@ -148,7 +151,11 @@ def test_manifest_problems() -> None:
         "pack.toml.code: entry: expected `<module>:<function>`, got 'not an entry'; api: "
         "required field is missing",
         "pack.toml.requires.custom: 'custom' is reserved and can't be a pack ID",
-        "pack.toml.format: format 2 is not supported (this pernocta reads 1 to 1)",
+    ]
+    # A manifest of another format version is not read at all (ADR 0035).
+    other = bad.replace(format_version.VERSION, "0.16.0")
+    assert _problems(lambda: parse_manifest(other, Path("pack.toml"))) == [
+        "pack.toml.format: format 0.16.0: this pernocta reads only format 0.17.0 (ADR 0035)"
     ]
 
 
@@ -175,12 +182,12 @@ def test_icons_are_checked(testkit_copy: Path) -> None:
     assert findings == [
         (
             "D7",
-            "testkit/0.1.0/kinds.toml:3 [testkit.component].icon",
+            "testkit/0.1.0/kinds.toml:5 [testkit.component].icon",
             "icon file icons/component.svg does not exist",
         ),
         (
             "K1",
-            "testkit/0.1.0/kinds.toml:22 [testkit.queue].icon",
+            "testkit/0.1.0/kinds.toml:24 [testkit.queue].icon",
             "icon is not a graphics-only SVG, so it is not used: element <script> is not allowed",
         ),
     ]
@@ -205,7 +212,8 @@ def test_project_kinds_may_have_icons(empty_project: Path) -> None:
     _write_model(
         empty_project,
         "kinds.toml",
-        '[[kind]]\nname = "custom.thing"\nicon = "pernocta/icons/thing.svg"\n',
+        format_version.LINE
+        + '\n[[kind]]\nname = "custom.thing"\nicon = "pernocta/icons/thing.svg"\n',
     )
     codes = [f.code for f in ModelStore(empty_project).load().findings]
     assert "D7" in codes
@@ -238,7 +246,7 @@ def test_domains_declare_a_capability(testkit_copy: Path) -> None:
 
 
 def _config(project: Path, text: str) -> None:
-    (project / "pernocta.toml").write_text("format = 1\n" + text, encoding="utf-8")
+    (project / "pernocta.toml").write_text(format_version.LINE + text, encoding="utf-8")
 
 
 def test_packs_in_pernocta_toml(empty_project: Path) -> None:
@@ -254,10 +262,9 @@ def test_packs_in_pernocta_toml(empty_project: Path) -> None:
 def test_bad_pack_configuration(empty_project: Path) -> None:
     _config(
         empty_project,
-        '[plugins]\nenabled = ["x"]\n\n[packs]\ncustom = "*"\nfine = 3\n\n[pack.missing]\na = 1\n',
+        '[packs]\ncustom = "*"\nfine = 3\n\n[pack.missing]\na = 1\n',
     )
     assert _problems(lambda: ModelStore(empty_project).load()) == [
-        "pernocta.toml: `[plugins]` is replaced by `[packs]` and `[pack.<id>]` (ADR 0014)",
         "pernocta.toml: `packs`: 'custom' is reserved and can't be a pack ID",
         "pernocta.toml: `packs.fine` must be a version range string",
         "pernocta.toml: `[pack.missing]` configures a pack not in `[packs]`",

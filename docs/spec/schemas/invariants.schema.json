@@ -1,9 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:v1:invariants",
-  "title": "pernocta model file invariants.toml (format 1)",
+  "$id": "urn:pernocta:schema:0.17.0:invariants",
+  "title": "pernocta model file invariants.toml (format 0.17.0)",
   "type": "object",
   "properties": {
+    "format": {
+      "const": "0.17.0"
+    },
     "invariant": {
       "type": "array",
       "items": {
@@ -11,6 +14,9 @@
       }
     }
   },
+  "required": [
+    "format"
+  ],
   "additionalProperties": false,
   "$defs": {
     "record": {

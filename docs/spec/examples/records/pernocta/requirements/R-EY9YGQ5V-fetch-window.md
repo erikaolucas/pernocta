@@ -1,4 +1,5 @@
 ---
+format: 0.17.0
 id: R-EY9YGQ5V
 title: Fetch all events in a time window into the local database
 kind: functional

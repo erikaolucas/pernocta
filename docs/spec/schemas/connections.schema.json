@@ -1,16 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:v1:elements",
-  "title": "pernocta model file elements.toml (format 1)",
+  "$id": "urn:pernocta:schema:0.17.0:connections",
+  "title": "pernocta model file connections.toml (format 0.17.0)",
   "type": "object",
   "properties": {
-    "element": {
+    "format": {
+      "const": "0.17.0"
+    },
+    "connection": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/record"
       }
     }
   },
+  "required": [
+    "format"
+  ],
   "additionalProperties": false,
   "$defs": {
     "record": {
@@ -19,12 +25,24 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "a E- ID",
-          "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
+          "description": "a C- ID",
+          "pattern": "^(?:C-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a P- ID",
+          "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a P- ID",
+          "pattern": "^(?:P-[0-9A-HJKMNP-TV-Z]{8})$"
         },
         "kinds": {
           "type": "object",
-          "description": "an interval of sets of element kinds",
+          "description": "an interval of sets of connection kinds",
           "properties": {
             "exact": {
               "type": "array",
@@ -81,161 +99,56 @@
             ]
           }
         },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a snake_case name",
-          "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*)$"
+        "type": {
+          "type": "object",
+          "description": "an interval of types",
+          "properties": {
+            "exact": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "must": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "may": {
+              "type": "string",
+              "minLength": 1,
+              "description": "a type expression"
+            },
+            "basis": {
+              "enum": [
+                "open",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "exact",
+                  "must"
+                ]
+              },
+              {
+                "required": [
+                  "exact",
+                  "may"
+                ]
+              }
+            ]
+          }
         },
-        "parent": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a E- ID",
-          "pattern": "^(?:E-[0-9A-HJKMNP-TV-Z]{8})$"
-        },
-        "lifecycle_status": {
+        "phase": {
           "enum": [
-            "proposed",
-            "planning",
-            "requirements_analysis",
-            "design",
-            "implementation",
-            "testing",
-            "deployment",
-            "maintenance",
-            "deprecated",
-            "decommissioned"
+            "build",
+            "load",
+            "run"
           ]
-        },
-        "language": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a registry name",
-          "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*)$"
-        },
-        "language_version": {
-          "type": "object",
-          "description": "an interval of versions",
-          "properties": {
-            "exact": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "must": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "may": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "basis": {
-              "enum": [
-                "open",
-                "external"
-              ]
-            }
-          },
-          "additionalProperties": false,
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "exact",
-                  "must"
-                ]
-              },
-              {
-                "required": [
-                  "exact",
-                  "may"
-                ]
-              }
-            ]
-          }
-        },
-        "version": {
-          "type": "object",
-          "description": "an interval of versions",
-          "properties": {
-            "exact": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "must": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "may": {
-              "type": "string",
-              "minLength": 1,
-              "description": "a version value `<scheme>:<range>`",
-              "pattern": "^(?:[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*:\\S.*)$"
-            },
-            "basis": {
-              "enum": [
-                "open",
-                "external"
-              ]
-            }
-          },
-          "additionalProperties": false,
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "exact",
-                  "must"
-                ]
-              },
-              {
-                "required": [
-                  "exact",
-                  "may"
-                ]
-              }
-            ]
-          }
-        },
-        "phases": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "build",
-              "load",
-              "run"
-            ]
-          },
-          "uniqueItems": true
-        },
-        "binds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "description": "a binding"
-          },
-          "uniqueItems": true
-        },
-        "satisfies": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "description": "a requirement reference",
-            "pattern": "^(?:R-[0-9A-HJKMNP-TV-Z]{8}(#[^\\s#]+)?)$"
-          },
-          "uniqueItems": true
         },
         "templates": {
           "type": "array",
@@ -246,8 +159,8 @@
               "of": {
                 "type": "string",
                 "minLength": 1,
-                "description": "a template reference `<owner>:E-…`",
-                "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:E-[0-9A-HJKMNP-TV-Z]{8})$"
+                "description": "a template reference `<owner>:C-…`",
+                "pattern": "^(?:[a-z][a-z0-9]*(_[a-z0-9]+)*:C-[0-9A-HJKMNP-TV-Z]{8})$"
               },
               "instance": {
                 "type": "string",
@@ -333,7 +246,8 @@
       },
       "required": [
         "id",
-        "name"
+        "from",
+        "to"
       ],
       "additionalProperties": false
     }

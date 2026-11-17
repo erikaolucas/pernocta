@@ -32,7 +32,6 @@ from pernocta.store.integrity import integrity_findings
 from pernocta.store.specs import (
     KIND,
     MODEL_SPECS,
-    RETIRED_STEMS,
     SPECS_BY_STEM,
     RecordSpec,
 )
@@ -210,9 +209,7 @@ class ModelStore:
         for entry in files.iterdir(root):
             relative = directory.path / entry.name
             stem = entry.stem if files.is_file(entry) else entry.name
-            if stem in RETIRED_STEMS and (files.is_dir(entry) or entry.suffix == ".toml"):
-                problems.append(Problem(Location(file=relative), RETIRED_STEMS[stem]))
-            elif stem in SPECS_BY_STEM and stem not in stems:
+            if stem in SPECS_BY_STEM and stem not in stems:
                 what = SPECS_BY_STEM[stem].type
                 problems.append(
                     Problem(Location(file=relative), f"{what} records belong in packs (ADR 0014)")

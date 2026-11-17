@@ -21,13 +21,13 @@ from markdown_it.token import Token
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.model.ids import is_id
 from pernocta.problems import Finding, Location, Problem, Severity
 
 RequirementKind = Literal["functional", "quality", "constraint", "external"]
 KINDS: tuple[RequirementKind, ...] = ("functional", "quality", "constraint", "external")
-KEYS = ("id", "title", "kind", "parent", "references")
+KEYS = ("format", "id", "title", "kind", "parent", "references")
 DIRECTORY = Path("requirements")
 BLOCK_BEGIN = "<!-- pernocta:begin implemented-by (generated from model/, do not edit) -->"
 BLOCK_END = "<!-- pernocta:end implemented-by -->"
@@ -157,6 +157,8 @@ def _parse_requirement(
     if not isinstance(data, dict):
         return None, [Problem(where, "front matter is a mapping of keys to values")], []
     front = cast(dict[str, Any], data)
+    if message := format_version.problem(front.get("format")):
+        return None, [Problem(Location(file=file, line=2, field="format"), message)], []
     problems: list[Problem] = []
 
     def problem(key: str, message: str) -> None:
@@ -352,7 +354,12 @@ def with_block(text: str, block: str) -> str:
 
 def new_file_text(key: str, title: str, kind: str, parent: str | None) -> str:
     """A new requirement file: its front matter, an empty body and an empty block."""
-    front: dict[str, Any] = {"id": key, "title": title, "kind": kind}
+    front: dict[str, Any] = {
+        "format": format_version.VERSION,
+        "id": key,
+        "title": title,
+        "kind": kind,
+    }
     if parent is not None:
         front["parent"] = parent
     stream = io.StringIO()

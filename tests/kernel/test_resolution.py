@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from pernocta import format_version
 from pernocta.project import ProjectResult, load_project, lock_packs
 from pernocta.registry.directory import ENVIRONMENT, default_packs_dir, scan
 from pernocta.registry.lock import LOCK, tree_hash
 from pernocta.store import Finding, LoadError
-from pernocta.store.files import HEADER
-from tests.support import EXAMPLE, REPO
+from tests.support import EXAMPLE, PREAMBLE, REPO
 
 FIXTURES = REPO / "tests" / "packs"
 
@@ -41,11 +41,13 @@ def packs(tmp_path: Path) -> Path:
 
 def project(pernocta_dir: Path, packs_toml: str, kinds: str = "") -> Path:
     (pernocta_dir / "pernocta.toml").write_text(
-        f"format = 1\n\n[packs]\n{packs_toml}", encoding="utf-8"
+        f"{format_version.LINE}\n[packs]\n{packs_toml}", encoding="utf-8"
     )
     if kinds:
         (pernocta_dir / "model").mkdir(exist_ok=True)
-        (pernocta_dir / "model" / "kinds.toml").write_text(HEADER + "\n" + kinds, encoding="utf-8")
+        (pernocta_dir / "model" / "kinds.toml").write_text(
+            PREAMBLE + "\n" + kinds, encoding="utf-8"
+        )
     return pernocta_dir
 
 
@@ -172,7 +174,7 @@ def test_lock_pins_versions(packs: Path, empty_project: Path) -> None:
     text = (empty_project / LOCK).read_text(encoding="utf-8")
     assert text == (
         "# pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).\n\n"
-        "format = 1\n\n"
+        f"{format_version.LINE}\n"
         f'[[pack]]\nid = "testkit"\nversion = "0.1.0"\nhash = "{first.locked[0].hash}"\n\n'
         f'[[pack]]\nid = "testkit_more"\nversion = "0.1.0"\nhash = "{first.locked[1].hash}"\n'
     )
@@ -246,7 +248,9 @@ def test_bad_and_non_canonical_locks(packs: Path, empty_project: Path) -> None:
     lock = empty_project / LOCK
     lock.write_text(lock.read_text(encoding="utf-8").replace("# pernocta", "# edited"))
     assert codes(load_project(empty_project, packs)) == [("S1", "packs.lock")]
-    lock.write_text('format = 1\n<<<<<<< ours\n[[pack]]\nid = "testkit"\n', encoding="utf-8")
+    lock.write_text(
+        format_version.LINE + '<<<<<<< ours\n[[pack]]\nid = "testkit"\n', encoding="utf-8"
+    )
     with pytest.raises(LoadError):
         load_project(empty_project, packs)
 
@@ -270,7 +274,7 @@ def test_the_example_project(packs: Path) -> None:
 
 def test_a_chosen_pack_that_fails_to_load(packs: Path, empty_project: Path) -> None:
     root = install(packs, "testkit", "0.1.0")
-    (root / "kinds.toml").write_text('[[kind]]\nname = "other.k"\n')
+    (root / "kinds.toml").write_text(PREAMBLE + '\n[[kind]]\nname = "other.k"\n')
     result = load_project(project(empty_project, 'testkit = "*"\n'), packs)
     [failure] = [f for f in result.findings if f.code == "K7"]
     assert failure.severity == "error"

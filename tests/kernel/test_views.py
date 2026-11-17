@@ -5,11 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from pernocta.model import Element, Model, View
 from pernocta.problems import Location
-from pernocta.store import LoadError, ModelStore
+from pernocta.store import ModelStore
 from pernocta.store.integrity import integrity_findings
 from pernocta.views import drawn, primary_view
 
@@ -119,23 +117,3 @@ def test_view_records_round_trip(empty_project: Path) -> None:
     assert store.load().model.views[view.id] == view
     text = (empty_project / "model" / "views.toml").read_text("utf-8")
     assert "primary" not in text  # the default is left out
-
-
-@pytest.mark.parametrize(
-    ("field", "value", "message"),
-    [
-        ("boxes", "[]", "`boxes` was removed: views keep no positions"),
-        ("instances", "[]", "`instances` was removed from views"),
-    ],
-)
-def test_retired_view_fields_are_refused(
-    empty_project: Path, field: str, value: str, message: str
-) -> None:
-    """Revision 14 (ADR 0027): a view's positions and outlines are gone, with a clear error."""
-    (empty_project / "model").mkdir(exist_ok=True)
-    (empty_project / "model" / "views.toml").write_text(
-        f'[[view]]\nid = "V-00000001"\nname = "root"\n{field} = {value}\n', "utf-8"
-    )
-    with pytest.raises(LoadError) as raised:
-        ModelStore(empty_project).load()
-    assert any(message in str(p) for p in raised.value.problems)

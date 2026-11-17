@@ -1,4 +1,5 @@
 ---
+format: 0.17.0
 id: R-SXTTFEN4
 title: Fetching is idempotent; newer upstream versions replace stored ones
 kind: functional

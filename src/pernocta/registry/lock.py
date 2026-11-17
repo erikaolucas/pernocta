@@ -4,7 +4,7 @@ The lock is committed, so the repository, not the machine, decides what the mode
 pernocta writes it, only when asked, in one canonical form:
 
     # pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
-    format = 1
+    format = "0.17.0"
 
     [[pack]]
     id = "testkit"
@@ -25,14 +25,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import SEMVER
 from pernocta.store.codecs import FieldSpec, Text, emit_field_lines, parse_fields
 from pernocta.store.manifest import PACK_ID
 
 LOCK = "packs.lock"
-FORMAT = 1
 HEADER = "# pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).\n"
 
 
@@ -70,7 +69,7 @@ def render_lock(entries: Iterable[Locked]) -> str:
         "[[pack]]\n" + "\n".join(emit_field_lines(entry, ENTRY, ())) + "\n"
         for entry in sorted(entries, key=lambda e: e.id)
     ]
-    return HEADER + "\n" + f"format = {FORMAT}\n" + "".join("\n" + block for block in blocks)
+    return HEADER + "\n" + format_version.LINE + "".join("\n" + block for block in blocks)
 
 
 def read_lock(pernocta_dir: Path) -> tuple[tuple[Locked, ...], bool] | None:
@@ -87,12 +86,11 @@ def read_lock(pernocta_dir: Path) -> tuple[tuple[Locked, ...], bool] | None:
         data = tomllib.loads(text)
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise LoadError([Problem(display, f"cannot read: {error}")]) from error
+    if message := format_version.problem(data.get("format")):
+        raise LoadError([Problem(Location(file=Path(LOCK), field="format"), message)])
     problems: list[Problem] = []
     for key in sorted(set(data) - {"format", "pack"}):
         problems.append(Problem(display, f"unexpected top-level key {key!r}"))
-    format_version = data.get("format")
-    if isinstance(format_version, bool) or format_version != FORMAT:  # `true == 1` in Python
-        problems.append(Problem(display, f"`format` must be {FORMAT}"))
     raw_entries = data.get("pack", [])
     if not isinstance(raw_entries, list):
         raise LoadError([*problems, Problem(display, "`pack` must be an array of tables")])

@@ -11,14 +11,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pernocta import files
+from pernocta import files, format_version
 from pernocta.model.names import SNAKE_NAME, is_snake_name
 from pernocta.problems import LoadError, Location, Problem
 from pernocta.semver import SEMVER, check_range
-from pernocta.store.codecs import DottedSpec, FieldSpec, InlineRecord, Integer, Text, parse_fields
+from pernocta.store.codecs import DottedSpec, FieldSpec, InlineRecord, Text, parse_fields
 from pernocta.vocabulary import RESERVED_OWNERS
 
-FORMAT = 1
 MANIFEST = "pack.toml"
 
 
@@ -34,12 +33,12 @@ def check_pack_id(text: str) -> str | None:
 @dataclass(frozen=True, slots=True)
 class PackCode:
     entry: str  # `<module>:<function>`, inside the pack's `code/` directory
-    api: int  # the version of `pernocta.packapi` the code is written against
+    api: str  # the version of `pernocta.packapi` the code is written against (ADR 0035)
 
 
 @dataclass(frozen=True, slots=True)
 class PackManifest:
-    format: int
+    format: str
     id: str
     version: str
     title: str
@@ -68,12 +67,12 @@ CODE = InlineRecord(
             ),
             required=True,
         ),
-        FieldSpec("api", Integer(), required=True),
+        FieldSpec("api", Text(pattern=SEMVER, what="a pack API version"), required=True),
     ),
     what="the code table",
 )
 FIELDS = (
-    FieldSpec("format", Integer(), required=True),
+    FieldSpec("format", Text(pattern=SEMVER, what="a format version"), required=True),
     FieldSpec("id", PACK_ID, required=True),
     FieldSpec("version", VERSION, required=True),
     FieldSpec("title", Text(what="a title"), required=True),
@@ -91,16 +90,10 @@ def parse_manifest(text: str, display: Path) -> PackManifest:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise LoadError([Problem(location, f"invalid TOML: {error}")]) from error
+    if message := format_version.problem(data.get("format")):
+        raise LoadError([Problem(Location(file=display, field="format"), message)])
     kwargs, errors = parse_fields(data, FIELDS, DOTTED)
     problems = [Problem(Location(file=display, field=key), message) for key, message in errors]
-    format_version = kwargs.get("format")
-    if isinstance(format_version, int) and not 1 <= format_version <= FORMAT:
-        problems.append(
-            Problem(
-                Location(file=display, field="format"),
-                f"format {format_version} is not supported (this pernocta reads 1 to {FORMAT})",
-            )
-        )
     if problems:
         raise LoadError(problems)
     return PackManifest(**kwargs)

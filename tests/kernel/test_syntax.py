@@ -13,6 +13,7 @@ import pytest
 import tree_sitter
 import tree_sitter_python
 
+from pernocta import format_version
 from pernocta.code import grammars
 from pernocta.code.syntax import Grammar, Position, Range
 from pernocta.registry.code import Registrar, load_code
@@ -184,7 +185,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
     (root / "pack.toml").write_text(
         textwrap.dedent(
             """\
-            format = 1
+            format = "0.17.0"
             id = "pyprobe"
             version = "0.1.0"
             title = "Probe"
@@ -192,13 +193,14 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
 
             [code]
             entry = "probe:register"
-            api = 1
+            api = "0.0.0"
             """
         ),
         "utf-8",
     )
     (root / "domains.toml").write_text(
-        "# pernocta pack file. Format: docs/spec/record-format.md, version 1.\n\n"
+        "# pernocta pack file. Format: docs/spec/record-format.md.\n\n"
+        f"{format_version.LINE}\n"
         f'[[domain]]\nname = "pyprobe.names"\ncapabilities = [\n  "set",\n]\n'
         f'grammar = "{grammar}"\n',
         "utf-8",

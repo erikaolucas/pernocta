@@ -26,7 +26,7 @@ from pernocta.store.files import PACK_HEADER, ParsedRecord, emit_file, index_rec
 from pernocta.store.icons import icon_findings
 from pernocta.store.integrity import integrity_findings
 from pernocta.store.manifest import MANIFEST, PackManifest, load_manifest
-from pernocta.store.specs import KIND, MODEL_SPECS, PACK_SPECS, RETIRED_STEMS
+from pernocta.store.specs import KIND, MODEL_SPECS, PACK_SPECS
 
 PACK_FILES = {spec.stem: spec for spec in PACK_SPECS}
 MODEL_ONLY = {spec.stem: spec for spec in MODEL_SPECS if spec.stem not in PACK_FILES}
@@ -107,9 +107,7 @@ def _read_pack_files(
     for entry in files.iterdir(root):
         where = Location(file=display / entry.name)
         stem = entry.stem if files.is_file(entry) else entry.name
-        if stem in RETIRED_STEMS and (files.is_dir(entry) or entry.suffix == ".toml"):
-            problems.append(Problem(where, RETIRED_STEMS[stem]))
-        elif stem in MODEL_ONLY and (files.is_dir(entry) or entry.suffix == ".toml"):
+        if stem in MODEL_ONLY and (files.is_dir(entry) or entry.suffix == ".toml"):
             what = MODEL_ONLY[stem].type
             message = (
                 f"a pack holds {what} records only as templates, in {TEMPLATE_DIR}/ (ADR 0017)"

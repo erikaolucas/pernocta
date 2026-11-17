@@ -31,10 +31,10 @@ def test_check(repo: Path) -> None:
     lines = result.stdout.splitlines()
     assert lines[-1] == "0 errors, 12 warnings, 9 info"
     assert any(
-        line.startswith("pernocta/model/ports.toml:108: warning G6 [P-QK3RZN04.type] ")
+        line.startswith("pernocta/model/ports.toml:110: warning G6 [P-QK3RZN04.type] ")
         for line in lines
     )
-    assert any(line.startswith("json/0.1.0/domains.toml:3: info K11 [json] ") for line in lines)
+    assert any(line.startswith("json/0.1.0/domains.toml:5: info K11 [json] ") for line in lines)
 
 
 def test_check_from_a_subdirectory_prints_paths_from_there(repo: Path) -> None:
@@ -57,7 +57,7 @@ def test_check_json_and_filters(repo: Path) -> None:
         "G9",
     )
     data = json.loads(result.stdout)
-    assert data["api"] == 0
+    assert data["api"] == "0.1.0"
     assert {f["code"] for f in data["findings"]} == {"G6", "K13"}
     assert data["counts"]["error"] == 0
     scoped = json.loads(run(repo, "check", "quakelog.sync", "--format", "json").stdout)

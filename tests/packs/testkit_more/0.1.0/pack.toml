@@ -1,5 +1,5 @@
 # A second test pack, building on testkit.
-format = 1
+format = "0.17.0"
 id = "testkit_more"
 version = "0.1.0"
 title = "Test kit, more"
