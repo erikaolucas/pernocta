@@ -7,11 +7,11 @@ uses (`Terminal` for the command line, `Agent` for the MCP server). Each interfa
 every registered operation from that data, and no interface names an operation.
 
 Registering is declaring: a module of the operations package (`pernocta.operations`) lists
-what it offers in a module-level `OPERATIONS`, and the prompts it offers agents in `PROMPTS`.
-`registered()` and `prompts()` import every such module, in name order (P7), and collect
-them. No list of operations is kept anywhere, so adding an
-operation adds a module, and removing one deletes it. A module registers cheaply: what an
-operation needs to run, it imports when it runs.
+what it offers in a module-level `OPERATIONS`, the prompts it offers agents in `PROMPTS`, and
+the resources it offers them in `RESOURCES`. `registered()`, `prompts()` and `resources()`
+import every such module, in name order (P7), and collect them. No list of operations is
+kept anywhere, so adding an operation adds a module, and removing one deletes it. A module
+registers cheaply: what an operation needs to run, it imports when it runs.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import importlib
 import pkgutil
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -311,6 +312,57 @@ class Prompt:
         return self.render(session, given, finding, here)
 
 
+# ---- resources
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A resource as the server lists it: its URI, a name and, if it has one, a title."""
+
+    uri: str
+    name: str
+    title: str | None = None
+
+
+# A resource's text, from the session, its URI, and the values of its template's variables
+# in that URI.
+type Read = Callable[["Session", str, Mapping[str, str]], str]
+# The resources a template names now, for the server to list.
+type Listing = Callable[["Session"], list[Listed]]
+
+_VARIABLE = re.compile(r"\{([a-z_]+)\}")
+
+
+@dataclass(frozen=True)
+class Resource:
+    """What a URI names (MCP resources, api.md §5), read from the project as `media_type`:
+    one URI (`pernocta://findings`), or each URI of a template (`pernocta://element/{id}`,
+    RFC 6570 level 1, each variable one path segment). `listed` gives the URIs a template
+    names now, for the server to list (requirements, views); `forms`, the other media types
+    it can be read as. Only the MCP server presents resources."""
+
+    uri: str
+    name: str
+    description: str
+    media_type: str
+    read: Read
+    listed: Listing | None = None
+    forms: Mapping[str, Read] = field(default_factory=lambda: {})
+
+    @property
+    def template(self) -> bool:
+        return _VARIABLE.search(self.uri) is not None
+
+    def values(self, uri: str) -> dict[str, str] | None:
+        """The variables' values if this resource names `uri`, else None."""
+        pattern = "".join(
+            re.escape(part) if n % 2 == 0 else f"(?P<{part}>[^/\\s]+)"
+            for n, part in enumerate(_VARIABLE.split(self.uri))
+        )
+        found = re.fullmatch(pattern, uri)
+        return None if found is None else found.groupdict()
+
+
 # ---- registration
 
 
@@ -342,6 +394,16 @@ def prompts(package: str = PACKAGE) -> tuple[Prompt, ...]:
     found = cast(list[Prompt], _declared(package, "PROMPTS"))
     _unique("prompt", [p.name for p in found])
     return tuple(sorted(found, key=lambda p: p.name))
+
+
+@functools.cache
+def resources(package: str = PACKAGE) -> tuple[Resource, ...]:
+    """Every resource the modules of `package` declare in `RESOURCES`, by URI. Raises
+    ValueError when two claim one URI or name."""
+    found = cast(list[Resource], _declared(package, "RESOURCES"))
+    _unique("resource", [r.uri for r in found])
+    _unique("resource name", [r.name for r in found])
+    return tuple(sorted(found, key=lambda r: r.uri))
 
 
 def _unique(what: str, names: list[str]) -> None:

@@ -584,3 +584,19 @@ Each entry records:
   - **Tests are a package now** (`tests/__init__.py`): slices have files of the same name
     (`test_cli.py`, `test_mcp.py`), and `from conftest import` became
     `from tests.support import`.
+
+## 2026-11-17: MCP resources in their slices (ADR 0034, step 4)
+
+- **Done:** `Resource` registration; `show` registers 12 resources and `check` the
+  findings; the MCP server names none. Interface tests use sample resources.
+- **Found on the way:**
+  - **Which slice owns a resource was answered by where its URI comes from.** `get`
+    already links to icons and requirements, so they are `show`'s. A slice of resources
+    alone would have owned reads that two slices already had.
+  - **The server knew which record types are listed** (it notified a list change on a new
+    requirement or view). Comparing the listed URIs before and after a revision removed
+    that knowledge, at the cost of one listing per revision.
+  - **A URI is a dependency too.** `context` links to `pernocta://requirement/…`, which
+    only `show` answers. Imports don't show it, the model doesn't declare it, and rule 1
+    would forbid it as a `requires`. Asks for a decision: a new connection kind, or an
+    exception for a fundamental slice.

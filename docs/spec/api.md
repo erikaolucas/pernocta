@@ -92,8 +92,8 @@ write transaction (`pernocta.api.writes.commit`).
 |---|---|---|---|---|---|
 | `init(dir, name="project", actor)` | core (`init` and `mcp register` create projects) | yes | `InitResult` | `init` | (none: a project is set up by a person) |
 | `Session.resolve(ref)` | core | no | `Ref` | (inside every command) | (inside every tool) |
-| `Session.get(ref, depth=1)` | core: `reading.get` | no | `GetResult` | `show` | tool `get`; resources (§5) |
-| `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | core: `reading.list_records` | no | `ListResult` | (later) | tool `list`; resource lists |
+| `Session.get(ref, depth=1)` | core: `reading.get` | no | `GetResult` | `show` | tool `get` |
+| `Session.list(record_type, context="model", cursor=None, limit=100, query=None)` | core: `reading.list_records` | no | `ListResult` | (later) | tool `list` |
 | `Session.refresh()`, `Session.revision()` | core | no | `RevisionResult` | (none) | resource updates (§8) |
 | `Session.changes(since)` | core | no | `ChangesResult` | (none) | (with the MCP server) |
 | `Session.watch(stop=None, step_ms=100)` | core | no | `RevisionResult`s, as they happen | (none) | (the MCP server watches the same files itself, §8) |
@@ -110,7 +110,7 @@ write transaction (`pernocta.api.writes.commit`).
 | `update(session, ref, set={}, unset=(), actor)` | `authoring` | yes | `WriteResult` | `element edit\|move\|bind`, `port edit`, `view edit` | tool `update` |
 | `remove(session, ref, actor)` | `authoring` | yes | `WriteResult` | `element remove`, `port remove`, `unlink` | tool `remove` |
 | `use_template(session, template, parent=None, assign={}, copy=False, context="model", actor, lifecycle_status=None)` | `authoring` | yes | `WriteResult` | `template use` | tool `use_template` |
-| `read(session, uri, media_type=None)` | the MCP server (`pernocta.mcpserver.resources`) | no | `ResourceResult` | (none) | `resources/read` |
+| `read(session, uri, media_type=None)` | the MCP server (`pernocta.mcpserver.resources`), reading what `show` and `check` register (§5) | no | `ResourceResult` | (none) | `resources/read` |
 
 A registered operation is offered on the interfaces it registers for, whatever this table
 says.
@@ -305,8 +305,8 @@ only by another, and `locked` is `null` for one not in the lock.
 {"api": 0, "uri": "pernocta://element/E-4V92381F", "mime_type": "application/json", "text": "{…}"}
 ```
 
-`read_resource(uri, media_type=None)`: `media_type` asks for another form of a resource.
-`text/html` renders a requirement's body (without its front matter or the generated
+`read_resource(uri, media_type=None)`: `media_type` asks for another form of a resource,
+if its registration offers one (§10). `text/html` renders a requirement's body (without its front matter or the generated
 block's markers) with raw HTML escaped, links checked, and each heading's `id` its slug
 (record-format §7.3), for frontends that show it without a Markdown library
 (first for the web app, [ADR 0024](../decisions/0024-web-app.md) §7). Asking for a resource's own type returns it
@@ -314,7 +314,9 @@ as without; anything else is a `UsageError`.
 
 ## 5. Resources
 
-What MCP exposes as resources, and any frontend can read through `read_resource`:
+What MCP exposes as resources, and any frontend can read through `read_resource`. Each is
+registered by the slice it belongs to (§10): `findings` by `check`, the rest by `show`,
+whose `get` links to them.
 
 | URI | Content | Type |
 |---|---|---|
@@ -664,8 +666,10 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
   structure, applied only once a person accepts it. A missing or unknown argument, or a
   reference that names nothing, is a protocol error (invalid params) with §6's JSON as its
   data. `propose_structure` waits for structural diffs (ADR 0029).
-- **Resources** are §5's URIs, all offered as URI templates. `resources/list` lists the
-  findings, every requirement and every view; other records are reached by template.
+- **Resources** are the registered ones (§5, §10): a resource with one URI is listed, and
+  one with a template is offered as a URI template. `resources/list` lists the findings,
+  and what templates list now: every requirement and every view; other records are
+  reached by template.
   Reading one that names nothing is a protocol error (invalid params) with §6's JSON as
   its data.
 - **Change notifications.** The server watches the files the session read, as `watch`
@@ -673,8 +677,9 @@ serves clients on protocol 2026-07-28 and on the earlier, handshake-era versions
   from a file or from a write, it reads again every resource a client follows, and tells
   it about each whose content changed: through the client's `subscriptions/listen` stream
   on 2026-07-28, or `notifications/resources/updated` after `resources/subscribe` on the
-  earlier versions. A revision that adds or removes a requirement or view, or changes
-  whether the project loads, also changes the resource list.
+  earlier versions. A revision that changes what `resources/list` lists (a requirement or
+  view added or removed, or a project that stops or starts loading) is also a change of
+  the resource list.
 - **Instructions** sent at initialisation say what pernocta holds, when to use each tool,
   and that model files change only through the tools while requirement files are edited by
   hand.
@@ -727,14 +732,23 @@ a title, a description, text `Argument`s, and `render(session, arguments, findin
 the message. `prompts()` collects them; only the MCP server presents them. `check`
 registers `review_drift`, and `context` registers `scope_change`.
 
+**Resources** too, in a module-level `RESOURCES` of `Resource`s: a URI, or a URI template
+whose variables are one path segment each (`pernocta://template/{owner}/{id}`), a name, a
+description, a media type, `read(session, uri, values)`, its text, and optionally
+`listed(session)`, the URIs a template names now for `resources/list`, and `forms`, a read
+for each other media type it offers. `resources()` collects them, by URI; two that claim one
+URI or name are refused. Only the MCP server presents them. `show` registers the records,
+registry names, icons and requirements, and `check` the findings (§5).
+
 **What a slice owns:** its operations' work (a `work` module, functions of a session), their
-text (a `text` module), the results and schemas only it returns, and its prompts. A slice
+text (a `text` module), the results and schemas only it returns, its prompts and its
+resources. A slice
 registers cheaply: its package's `__init__` imports only `pernocta.api.operations` and
 `pernocta.api.schemas`, and imports its work when it runs. What two slices, or a slice and
-an interface, share is the core API's: `get` and `list`, which the MCP resources read
-through; `init`, which `mcp register` calls too; scope and code locations, which `check`
-and `context` both use; the write transaction; and `CheckResult`, which the findings
-resource returns. No module outside a slice names it.
+an interface, share is the core API's: `get` and `list`, which `context` and the CLI's
+reads use too; `init`, which `mcp register` calls too; scope and code locations, which
+`check` and `context` both use; and the write transaction. `CheckResult` is still the
+core's, though only `check` returns it now. No module outside a slice names it.
 
 `Operation.call(invocation, arguments)` checks the arguments (unknown ones, missing
 required ones, each value's check) and runs the operation; both interfaces dispatch

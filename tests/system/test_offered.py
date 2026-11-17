@@ -10,6 +10,7 @@ from click.testing import CliRunner
 from pernocta.api import operations
 from pernocta.main import main
 from pernocta.mcpserver.prompts import PROMPTS
+from pernocta.mcpserver.resources import RESOURCES
 from pernocta.mcpserver.tools import TOOLS
 from tests.conftest import slices
 
@@ -29,6 +30,24 @@ def test_the_tools_and_prompts() -> None:
         "use_template",
     ]
     assert [p.name for p in PROMPTS] == ["review_drift", "scope_change"]
+
+
+def test_the_resources() -> None:
+    assert [r.uri for r in RESOURCES] == [
+        "pernocta://connection/{id}",
+        "pernocta://domain/{name}",
+        "pernocta://element/{id}",
+        "pernocta://findings",
+        "pernocta://icon/{kind}",
+        "pernocta://instance/{id}",
+        "pernocta://invariant/{id}",
+        "pernocta://kind/{name}",
+        "pernocta://port/{id}",
+        "pernocta://requirement/{id}",
+        "pernocta://template/{owner}/{id}",
+        "pernocta://type/{name}",
+        "pernocta://view/{id}",
+    ]
 
 
 def test_the_commands() -> None:

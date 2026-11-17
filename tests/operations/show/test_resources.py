@@ -1,16 +1,25 @@
-"""The MCP server's resources (api.md §8): records, findings, requirements as Markdown
-or HTML, kinds, types and icons, read through the core."""
+"""`show`'s MCP resources (api.md §5): records, kinds, types, icons, and requirements as
+Markdown or HTML, by URI, as `get` gives them."""
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import anyio
+import mcp_types as types
 import pytest
+from mcp.client import Client
+from mcp.shared.exceptions import MCPError
 
 from pernocta import api
 from pernocta.mcpserver.resources import read as read_resource
 from pernocta.requirements import new_file_text
-from tests.support.records import add
+from tests.support import PACKS
+from tests.support.mcp import run, server, subscribe
+from tests.support.records import add, change
+
+SYNC, DECODER = "pernocta://element/E-4V92381F", "pernocta://element/E-5F97P994"
 
 
 def test_resources(example: api.Session) -> None:
@@ -21,10 +30,10 @@ def test_resources(example: api.Session) -> None:
     assert instance["record"]["template"] == "custom:usgs_fdsn_event"
     template = read_resource(example, "pernocta://template/custom/E-6Q2CA7KX")
     assert json.loads(template.text)["ref"]["context"] == "custom"
-    findings = json.loads(read_resource(example, "pernocta://findings").text)
-    assert findings["api"] == 0 and "counts" in findings
     requirement = read_resource(example, "pernocta://requirement/R-EY9YGQ5V")
     assert requirement.mime_type == "text/markdown"
+    path = example.dir / "requirements" / "R-EY9YGQ5V-fetch-window.md"
+    assert requirement.text == path.read_text(encoding="utf-8")
     with pytest.raises(api.UnknownReference):
         read_resource(example, "pernocta://requirement/R-0000000Z")
     with pytest.raises(api.UnknownReference):
@@ -82,5 +91,36 @@ def test_requirements_as_html(example: api.Session) -> None:
     assert '<a href="https://example.com">good</a>' in html.text
     assert "title:" not in html.text  # no front matter
     assert read_resource(example, uri, "text/markdown").text == path.read_text(encoding="utf-8")
-    with pytest.raises(api.UsageError):
-        read_resource(example, "pernocta://findings", "text/html")
+    with pytest.raises(api.UsageError, match="read as application/json, not text/html"):
+        read_resource(example, "pernocta://element/E-4V92381F", "text/html")
+
+
+def test_listed_and_followed(repo: Path) -> None:
+    """The server lists every requirement and view, and tells a follower when an element
+    changes."""
+    received: list[str] = []
+
+    async def handler(message: types.ServerNotification | Exception) -> None:
+        if isinstance(message, types.ResourceUpdatedNotification):
+            received.append(message.params.uri)
+
+    async def test() -> None:
+        followed = server(repo)
+        async with Client(followed.server, mode="legacy", message_handler=handler) as client:
+            listed = {r.uri: r for r in (await client.list_resources()).resources}
+            assert listed["pernocta://requirement/R-EY9YGQ5V"].mime_type == "text/markdown"
+            assert listed["pernocta://view/V-ZGK2HC7T"].mime_type == "application/json"
+            templates = (await client.list_resource_templates()).resource_templates
+            assert "pernocta://instance/{id}" in {t.uri_template for t in templates}
+            await subscribe(client, SYNC)
+            await subscribe(client, DECODER)
+            change(api.open_project(repo, PACKS), "quakelog.sync", lifecycle_status="design")
+            await followed.refresh()
+            with anyio.fail_after(5):
+                while not received:
+                    await anyio.sleep(0.01)
+            with pytest.raises(MCPError, match="UnknownReference"):
+                await client.read_resource("pernocta://element/E-ZZZZZZZZ")
+        assert received == [SYNC]  # nothing near decoder changed
+
+    run(test)

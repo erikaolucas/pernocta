@@ -1,56 +1,40 @@
-"""The MCP server's resources (api.md §5): records, requirements, findings, registry names
-and icons by URI. Each is a read of the core API (`pernocta.api.reading`), so a resource
-says what `get` says, and the findings what `check` says unscoped.
+"""Reading the MCP server's resources (api.md §5): the resource registered for a URI, read
+as its own media type or another form of it. What each URI names is registered by the
+operation slice it belongs to (ADR 0034 §3): records, kinds, icons and requirements by
+`show`, the findings by `check`. The server presents every registered resource and names
+none.
 
 Pure: nothing here knows the SDK, so resources are tested by reading them on a session.
 """
 
 from __future__ import annotations
 
-import json
-import re
+from collections.abc import Iterable
 
-from pernocta.api import names, reading
+from pernocta.api import operations as registration
 from pernocta.api.errors import UnknownReference, UsageError
-from pernocta.api.results import CheckResult, ResourceResult
+from pernocta.api.results import ResourceResult
 from pernocta.api.session import Session
-from pernocta.requirements import render_html
+
+RESOURCES = registration.resources()
 
 
-def read(session: Session, uri: str, media_type: str | None = None) -> ResourceResult:
-    """A resource (api.md §5). `media_type` asks for another form: `text/html` renders a
-    requirement (ADR 0024 §7)."""
-    if media_type is not None:
-        wanted = re.fullmatch(r"pernocta://requirement/(\S+)", uri)
-        if media_type == "text/html" and wanted:
-            project = session.load()
-            key = reading.resolve(project, wanted.group(1)).id
-            html = render_html(project.project.requirements[key])
-            return ResourceResult(uri, "text/html", html)
-        found = read(session, uri)
-        if media_type != found.mime_type:
-            raise UsageError(f"{uri} is read as {found.mime_type}, not {media_type}")
-        return found
-    if uri == "pernocta://findings":
-        findings = CheckResult(session.load().findings)
-        text = json.dumps(findings.to_json(), ensure_ascii=False)
-        return ResourceResult(uri, "application/json", text)
-    match = re.fullmatch(r"pernocta://(element|port|connection|invariant|instance|view)/(\S+)", uri)
-    template = re.fullmatch(r"pernocta://template/([a-z0-9_]+)/(\S+)", uri)
-    if match:
-        ref = match.group(2)
-    elif template:
-        ref = f"{template.group(1)}:{template.group(2)}"
-    elif named := re.fullmatch(r"pernocta://(kind|type|domain)/(\S+)", uri):
-        ref = f"{named.group(1)}:{named.group(2)}"
-    elif icon := re.fullmatch(r"pernocta://icon/(\S+)", uri):
-        return names.icon(session.load(), uri, icon.group(1))
-    elif requirement := re.fullmatch(r"pernocta://requirement/(\S+)", uri):
-        project = session.load()
-        key = reading.resolve(project, requirement.group(1)).id
-        text = project.project.requirements[key].text
-        return ResourceResult(uri, "text/markdown", text)
-    else:
-        raise UnknownReference(uri, "no pernocta resource has that URI")
-    text = json.dumps(session.get(ref).to_json(), ensure_ascii=False)
-    return ResourceResult(uri, "application/json", text)
+def read(
+    session: Session,
+    uri: str,
+    media_type: str | None = None,
+    resources: Iterable[registration.Resource] = RESOURCES,
+) -> ResourceResult:
+    """A resource (api.md §5). `media_type` asks for another form of it, if it has one:
+    `text/html` renders a requirement (ADR 0024 §7)."""
+    for resource in resources:
+        values = resource.values(uri)
+        if values is None:
+            continue
+        if media_type is None or media_type == resource.media_type:
+            return ResourceResult(uri, resource.media_type, resource.read(session, uri, values))
+        form = resource.forms.get(media_type)
+        if form is None:
+            raise UsageError(f"{uri} is read as {resource.media_type}, not {media_type}")
+        return ResourceResult(uri, media_type, form(session, uri, values))
+    raise UnknownReference(uri, "no pernocta resource has that URI")

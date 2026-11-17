@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import jsonschema
+import mcp_types as types
 import pytest
 from mcp.client import Client
 from mcp.shared.exceptions import MCPError
@@ -83,5 +85,18 @@ def test_prompt_arguments(repo: Path) -> None:
             assert [(a.name, a.required) for a in arguments] == [("scope", False)]
             with pytest.raises(MCPError, match="`review_drift` takes no argument ref"):
                 await client.get_prompt("review_drift", {"ref": "quakelog"})
+
+    run(test)
+
+
+def test_the_findings_resource(repo: Path) -> None:
+    async def test() -> None:
+        async with Client(server(repo).server) as client:
+            listed = {r.uri: r for r in (await client.list_resources()).resources}
+            assert listed["pernocta://findings"].mime_type == "application/json"
+            (content,) = (await client.read_resource("pernocta://findings")).contents
+            assert isinstance(content, types.TextResourceContents)
+            found = json.loads(content.text)
+            assert found["counts"] == {"error": 0, "warning": 12, "info": 9}
 
     run(test)

@@ -75,7 +75,7 @@ phases = [
 binds = [
   "path:src/pernocta/mcpserver/**/*.py",
 ]
-description = "`pernocta mcp`: one session served to an agent host over stdio, with the registered tools and prompts, the resources and change notifications (ADR 0028)."
+description = "`pernocta mcp`: one session served to an agent host over stdio, with the registered tools, prompts and resources, and change notifications for the resources a client follows (ADR 0028)."
 attrs.technology = "MCP Python SDK, stdio"
 
 [[element]]
@@ -220,7 +220,7 @@ language = "python"
 binds = [
   "path:src/pernocta/operations/show/**/*.py",
 ]
-description = "Reading records: `pernocta show` and the MCP tools `get` and `list`, with their text. The reads themselves are the core API's (`core.api`), since the MCP server's resources read the same way."
+description = "Reading records: `pernocta show`, the MCP tools `get` and `list`, with their text, and the MCP resources that name records, kinds, types, domains, icons and requirements by URI, which `get`'s neighbourhoods link to. The reads are the core API's (`core.api`), which other slices use too."
 
 [[element]]
 id = "E-98JBC8YC"
@@ -490,7 +490,7 @@ language = "python"
 binds = [
   "path:src/pernocta/operations/check/**/*.py",
 ]
-description = "Every finding, and the project's numbers with `--stats`: `pernocta check`, the MCP tool `check` and the prompt `review_drift`, with their work and text."
+description = "Every finding, and the project's numbers with `--stats`: `pernocta check`, the MCP tool `check`, the prompt `review_drift` and the resource `pernocta://findings`, with their work and text."
 
 [[element]]
 id = "E-YD6EMARP"
@@ -517,7 +517,7 @@ phases = [
 binds = [
   "path:src/pernocta/api/**/*.py",
 ]
-description = "The core API, version 0: sessions, reading records, the write transaction, the registration of operations and prompts, the shared results and their schemas. The only part of the core a frontend imports."
+description = "The core API, version 0: sessions, reading records, the write transaction, the registration of operations, prompts and resources, the shared results and their schemas. The only part of the core a frontend imports."
 attrs.technology = "Python package"
 
 [[element]]

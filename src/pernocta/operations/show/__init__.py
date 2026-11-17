@@ -1,10 +1,13 @@
-"""Reading records (api.md §4.3, §4.4): `pernocta show` and the MCP tool `get`, one record and
-its neighbourhood; the MCP tool `list`, records of a type a page at a time. The reading is
-the core API's (`pernocta.api.reading`), since the MCP server's resources read the same way;
-this slice offers it as commands and tools, with its text."""
+"""Reading records (api.md §4.3, §4.4, §5): `pernocta show` and the MCP tool `get`, one record
+and its neighbourhood; the MCP tool `list`, records of a type a page at a time; and the MCP
+resources that name records, kinds, types, domains, icons and requirements by URI, which
+`get`'s neighbourhoods link to. The reading is the core API's (`pernocta.api.reading`),
+which other slices also read; this slice offers it as commands, tools and resources, with
+its text."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -15,6 +18,7 @@ from pernocta.api.results import GetResult, ListResult
 
 if TYPE_CHECKING:
     from pernocta.api.results import Result
+    from pernocta.api.session import Session
 
 RECORD_TYPES = (*SPECS, "requirement", *NAME_TYPES)
 
@@ -134,5 +138,100 @@ OPERATIONS = (
             "ID, name, path, title or description contains `query`. Use it to find an "
             "element, a requirement or a kind by name.",
         ),
+    ),
+)
+
+
+# ---- resources (api.md §5)
+
+JSON = "application/json"
+
+
+def _record(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.record(session, values["id"])
+
+
+def _template_record(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.record(session, f"{values['owner']}:{values['id']}")
+
+
+def _named(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.record(session, f"{uri.split('/')[2]}:{values['name']}")
+
+
+def _icon(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.icon(session, uri, values["kind"])
+
+
+def _requirement(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.requirement(session, values["id"])
+
+
+def _requirement_html(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    from pernocta.operations.show import resources
+
+    return resources.requirement_html(session, values["id"])
+
+
+def _requirements(session: Session) -> list[operations.Listed]:
+    from pernocta.operations.show import resources
+
+    return resources.requirements(session)
+
+
+def _views(session: Session) -> list[operations.Listed]:
+    from pernocta.operations.show import resources
+
+    return resources.views(session)
+
+
+RESOURCES = (
+    *(
+        operations.Resource(f"pernocta://{name}/{{id}}", name, description, JSON, _record)
+        for name, description in (
+            ("element", "An element and its neighbourhood"),
+            ("port", "A port and its connections"),
+            ("connection", "A connection"),
+            ("invariant", "An invariant"),
+            ("instance", "A template instance and its images"),
+        )
+    ),
+    operations.Resource(
+        "pernocta://view/{id}", "view", "A view: what it draws", JSON, _record, listed=_views
+    ),
+    operations.Resource(
+        "pernocta://template/{owner}/{id}",
+        "template_record",
+        "A record of a template context: `custom` or a pack's ID",
+        JSON,
+        _template_record,
+    ),
+    *(
+        operations.Resource(f"pernocta://{name}/{{name}}", name, description, JSON, _named)
+        for name, description in (
+            ("kind", "A kind, from the project, a pack or the core"),
+            ("type", "A named type"),
+            ("domain", "A domain a pack declares"),
+        )
+    ),
+    operations.Resource("pernocta://icon/{kind}", "icon", "A kind's icon", "image/svg+xml", _icon),
+    operations.Resource(
+        "pernocta://requirement/{id}",
+        "requirement",
+        "A requirement file",
+        "text/markdown",
+        _requirement,
+        listed=_requirements,
+        forms={"text/html": _requirement_html},
     ),
 )

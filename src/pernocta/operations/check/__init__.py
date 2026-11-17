@@ -1,9 +1,11 @@
 """`pernocta check` and the MCP tool `check` (cli.md §5.2, api.md §4.2): every finding, graded,
-with the project's numbers if asked (ADR 0031 §2); and the MCP prompt `review_drift`, the
-findings walked one by one, each with a fix for a person to accept."""
+with the project's numbers if asked (ADR 0031 §2); the MCP prompt `review_drift`, the
+findings walked one by one, each with a fix for a person to accept; and the MCP resource
+`pernocta://findings`, every finding, which an agent can follow."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -191,5 +193,20 @@ PROMPTS = (
             ),
         ),
         render=_review_drift,
+    ),
+)
+
+
+def _findings(session: Session, uri: str, values: Mapping[str, str]) -> str:
+    return json.dumps(CheckResult(session.load().findings).to_json(), ensure_ascii=False)
+
+
+RESOURCES = (
+    operations.Resource(
+        "pernocta://findings",
+        "findings",
+        "Every finding, as `check` gives them",
+        "application/json",
+        _findings,
     ),
 )

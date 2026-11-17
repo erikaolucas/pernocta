@@ -5,6 +5,7 @@ so these tests need none of pernocta's operation slices."""
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 from pathlib import Path
@@ -18,14 +19,18 @@ from mcp.client.stdio import StdioServerParameters
 from mcp.shared.exceptions import MCPError
 
 from pernocta import api
+from pernocta.api import operations
+from pernocta.mcpserver import resources
 from pernocta.mcpserver.prompts import PROMPTS
+from pernocta.mcpserver.resources import RESOURCES
 from pernocta.mcpserver.tools import TOOLS_BY_NAME
 from pernocta.requirements import new_file_text
 from tests.support import PACKS, SAMPLE, example_session
 from tests.support.mcp import call, prompt_text, run, server, subscribe, tool_text
-from tests.support.records import change
+from tests.support.records import add
 
-SYNC, DECODER = "pernocta://element/E-4V92381F", "pernocta://element/E-5F97P994"
+ELEMENTS, PORTS = "pernocta://count/element", "pernocta://count/port"
+SAMPLE_RESOURCES = operations.resources(SAMPLE)
 
 
 @pytest.fixture
@@ -42,7 +47,7 @@ def test_tools_are_listed_with_their_schemas(root: Path) -> None:
     async def test() -> None:
         async with Client(server(root, package=SAMPLE).server) as client:
             tools = (await client.list_tools()).tools
-            assert [t.name for t in tools] == ["count", "echo"]
+            assert [t.name for t in tools] == ["count", "echo", "retitle"]
             count = tools[0]
             assert count.output_schema is not None and count.output_schema["title"] == (
                 "CountResult"
@@ -149,30 +154,46 @@ def test_prompt_errors(root: Path) -> None:
 
 def test_resources(root: Path) -> None:
     async def test() -> None:
-        async with Client(server(root).server) as client:
-            listed = {r.uri: r for r in (await client.list_resources()).resources}
-            assert "pernocta://findings" in listed
-            assert listed["pernocta://requirement/R-EY9YGQ5V"].mime_type == "text/markdown"
-            assert "pernocta://view/V-ZGK2HC7T" in listed
+        async with Client(server(root, package=SAMPLE).server) as client:
+            listed = (await client.list_resources()).resources
+            assert (listed[0].uri, listed[0].title, listed[0].mime_type) == (
+                "pernocta://title/R-38JSYHRG",
+                "Missing values are stored as NULL, never coerced",
+                "text/plain",
+            )
+            assert {r.uri.split("/")[2] for r in listed} == {"title"}
             templates = (await client.list_resource_templates()).resource_templates
-            assert "pernocta://instance/{id}" in {t.uri_template for t in templates}
-            element = (await client.read_resource(SYNC)).contents[0]
-            assert isinstance(element, types.TextResourceContents)
-            assert '"path": "quakelog.sync"' in element.text
-            requirement = await client.read_resource("pernocta://requirement/R-EY9YGQ5V")
-            assert requirement.contents[0].mime_type == "text/markdown"
-            with pytest.raises(MCPError, match="UnknownReference"):
-                await client.read_resource("pernocta://element/E-ZZZZZZZZ")
+            assert [t.uri_template for t in templates] == [
+                "pernocta://count/{record_type}",
+                "pernocta://title/{id}",
+            ]
+            (count,) = (await client.read_resource("pernocta://count/element")).contents
+            assert isinstance(count, types.TextResourceContents)
+            assert (count.text, count.mime_type) == ("10", "text/plain")
+            with pytest.raises(MCPError, match="no pernocta resource has that URI"):
+                await client.read_resource("pernocta://element/E-4V92381F")
+            with pytest.raises(MCPError, match="UsageError"):
+                await client.read_resource("pernocta://count/widget")
 
     run(test)
+
+
+def test_other_forms(root: Path) -> None:
+    session = api.open_project(root, PACKS)
+    uri = "pernocta://title/R-EY9YGQ5V"
+    read = functools.partial(resources.read, session, uri, resources=SAMPLE_RESOURCES)
+    assert read().text == "Fetch all events in a time window into the local database"
+    assert read("text/x-shouted").text.startswith("FETCH ALL EVENTS")
+    with pytest.raises(api.UsageError, match=f"{uri} is read as text/plain, not text/html"):
+        read("text/html")
 
 
 # ---- change notifications
 
 
-def _touch_sync(root: Path) -> None:
-    """Another writer (a person, or the CLI) changes sync, and nothing near decoder."""
-    change(api.open_project(root, PACKS), "quakelog.sync", lifecycle_status="design")
+def _add_element(root: Path) -> None:
+    """Another writer (a person, or the CLI) adds an element, and no port."""
+    add(api.open_project(root, PACKS), "element", {"name": "extra", "parent": "quakelog"})
 
 
 def _add_requirement(root: Path) -> None:
@@ -190,12 +211,12 @@ def test_resources_subscribed_the_earlier_way_are_followed(root: Path) -> None:
         received.append(message)
 
     async def test() -> None:
-        followed = server(root)
+        followed = server(root, package=SAMPLE)
         async with Client(followed.server, mode="legacy", message_handler=handler) as client:
-            await subscribe(client, SYNC)
-            await subscribe(client, DECODER)
+            await subscribe(client, ELEMENTS)
+            await subscribe(client, PORTS)
             await followed.refresh()  # nothing changed: nothing said
-            _touch_sync(root)
+            _add_element(root)
             await followed.refresh()
             _add_requirement(root)
             await followed.refresh()
@@ -205,7 +226,7 @@ def test_resources_subscribed_the_earlier_way_are_followed(root: Path) -> None:
         updated = [
             m.params.uri for m in received if isinstance(m, types.ResourceUpdatedNotification)
         ]
-        assert updated == [SYNC]
+        assert updated == [ELEMENTS]
         assert any(isinstance(m, types.ResourceListChangedNotification) for m in received)
 
     run(test)
@@ -215,16 +236,40 @@ def test_resources_followed_through_a_listen_stream(root: Path) -> None:
     """`subscriptions/listen` (2026-07-28): the stream carries what changed."""
 
     async def test() -> None:
-        followed = server(root)
+        followed = server(root, package=SAMPLE)
         async with (
             Client(followed.server) as client,
-            client.listen(resource_subscriptions=[SYNC, DECODER]) as stream,
+            client.listen(resource_subscriptions=[ELEMENTS, PORTS]) as stream,
         ):
-            _touch_sync(root)
+            _add_element(root)
             await followed.refresh()
             with anyio.fail_after(5):
                 event = await anext(aiter(stream))
-            assert getattr(event, "uri", None) == SYNC
+            assert getattr(event, "uri", None) == ELEMENTS
+
+    run(test)
+
+
+def test_a_write_tells_followers_at_once(root: Path) -> None:
+    """A write is a revision at once: followers hear of it without waiting for the watcher."""
+    received: list[str] = []
+
+    async def handler(message: types.ServerNotification | Exception) -> None:
+        if isinstance(message, types.ResourceUpdatedNotification):
+            received.append(message.params.uri)
+
+    uri = "pernocta://title/R-EY9YGQ5V"
+
+    async def test() -> None:
+        async with Client(
+            server(root, package=SAMPLE).server, mode="legacy", message_handler=handler
+        ) as client:
+            await subscribe(client, uri)
+            await call(client, "retitle", {"id": "R-EY9YGQ5V", "title": "Fetch every event"})
+            with anyio.fail_after(5):
+                while not received:
+                    await anyio.sleep(0.01)
+        assert received == [uri]
 
     run(test)
 
@@ -237,16 +282,19 @@ def test_the_server_watches_the_files(root: Path) -> None:
         if isinstance(message, types.ResourceUpdatedNotification):
             received.append(message.params.uri)
 
-    uri = "pernocta://requirement/R-EY9YGQ5V"
+    uri = "pernocta://title/R-EY9YGQ5V"
 
     async def test() -> None:
         async with Client(
-            server(root, watch=True).server, mode="legacy", message_handler=handler
+            server(root, watch=True, package=SAMPLE).server,
+            mode="legacy",
+            message_handler=handler,
         ) as client:
             await subscribe(client, uri)
             await anyio.sleep(0.3)  # the watcher has started
             path = next((root / "pernocta" / "requirements").glob("R-EY9YGQ5V-*.md"))
-            path.write_text(path.read_text("utf-8") + "\nA new paragraph.\n", "utf-8")
+            text = path.read_text("utf-8")
+            path.write_text(text.replace("title: Fetch all", "title: Fetch every"), "utf-8")
             with anyio.fail_after(10):
                 while not received:
                     await anyio.sleep(0.05)
@@ -273,8 +321,7 @@ def test_pernocta_mcp_over_stdio(root: Path) -> None:
             tools = (await client.list_tools()).tools
             assert sorted(t.name for t in tools) == sorted(TOOLS_BY_NAME)
             assert len((await client.list_prompts()).prompts) == len(PROMPTS)
-            element = (await client.read_resource(SYNC)).contents[0]
-            assert isinstance(element, types.TextResourceContents)
-            assert '"path": "quakelog.sync"' in element.text
+            templates = (await client.list_resource_templates()).resource_templates
+            assert len(templates) == len([r for r in RESOURCES if r.template])
 
     run(test)

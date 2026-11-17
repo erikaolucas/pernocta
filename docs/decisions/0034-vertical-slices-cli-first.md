@@ -542,3 +542,24 @@ diff styling (ADR 0029 §3) waits for the LikeC4 format.
   server's tests need none of pernocta's slices. The CLI's are built with `present`.
 - **The deletion test, for tests:** with any one operation slice's code and tests gone,
   every other slice's tests pass. Only `system/` names every slice.
+
+**Step 4, sixth part (2026-11-17):** MCP resources are registered by the slices they
+belong to, which settles the divergence from §4 recorded in the fourth part.
+
+- **A `Resource` is registration data,** in a module-level `RESOURCES`, as prompts are:
+  - a URI, or a template whose variables are one path segment each;
+  - a name, a description and a media type;
+  - `read(session, uri, values)`;
+  - optionally `listed(session)`, the URIs a template names now;
+  - optionally `forms`, other media types such as a requirement's `text/html`.
+- **`show` registers 12 of the 13:** the records, the registry names, icons and
+  requirements. `get`'s neighbourhoods already link to icons and requirements by these
+  URIs. **`check` registers `pernocta://findings`.** No resource slice of its own: every
+  resource was already one of those two slices' reads.
+- **The MCP server presents what is registered** and keeps following, which works for any
+  URI. The resource list changes when what it lists changes, not when a requirement or
+  view is added, which only `show` knew.
+- **A dependency by URI:** `context_for_change` and `get` hand out
+  `pernocta://requirement/…` links, which only `show`'s resources answer. Without `show`,
+  `context`'s links name nothing; each still carries the file's path. This is a dependency
+  between sibling slices that no import shows, and is still to be decided (rule 1).

@@ -6,9 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import anyio
 import jsonschema
-import mcp_types as types
 import pytest
 from mcp.client import Client
 
@@ -16,7 +14,7 @@ from pernocta import api
 from pernocta.mcpserver.tools import TOOLS_BY_NAME
 from pernocta.operations.authoring import work as authoring_work
 from tests.support import PACKS
-from tests.support.mcp import call, run, server, subscribe, tool_text
+from tests.support.mcp import call, run, server, tool_text
 
 
 def _record(repo: Path, ref: str) -> dict[str, object]:
@@ -143,29 +141,3 @@ def test_writes_are_the_agents(monkeypatch: pytest.MonkeyPatch) -> None:
         api.Actor("agent", "claude-code", "claude-test"),
         api.Actor("agent", "unknown", None),
     ]
-
-
-def test_a_write_tells_followers_at_once(repo: Path) -> None:
-    """A write is a revision at once: followers hear of it without waiting for the watcher."""
-    received: list[str] = []
-
-    async def handler(message: types.ServerNotification | Exception) -> None:
-        if isinstance(message, types.ResourceUpdatedNotification):
-            received.append(message.params.uri)
-
-    quakelog = "pernocta://element/E-8JRH24SB"
-
-    async def test() -> None:
-        async with Client(server(repo).server, mode="legacy", message_handler=handler) as client:
-            await subscribe(client, quakelog)
-            await call(
-                client,
-                "create",
-                {"record_type": "element", "fields": {"name": "x", "parent": "quakelog"}},
-            )
-            with anyio.fail_after(5):
-                while not received:
-                    await anyio.sleep(0.01)
-        assert received == [quakelog]  # a new child changes its parent's neighbourhood
-
-    run(test)

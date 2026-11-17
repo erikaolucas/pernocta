@@ -24,7 +24,7 @@ import logging
 from collections import Counter
 from collections.abc import AsyncGenerator, Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +51,7 @@ from pernocta.api.results import ChangesResult, Result
 from pernocta.api.session import Session
 from pernocta.mcpserver import resources
 from pernocta.mcpserver.prompts import PROMPTS
+from pernocta.mcpserver.resources import RESOURCES
 from pernocta.mcpserver.tools import TOOLS, tools
 
 logger = logging.getLogger(__name__)
@@ -85,38 +86,6 @@ def _version() -> str:
         return "0"
 
 
-# api.md §5: each URI template, what it names, and its media type.
-TEMPLATES: tuple[tuple[str, str, str, str], ...] = (
-    ("pernocta://element/{id}", "element", "An element and its neighbourhood", "application/json"),
-    ("pernocta://port/{id}", "port", "A port and its connections", "application/json"),
-    ("pernocta://connection/{id}", "connection", "A connection", "application/json"),
-    ("pernocta://invariant/{id}", "invariant", "An invariant", "application/json"),
-    (
-        "pernocta://instance/{id}",
-        "instance",
-        "A template instance and its images",
-        "application/json",
-    ),
-    ("pernocta://view/{id}", "view", "A view: what it draws", "application/json"),
-    (
-        "pernocta://template/{owner}/{id}",
-        "template_record",
-        "A record of a template context: `custom` or a pack's ID",
-        "application/json",
-    ),
-    ("pernocta://requirement/{id}", "requirement", "A requirement file", "text/markdown"),
-    (
-        "pernocta://kind/{name}",
-        "kind",
-        "A kind, from the project, a pack or the core",
-        "application/json",
-    ),
-    ("pernocta://type/{name}", "type", "A named type", "application/json"),
-    ("pernocta://domain/{name}", "domain", "A domain a pack declares", "application/json"),
-    ("pernocta://icon/{kind}", "icon", "A kind's icon", "image/svg+xml"),
-)
-
-
 class PernoctaServer:
     """The server for one session. `watch=False` leaves file watching out (tests call
     `refresh` instead); `package` is where the operations it presents are registered (tests
@@ -133,6 +102,7 @@ class PernoctaServer:
         own = package == registration.PACKAGE
         self.tools = {t.name: t for t in (TOOLS if own else tools(package))}
         self.prompts = {p.name: p for p in (PROMPTS if own else registration.prompts(package))}
+        self.resources = RESOURCES if own else registration.resources(package)
         self.session = session
         self.here = here
         self.finding_line = text.plain_findings(session.dir, here)
@@ -147,6 +117,7 @@ class PernoctaServer:
         self._legacy: dict[str, set[object]] = {}  # URI → connections that subscribed
         self._sent: dict[str, str | None] = {}  # each followed URI's content when last told
         self._revision: int | None = None  # the last revision clients were told about
+        self._listed: set[str] | None = None  # the URIs the resource list had then
         self.server: Server[dict[str, Any]] = Server(
             "pernocta",
             version=_version(),
@@ -179,6 +150,7 @@ class PernoctaServer:
     @asynccontextmanager
     async def _lifespan(self, _: Server[Any]) -> AsyncGenerator[dict[str, Any]]:
         self._revision = (await self.work(self.session.revision)).number
+        self._listed = {r.uri for r in await self.work(self._listing)}
         async with anyio.create_task_group() as group:
             if self.watching:
                 group.start_soon(self._watch)
@@ -215,12 +187,10 @@ class PernoctaServer:
             for client in sorted(self._legacy.get(uri, ()), key=id):
                 if (session := self._clients.get(client)) is not None:
                     await self._send(client, session.send_resource_updated(uri))
-        listed = changes.reset or any(
-            ref.record_type in ("requirement", "view") or not revision.loadable
-            for revision in changes.revisions
-            for ref in (*revision.added, *revision.removed)
-        )
-        if listed:
+        listed = {r.uri for r in await self.work(self._listing)}
+        changed = self._listed is not None and listed != self._listed
+        self._listed = listed
+        if changed:
             await self.bus.publish(ResourcesListChanged())
             for client, session in list(self._clients.items()):
                 await self._send(client, session.send_resource_list_changed())
@@ -250,7 +220,7 @@ class PernoctaServer:
     async def _content(self, uri: str) -> str | None:
         """A resource's text, or None when it can't be read (gone, or no project)."""
         try:
-            return (await self.work(resources.read, self.session, uri)).text
+            return (await self.work(resources.read, self.session, uri, None, self.resources)).text
         except PernoctaError:
             return None
 
@@ -356,44 +326,38 @@ class PernoctaServer:
 
     # ---- resources
 
+    def _listing(self) -> list[registration.Listed]:
+        """Each resource with one URI, then those the templates name now. A template whose
+        listing fails (the project doesn't load) lists nothing."""
+        found = [registration.Listed(r.uri, r.name) for r in self.resources if not r.template]
+        for resource in self.resources:
+            if resource.listed is not None:
+                with suppress(PernoctaError):
+                    found += resource.listed(self.session)
+        return found
+
     async def _list_resources(
         self, ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None
     ) -> types.ListResourcesResult:
-        """The findings, every requirement and every view; records by their templates."""
+        """The resources registered with one URI, and those the templates list."""
         self._client(ctx)
-        found = [
-            types.Resource(
-                name="findings",
-                title="Findings",
-                uri="pernocta://findings",
-                description="Every finding, as `check` gives them",
-                mime_type="application/json",
-            )
-        ]
-        try:
-            requirements = await self.work(self.session.list, "requirement", "model", None, 10_000)
-            views = await self.work(self.session.list, "view", "model", None, 10_000)
-        except PernoctaError:
-            return types.ListResourcesResult(resources=found)
-        for item in requirements.items:
-            found.append(
+        by_uri = {r.uri: r for r in self.resources if not r.template}
+        listed = await self.work(self._listing)
+        return types.ListResourcesResult(
+            resources=[
                 types.Resource(
-                    name=item["id"],
-                    title=item.get("title"),
-                    uri=f"pernocta://requirement/{item['id']}",
-                    mime_type="text/markdown",
+                    name=item.name,
+                    title=item.title,
+                    uri=item.uri,
+                    description=by_uri[item.uri].description if item.uri in by_uri else None,
+                    mime_type=self._media_type(item.uri),
                 )
-            )
-        for item in views.items:
-            found.append(
-                types.Resource(
-                    name=item.get("name", item["id"]),
-                    uri=f"pernocta://view/{item['id']}",
-                    description="A view: what it draws",
-                    mime_type="application/json",
-                )
-            )
-        return types.ListResourcesResult(resources=found)
+                for item in listed
+            ]
+        )
+
+    def _media_type(self, uri: str) -> str | None:
+        return next((r.media_type for r in self.resources if r.values(uri) is not None), None)
 
     async def _list_resource_templates(
         self, ctx: ServerRequestContext[Any], params: types.PaginatedRequestParams | None
@@ -401,9 +365,13 @@ class PernoctaServer:
         return types.ListResourceTemplatesResult(
             resource_templates=[
                 types.ResourceTemplate(
-                    name=name, uri_template=uri, description=description, mime_type=mime
+                    name=r.name,
+                    uri_template=r.uri,
+                    description=r.description,
+                    mime_type=r.media_type,
                 )
-                for uri, name, description, mime in TEMPLATES
+                for r in self.resources
+                if r.template
             ]
         )
 
@@ -412,7 +380,7 @@ class PernoctaServer:
     ) -> types.ReadResourceResult:
         self._client(ctx)
         try:
-            found = await self.work(resources.read, self.session, params.uri)
+            found = await self.work(resources.read, self.session, params.uri, None, self.resources)
         except PernoctaError as error:
             raise MCPError(types.INVALID_PARAMS, _error_text(error), error.to_json()) from error
         return types.ReadResourceResult(
