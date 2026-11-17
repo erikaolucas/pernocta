@@ -39,6 +39,7 @@ Wherever a command takes a record, any of these name it:
 | Requirement ID | `R-EY9YGQ5V` | A requirement (record-format §7) |
 | Registry name | `kind:c4.component`, `type:custom.event`, `domain:python` | A kind, type or domain, from the project, a pack or the core (api.md §4.14) |
 | View name | `view:root`, `view:quakelog` | A view, by its name (api.md §4.15) |
+| At a revision | `quakelog.sync@HEAD~1`, `E-4V92381F@main` | Any of the above as it was at a git revision, for `show` only (api.md §3) |
 
 A path is resolved to an ID before anything else happens. A reference that names nothing is a usage error (exit 2) that
 says what was looked for.
@@ -128,9 +129,12 @@ JSON: the result of `check` ([api.md §4.2](api.md#42-check)).
 
 Findings are in the order `load_project` gives them: by file, line and code.
 
-### 5.3 `pernocta show <ref> [--depth <n>] [--format text|json]`
+### 5.3 `pernocta show <ref>[@<rev>] [--depth <n>] [--format text|json]`
 
-One record, with its neighbourhood and its findings.
+One record, with its neighbourhood and its findings. With `@<rev>`, as it was at a git
+revision: the first line names the revision and its commit (`element quakelog.sync
+(E-4V92381F) at HEAD~1 (3f2a…)`), and a revision that names no commit, or where the project
+doesn't load, exits 2.
 
 | Record | Shown with it |
 |---|---|

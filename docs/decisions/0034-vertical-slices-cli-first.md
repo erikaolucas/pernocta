@@ -583,3 +583,29 @@ belong to, which settles the divergence from §4 recorded in the fourth part.
 **Step 4, eighth part (2026-11-17):** `CheckResult` moved into `check`, with its `Stats` and
 both schemas, which the slice now registers. Its last reason to be the core's was the
 findings resource, which `check` now registers itself.
+
+**Step 5, first part (2026-11-17):** the project at a git revision.
+
+- **Versions first:** ADR 0035 made every file say its format version, so a revision whose
+  files are of another version is reported as one that doesn't load, not misread.
+- **A git commit is a second source behind `files.py`,** as ADR 0029 §1 planned.
+  `pernocta.gittree.Tree` lists the commit once (`git ls-tree`) and reads blobs through a
+  `git cat-file --batch` kept open while it is used. Within `files.from_tree(tree)`, every
+  read, existence check, listing and walk under the repository comes from the commit, so
+  the store, the code index and the checks load a revision with no change of their own.
+  - **Nothing is recorded** for a commit's files: a commit never changes.
+  - **The packs directory and the grammar cache stay on disk,** even inside the
+    repository, as ADR 0029 §1 says.
+  - **git's ignore rules don't apply** in a commit, which holds only tracked files.
+  - **Symbolic links and submodules are left out:** neither can be followed in a commit.
+- **`Session.at(rev)`** gives a `Snapshot` (`rev`, `commit`, `project`), and keeps the last
+  8 commits it loaded. Memos are keyed by content, so a revision reuses what the working
+  tree parsed for every file that didn't change.
+- **`<ref>@<rev>` is the core's reference syntax,** read by `get` only: `show <ref>@<rev>`
+  and the MCP tool `get` gained it with no change to either interface but the parameter's
+  description. Any other operation refuses it. `GetResult` gained `revision`, and code
+  locations have no `uri` at a revision.
+- **The model gained `git_history`,** an external with the model files and code a commit
+  holds, read by `store` and `code`; `gittree.py` is bound to `store`.
+- **Not yet:** a revision without the project is an error. `diff` (5b) will treat it as an
+  empty project.

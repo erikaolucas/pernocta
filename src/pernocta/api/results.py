@@ -100,18 +100,27 @@ class GetResult(Result):
     record: Json  # the record's table as its file holds it
     neighbourhood: Json
     findings: tuple[Finding, ...]
+    revision: Json | None = None  # `rev` and `commit`, for a record at a git revision
 
     def body(self) -> Json:
+        at = {} if self.revision is None else {"revision": self.revision}
         return {
             "ref": self.ref.object(),
+            **at,
             "record": self.record,
             "neighbourhood": self.neighbourhood,
             "findings": [finding_json(f) for f in self.findings],
         }
 
+    def headline(self) -> str:
+        """The record, and the revision it was read at."""
+        if self.revision is None:
+            return self.ref.summary()
+        return f"{self.ref.summary()} at {self.revision['rev']} ({self.revision['commit'][:12]})"
+
     def summary(self) -> str:
         found = f"; {counted(counts(self.findings))}" if self.findings else ""
-        return f"{self.ref.summary()}{found}"
+        return f"{self.headline()}{found}"
 
 
 @dataclass(frozen=True)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from tests.support import commit_all
 from tests.support.cli import run
 
 
@@ -36,3 +37,18 @@ def test_a_kind(repo: Path) -> None:
     assert result.exit_code == 0, result.output
     assert result.stdout.startswith("kind c4.component")
     assert "refined_by:" in result.stdout
+
+
+def test_show_at_a_revision(repo: Path) -> None:
+    first = commit_all(repo, "first")
+    result = run(repo, "show", "quakelog.sync@HEAD")
+    assert result.exit_code == 0
+    assert result.stdout.splitlines()[0] == (
+        f"element quakelog.sync (E-4V92381F) at HEAD ({first[:12]})"
+    )
+    as_json = json.loads(
+        run(repo, "show", "quakelog.sync@main", "--format", "json", "--depth", "0").stdout
+    )
+    assert as_json["revision"] == {"rev": "main", "commit": first}
+    missing = run(repo, "show", "quakelog.sync@nothing")
+    assert missing.exit_code == 2 and "'nothing' names no commit" in missing.output

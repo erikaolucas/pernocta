@@ -43,9 +43,10 @@ class ProjectNotFound(PernoctaError):
 class ProjectLoadError(PernoctaError):
     type_name = "ProjectLoadError"
 
-    def __init__(self, problems: Sequence[Problem]) -> None:
+    def __init__(self, problems: Sequence[Problem], rev: str | None = None) -> None:
         count = len(problems)
-        super().__init__(f"the project can't be loaded: {count} problem{'s' * (count != 1)}")
+        at = "" if rev is None else f" at {rev}"
+        super().__init__(f"the project can't be loaded{at}: {count} problem{'s' * (count != 1)}")
         self.problems = tuple(problems)
 
     def details(self) -> dict[str, Any]:

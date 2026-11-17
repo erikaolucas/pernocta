@@ -328,6 +328,18 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 
 [[port]]
+id = "P-EJ502CP8"
+element = "E-ENC9B167"
+name = "model_files"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.model_files" }
+description = "Model, template and requirement files and pernocta.toml, as a commit holds them."
+affected_by.data = [
+  "unmodelled",
+]
+
+[[port]]
 id = "P-ESPQENR2"
 element = "E-VYXPTMAK"
 name = "requires"
@@ -418,6 +430,18 @@ affected_by.data = [
 ]
 affected_by.trigger = [
   "P-2CESX9AY",
+]
+
+[[port]]
+id = "P-HRG9TG41"
+element = "E-ENC9B167"
+name = "sources"
+direction = "produces"
+kinds = { exact = ["data"] }
+type = { exact = "custom.source" }
+description = "The code bindings name, as a commit holds it."
+affected_by.data = [
+  "unmodelled",
 ]
 
 [[port]]

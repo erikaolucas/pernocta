@@ -15,6 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from pernocta import files
 from pernocta.api import names, viewing
 from pernocta.api.errors import UnknownReference, UsageError
 from pernocta.api.results import GetResult, Json, ListResult, Ref
@@ -63,8 +64,24 @@ class Space:
 # ---- references (api.md §3)
 
 
+def split_revision(ref: str) -> tuple[str, str | None]:
+    """`<ref>@<rev>`: the reference, and the git revision it is read at, if any. A
+    reference never holds `@`, and a revision may (`HEAD@{1}`), so the first one splits."""
+    base, at, rev = ref.strip().partition("@")
+    if not at:
+        return ref, None
+    if not base or not rev:
+        raise UsageError(f"{ref!r}: a reference at a revision is `<ref>@<rev>`")
+    return base, rev
+
+
 def resolve(project: ProjectResult, ref: str) -> Ref:
     text = ref.strip()
+    if "@" in text:
+        raise UsageError(
+            f"{ref!r} names a record at a git revision: only reading one record (`show`, "
+            "`get`) takes `@<rev>`"
+        )
     model = project.project.model
     # `kind:`, `type:` and `domain:` come first: a port of a top-level element named
     # `kind`, `type` or `domain` is referred to by its ID (api.md §3).
@@ -375,19 +392,24 @@ def _images(project: ProjectResult, ref: Ref) -> list[Json]:
 
 def code_locations(project: ProjectResult, binding: str) -> Json:
     """Where a binding's code is (api.md §4.3): `path:` globs resolve to files, symbols
-    to the definitions their pack finds, each with its range and its name's range."""
+    to the definitions their pack finds, each with its range and its name's range. At a git
+    revision a file has no URI: what is on disk isn't what the commit holds."""
     scheme, _, value = binding.partition(":")
     root = project.project.config.root
+
+    def file_uri(file: str) -> str | None:
+        return None if files.committed(root) else (root / file).resolve().as_uri()
+
     locations: list[Json] = []
     answer: str | None = None
     if scheme == "path":
-        files = matching_files(root, value)
-        answer = "yes" if files else "no"
-        for file in files:
+        matched = matching_files(root, value)
+        answer = "yes" if matched else "no"
+        for file in matched:
             locations.append(
                 {
                     "file": file,
-                    "uri": (root / file).resolve().as_uri(),
+                    "uri": file_uri(file),
                     "range": None,
                     "name_range": None,
                 }
@@ -398,7 +420,7 @@ def code_locations(project: ProjectResult, binding: str) -> Json:
             locations.append(
                 {
                     "file": d.file,
-                    "uri": (root / d.file).resolve().as_uri(),
+                    "uri": file_uri(d.file),
                     "range": _range_json(d.range),
                     "name_range": _range_json(d.name_range),
                     "kind": d.kind,

@@ -12,7 +12,7 @@ from pernocta.text import FindingLine, entry, shown
 
 def get_lines(result: GetResult, finding: FindingLine) -> list[str]:
     """A record (its summary first), its fields, its neighbourhood and its findings."""
-    lines = [result.ref.summary()]
+    lines = [result.headline()]
     lines += [
         f"  {key} = {json.dumps(value, ensure_ascii=False)}" for key, value in result.record.items()
     ]

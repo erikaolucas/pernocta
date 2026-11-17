@@ -639,3 +639,21 @@ Each entry records:
     the command line's `element edit` instead, the same operation. A server that reports
     "this project's format is newer than mine" would say what to do; today it says the
     file is wrong.
+
+## 2026-11-17: the project at a git revision (ADR 0034, step 5)
+
+- **Done:** `pernocta.gittree` and `files.from_tree`; `Session.at(rev)`; `<ref>@<rev>` for
+  `get`, so `pernocta show quakelog.sync@HEAD~1` and the MCP `get` tool read a record as it
+  was. 10 new tests, among them one with the packs directory inside the repository.
+- **Records:** 257: `git_history`, its two ports and two connections.
+- **Found on the way:**
+  - **The files layer paid off:** every read of a load already went through `files.py`,
+    so the git source changed no loader, check or index. Only `ignored()`, which asks git
+    about the working tree, needed to know.
+  - **Reading a record is not only loading:** `get` resolves `path:` bindings by walking
+    the directory, so the commit has to stay the source while the read runs, not only
+    while the project loads. `Session.at` is a context manager for that reason.
+  - **A local variable named `files`** shadowed the module inside the new closure in
+    `code_locations`; ruff's unused-import warning caught it.
+  - **The running MCP server held the old code** again, so the model was changed through
+    the command line. A server that notices its own code changed would remove this step.

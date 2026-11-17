@@ -95,7 +95,10 @@ def matching_files(root: Path, glob: str) -> list[str]:
 def ignored(root: Path) -> frozenset[str]:
     """What git ignores under `root` and doesn't track: files, and directories ending in
     `/`, relative to `root`. Nothing outside a git work tree, without git, or when `root`
-    itself is ignored, since then git can't say what the project's own files are."""
+    itself is ignored, since then git can't say what the project's own files are. Nothing
+    in a commit, which holds only tracked files."""
+    if files.committed(root):
+        return frozenset()
     return files.value(f"ignored:{root}", partial(_git_ignored, root))
 
 

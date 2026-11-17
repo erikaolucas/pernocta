@@ -57,6 +57,16 @@ print(result.to_json())
   session; the CLI opens one per command.
 - A session is not thread-safe; a frontend that serves calls concurrently uses one per
   worker, or runs all of a session's work on one thread.
+- **`Session.at(rev)`** is a context manager giving a `Snapshot`: the project as it was at a
+  git revision (a ref, a SHA, `HEAD~1`), with the `rev` asked for, the full `commit` SHA, and
+  the loaded `project` (ADR 0029 §1). The project's files and code are read from the
+  commit, through `git ls-tree` and `git cat-file --batch`; the packs directory and the
+  grammar cache are read from disk, as for the working tree. Within it, whatever reads
+  files under the repository reads the commit's. Symbolic links and submodules are left
+  out. A session keeps the last 8 commits it loaded. `rev` naming no commit raises
+  `UsageError`; a project that doesn't load there, including one that isn't in the commit
+  or whose files are of another format version (ADR 0035), raises `ProjectLoadError`
+  naming the revision.
 
 ## 3. References
 
@@ -66,6 +76,11 @@ Crockford aliases; an `R-` ID names a requirement), a registry name with its sor
 (`view:root`), an element path (`quakelog.sync`), a port path (`quakelog.sync:fetch`),
 or a template record reference (`custom:E-6Q2CA7KX`), as [cli.md §2](cli.md#2-references)
 lists. A `T-` ID names an instance (ADR 0026).
+
+**`<ref>@<rev>`** names a record as it was at a git revision (ADR 0034 §2): `get` reads it
+from `Session.at(rev)`. A reference holds no `@` and a revision may (`HEAD@{1}`), so the
+first `@` splits them. Only reading one record (`get`, `show`) takes one; any other
+operation given one raises `UsageError`.
 
 **`Session.resolve(ref) → Ref`** resolves one, without loading more than it needs:
 
@@ -212,6 +227,11 @@ level deeper (an element's descendants, each with its own `children`).
 
 - **`record`** is the record's table as its file holds it, read as JSON: the shape the
   JSON Schemas in [`schemas/`](schemas/) describe. Absent fields are left out.
+- **`revision`**, for `<ref>@<rev>` only: `{"rev": "HEAD~1", "commit": "<full SHA>"}`. The
+  record, neighbourhood, findings and code locations are the commit's; a code location's
+  `uri` is `null`, since the file on disk may not be what the commit holds (read it with
+  `git show <commit>:<file>`). Resource URIs in the neighbourhood name the working tree's
+  records.
 - **`neighbourhood`** has the lists that apply to the record's type, as
   [cli.md §5.3](cli.md#53-pernocta-show) tabulates; each entry is built around reference
   objects (`{}` above stands for one). A port's entry for an output adds

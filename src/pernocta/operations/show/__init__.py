@@ -55,7 +55,11 @@ OPERATIONS = (
         params=(
             operations.Param(
                 "ref",
-                {**schemas.STRING, "description": operations.REFERENCE},
+                {
+                    **schemas.STRING,
+                    "description": f"{operations.REFERENCE} Add `@<rev>`, a git revision "
+                    "(`HEAD~1`, a branch, a SHA), for the record as it was there.",
+                },
                 operations.text,
                 required=True,
                 positional=True,
@@ -78,7 +82,8 @@ OPERATIONS = (
         lines=_get_lines,
         terminal=operations.Terminal(
             ("show",),
-            "Show one record (an ID, path or template reference) and its neighbourhood.",
+            "Show one record (an ID, path or template reference) and its neighbourhood; "
+            "`<ref>@<rev>` shows it as it was at a git revision.",
             headline=True,
         ),
         agent=operations.Agent(

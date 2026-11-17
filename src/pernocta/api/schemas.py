@@ -120,8 +120,10 @@ DEFS: dict[str, Schema] = {
         path=_nullable(STRING),
     ),
     # ---- results
-    "GetResult": _result(
+    "Revision": _object("Revision", rev=STRING, commit=STRING),
+    "GetResult": _object(
         "GetResult",
+        optional={"api": _ref("ApiVersion"), "revision": _ref("Revision")},
         ref=_ref("RefObject"),
         record=OBJECT,
         neighbourhood=OBJECT,

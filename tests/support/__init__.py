@@ -3,7 +3,9 @@ the core rather than through the `packs` slice (ADR 0034 §8)."""
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 from pathlib import Path
 
 from pernocta import api, format_version
@@ -38,6 +40,31 @@ def example_session(root: Path) -> api.Session:
     session = api.open_project(root, PACKS)
     locked(session)
     return session
+
+
+def git(root: Path, *args: str) -> str:
+    """git in `root`, with a fixed identity and none of the user's configuration."""
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "tester",
+        "GIT_AUTHOR_EMAIL": "tester@example.com",
+        "GIT_COMMITTER_NAME": "tester",
+        "GIT_COMMITTER_EMAIL": "tester@example.com",
+    }
+    done = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, check=True)
+    return done.stdout.decode("utf-8").strip()
+
+
+def commit_all(root: Path, message: str) -> str:
+    """Commit everything in `root`, making it a repository first if it isn't one; returns
+    the commit's SHA."""
+    if not (root / ".git").exists():
+        git(root, "init", "--quiet", "--initial-branch=main")
+    git(root, "add", "--all")
+    git(root, "commit", "--quiet", "--message", message)
+    return git(root, "rev-parse", "HEAD")
 
 
 # Packages of operation slices for tests of registration and of the interfaces, as the real

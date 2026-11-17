@@ -10,6 +10,9 @@ reads, and nothing is kept.
 A file whose modification time is within `RACY_SECONDS` of when it was read is compared
 by content when it is checked again, since a change within one tick of the clock leaves
 its size and time alone: git's "racily clean" rule.
+
+Within `from_tree`, files under a git commit's root are read from the commit instead
+(`pernocta.gittree`, ADR 0029 §1), and nothing is recorded for them: a commit never changes.
 """
 
 from __future__ import annotations
@@ -23,6 +26,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
+
+from pernocta.gittree import Tree
 
 RACY_SECONDS = 2.0
 
@@ -180,10 +185,40 @@ def _recording() -> Recording | None:
     return None if active is None else active.recording
 
 
+# ---- a git commit's files (ADR 0029 §1)
+
+_tree: ContextVar[Tree | None] = ContextVar("pernocta_files_tree", default=None)
+
+
+@contextmanager
+def from_tree(tree: Tree) -> Generator[None]:
+    """Within it, paths under `tree.root` are read from its commit."""
+    token = _tree.set(tree)
+    try:
+        yield
+    finally:
+        _tree.reset(token)
+
+
+def _in_tree(path: Path) -> tuple[Tree, str] | None:
+    tree = _tree.get()
+    if tree is None or (relative := tree.relative(path)) is None:
+        return None
+    return tree, relative
+
+
+def committed(path: Path) -> bool:
+    """Whether `path` is read from a git commit, not from disk."""
+    return _in_tree(path) is not None
+
+
 # ---- reading
 
 
 def read_bytes(path: Path) -> bytes:
+    if (found := _in_tree(path)) is not None:
+        tree, relative = found
+        return tree.read(relative)
     recording = _recording()
     if recording is None:
         return path.read_bytes()
@@ -216,6 +251,9 @@ def exists(path: Path) -> bool:
 
 
 def _kind_of(path: Path) -> Kind:
+    if (found := _in_tree(path)) is not None:
+        tree, relative = found
+        return tree.kind(relative)
     kind = _kind(path)
     recording = _recording()
     if recording is not None:
@@ -225,6 +263,9 @@ def _kind_of(path: Path) -> Kind:
 
 def iterdir(path: Path) -> list[Path]:
     """The entries of a directory, sorted by name; none if it isn't one."""
+    if (found := _in_tree(path)) is not None:
+        tree, relative = found
+        return [path / name for name in tree.listing(relative) or ()]
     names = _listing(path)
     recording = _recording()
     if recording is not None:
@@ -235,6 +276,9 @@ def iterdir(path: Path) -> list[Path]:
 def walk(root: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
     """Like `os.walk`, sorted and without following links, with each listing recorded.
     Callers may prune the directory list in place, as with `os.walk`."""
+    if (found := _in_tree(root)) is not None:
+        yield from _walk_tree(root, *found)
+        return
     for directory, subdirectories, names in os.walk(root):
         here = Path(directory)
         subdirectories.sort()
@@ -243,6 +287,22 @@ def walk(root: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
         if recording is not None:
             recording.listings[here] = tuple(sorted([*subdirectories, *names]))
         yield here, subdirectories, names
+
+
+def _walk_tree(
+    root: Path, tree: Tree, relative: str
+) -> Iterator[tuple[Path, list[str], list[str]]]:
+    if tree.kind(relative) != "dir":
+        return
+    pending = [(root, relative)]
+    while pending:
+        here, at = pending.pop(0)
+        entries = tree.listing(at) or ()
+        prefix = f"{at}/" if at else ""
+        subdirectories = [n for n in entries if tree.kind(prefix + n) == "dir"]
+        names = [n for n in entries if tree.kind(prefix + n) == "file"]
+        yield here, subdirectories, names
+        pending[:0] = [(here / d, prefix + d) for d in subdirectories]  # top-down, depth first
 
 
 def value[T](key: str, getter: Callable[[], T]) -> T:

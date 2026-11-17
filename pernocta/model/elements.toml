@@ -245,9 +245,10 @@ phases = [
 binds = [
   "path:src/pernocta/files.py",
   "path:src/pernocta/format_version.py",
+  "path:src/pernocta/gittree.py",
   "path:src/pernocta/store/**/*.py",
 ]
-description = "Reads and writes model, template and pack files in canonical TOML with minimal diffs, holds the format version every file names (ADR 0035), and keeps the session's file cache."
+description = "Reads and writes model, template and pack files in canonical TOML with minimal diffs, from the working tree or a git commit; holds the format version every file names (ADR 0035), and keeps the session's file cache."
 attrs.technology = "Python package"
 
 [[element]]
@@ -314,6 +315,14 @@ phases = [
 ]
 description = "The library both entry points run: the core API and everything below it. Deterministic: no LLM calls."
 attrs.technology = "Python package"
+
+[[element]]
+id = "E-ENC9B167"
+kinds = { exact = ["custom.container"] }
+name = "git_history"
+description = "The modelled repository's commits, read through git: the model and its code as they were at a revision (ADR 0029 §1)."
+attrs.external = true
+attrs.technology = "git objects, read with ls-tree and cat-file"
 
 [[element]]
 id = "E-EQW4W2C8"

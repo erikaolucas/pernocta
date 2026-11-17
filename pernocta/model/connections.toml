@@ -117,6 +117,14 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
+id = "C-4M0AC2BF"
+from = "P-EJ502CP8"
+to = "P-Z4E0VP03"
+kinds = { exact = ["data"] }
+type = { exact = "custom.model_files" }
+phase = "run"
+
+[[connection]]
 id = "C-5H9YF3V9"
 from = "P-WPFGPQD0"
 to = "P-N2BSVX7K"
@@ -243,6 +251,14 @@ to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-9DRBYWFV"
+from = "P-HRG9TG41"
+to = "P-GENGRV51"
+kinds = { exact = ["data"] }
+type = { exact = "custom.source" }
+phase = "run"
 
 [[connection]]
 id = "C-9KZV6CDQ"

@@ -3,34 +3,39 @@
 A session is what operations run on. It keeps the project it loaded and its revisions
 (api.md §4.13), watches its files, and reads records through `pernocta.api.reading`. What
 an operation does with the project is the operation's, in its slice (ADR 0034 §3).
+
+It also loads the project as it was at a git revision (`at`), from the commit's files
+(ADR 0029 §1), and keeps the last few it loaded: a commit never changes.
 """
 
 from __future__ import annotations
 
 import contextlib
 import threading
-from collections.abc import Iterator
-from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from collections import OrderedDict
+from collections.abc import Generator, Iterator
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
 import watchfiles
 
-from pernocta import files, format_version
+from pernocta import files, format_version, gittree
 from pernocta.api import reading, revisions
 from pernocta.api.errors import AlreadyExists, ProjectLoadError, ProjectNotFound, UsageError
 from pernocta.api.results import (
     ChangesResult,
     GetResult,
     InitResult,
+    Json,
     ListResult,
     Ref,
     RevisionResult,
 )
 from pernocta.code import grammars
 from pernocta.model.names import is_snake_name
-from pernocta.problems import Finding
+from pernocta.problems import Finding, Location, Problem
 from pernocta.project import ProjectResult, load_project
 from pernocta.registry.directory import default_packs_dir
 from pernocta.registry.lock import write_lock
@@ -40,6 +45,7 @@ from pernocta.vocabulary import PROJECT
 PERNOCTA_DIR = "pernocta"
 CONFIG = "pernocta.toml"
 MODEL = "model"
+SNAPSHOTS = 8  # projects at git revisions a session keeps
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,18 @@ class Actor:
             raise UsageError(f"an actor is a person or an agent, not {self.kind!r}")
         if not self.name:
             raise UsageError("an actor has a name")
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """The project as it was at a git revision (ADR 0029 §1)."""
+
+    rev: str  # as it was asked for
+    commit: str  # the full SHA it names
+    project: ProjectResult
+
+    def revision(self) -> Json:
+        return {"rev": self.rev, "commit": self.commit}
 
 
 def open_project(start: Path | None = None, packs_dir: Path | None = None) -> Session:
@@ -100,6 +118,7 @@ class Session:
         self.packs_dir = packs_dir or default_packs_dir()
         self._cache = files.Cache()
         self._revisions = revisions.Revisions()
+        self._snapshots: OrderedDict[str, tuple[gittree.Tree, ProjectResult]] = OrderedDict()
 
     # ---- loading
 
@@ -122,6 +141,50 @@ class Session:
         """Loads of files as they would be (a write's check) share the session's memos,
         but say nothing about the files on disk, so they aren't recorded."""
         return self._cache.loading(record=False)
+
+    # ---- git revisions (ADR 0029 §1)
+
+    @contextmanager
+    def at(self, rev: str) -> Generator[Snapshot]:
+        """The project as it was at the git revision `rev` (a ref, a SHA, `HEAD~1`).
+        Within it, files under the repository are read from that commit, so what is read
+        from the project's code there is the commit's too. Raises `UsageError` if `rev`
+        names no commit, and `ProjectLoadError` if the project didn't load there."""
+        tree, project = self._snapshot(rev)
+        try:
+            with files.from_tree(tree):
+                yield Snapshot(rev, tree.commit, project)
+        finally:
+            tree.close()
+
+    def _snapshot(self, rev: str) -> tuple[gittree.Tree, ProjectResult]:
+        try:
+            root = gittree.toplevel(self.dir)
+            commit = gittree.commit_of(root, rev)
+        except gittree.GitError as error:
+            raise UsageError(f"can't read the project at {rev!r}: {error}") from error
+        if commit in self._snapshots:
+            self._snapshots.move_to_end(commit)
+            return self._snapshots[commit]
+        outside = [self.packs_dir]
+        if isinstance(source := grammars.current(), grammars.LanguagePack):
+            outside.append(source.cache_dir)
+        tree = gittree.Tree(root, commit, outside)
+        try:
+            with self._cache.loading(record=False), files.from_tree(tree):
+                if not files.is_file(self.dir / CONFIG):
+                    where = Location(file=self.dir.relative_to(root))
+                    message = f"the project isn't in commit {commit[:12]}"
+                    raise ProjectLoadError([Problem(where, message)], rev)
+                project = load_project(self.dir, self.packs_dir)
+        except LoadError as error:
+            raise ProjectLoadError(error.problems, rev) from error
+        finally:
+            tree.close()
+        self._snapshots[commit] = (tree, project)
+        if len(self._snapshots) > SNAPSHOTS:
+            self._snapshots.popitem(last=False)
+        return tree, project
 
     # ---- revisions (api.md §4.13)
 
@@ -193,8 +256,13 @@ class Session:
         return Ref(resolved.id, resolved.record_type, resolved.context, resolved.path, ref)
 
     def get(self, ref: str, depth: int = 1) -> GetResult:
-        """One record and its neighbourhood (`reading.get`)."""
-        return reading.get(self.load(), ref, depth)
+        """One record and its neighbourhood (`reading.get`); `<ref>@<rev>`, as it was at a
+        git revision."""
+        base, rev = reading.split_revision(ref)
+        if rev is None:
+            return reading.get(self.load(), ref, depth)
+        with self.at(rev) as snapshot:
+            return replace(reading.get(snapshot.project, base, depth), revision=snapshot.revision())
 
     def list(
         self,
@@ -208,4 +276,4 @@ class Session:
         return reading.list_records(self.load(), record_type, context, cursor, limit, query)
 
 
-__all__ = ["PROJECT", "Actor", "Finding", "Session", "init", "open_project"]
+__all__ = ["PROJECT", "Actor", "Finding", "Session", "Snapshot", "init", "open_project"]

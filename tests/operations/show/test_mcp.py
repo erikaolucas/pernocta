@@ -11,7 +11,7 @@ from mcp.client import Client
 from pernocta import api, text
 from pernocta.mcpserver.tools import TOOLS_BY_NAME
 from pernocta.operations.show import text as show_text
-from tests.support import PACKS
+from tests.support import PACKS, commit_all
 from tests.support.mcp import call, run, server, tool_text
 
 
@@ -30,6 +30,11 @@ def test_get_gives_json_and_the_cli_text(repo: Path) -> None:
             assert tool_text(result).startswith("element quakelog.sync (E-4V92381F)")
             alone = await call(client, "get", {"ref": "T-5WQX2E9N", "depth": 0})
             assert alone.structured_content["neighbourhood"] == {}
+            first = commit_all(repo, "first")
+            then = await call(client, "get", {"ref": "quakelog.sync@HEAD"})
+            jsonschema.validate(then.structured_content, TOOLS_BY_NAME["get"].output_schema())
+            assert then.structured_content["revision"] == {"rev": "HEAD", "commit": first}
+            assert tool_text(then).startswith("element quakelog.sync (E-4V92381F) at HEAD (")
 
     run(test)
 
