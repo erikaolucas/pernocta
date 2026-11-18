@@ -710,3 +710,13 @@ findings resource, which `check` now registers itself.
 
 **Step 6, first part (2026-11-17):** import edges extracted, for Python and TypeScript (ADR
 0030 §1–§2, its "Added on implementation"). Lifting them to elements, D2 and D3 come next.
+
+**Step 6, second part (2026-11-17):** imports lifted to elements, with D2, D3 and D10 (ADR
+0030 §4–§5, amended the same day: `asserted` an attribute, D10 its own finding).
+
+- **On pernocta:** 27 D2, every one a slice importing the kernel, which §6 allows and the
+  model doesn't yet say; 2 D3, hand-lifted connections the code no longer has. No D10:
+  "slices never require slices" holds in the code too.
+- **Next:** declaring the slices' use of the kernel as intent, and removing the
+  hand-lifted connections (§6), which the project owner decides; then coupling over the
+  extracted graph (§7).

@@ -142,10 +142,21 @@ class CodeIndex:
     def target(self, domain: str, found: Import) -> str | None:
         """What an import names in the project: the first of its targets the domain's
         binding scheme resolves, as a symbol; None for something outside the project."""
+        named = self.named(domain, found)
+        return None if named is None else named[0]
+
+    def named(self, domain: str, found: Import) -> tuple[str, Definition] | None:
+        """What an import names in the project: the first of its targets the domain's
+        binding scheme resolves, with the first definition it resolves to; None for
+        something outside the project."""
         for symbol in found.targets:
             resolution = self.resolve(f"{domain}:{symbol}")
-            if resolution is not None and resolution.answer is Answer.YES:
-                return symbol
+            if (
+                resolution is not None
+                and resolution.answer is Answer.YES
+                and resolution.definitions
+            ):
+                return symbol, resolution.definitions[0]
         return None
 
     def resolve(self, binding: str) -> Resolution | None:

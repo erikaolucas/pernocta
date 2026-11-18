@@ -778,3 +778,25 @@ Each entry records:
   - **The MCP server held the old format** again after 0.18.0. The model was changed
     through the command line. A server that reloads its code, or at least says its format
     is older than the project's, keeps coming up.
+
+## 2026-11-17: lifting, D2, D3 and D10 (ADR 0034, step 6)
+
+- **Done:** ADR 0030 amended (`asserted` an attribute, D10 its own finding, project owner);
+  `pernocta.code.ownership` out of the binding check; `pernocta.code.lifting`; D2, D3 and
+  D10 in `pernocta.check.edges`; D10 in invariants' status. 12 new tests.
+- **Records:** 270: two hand-lifted connections removed, `text` → `check` and `core.api`
+  → `views`, which D3 found the code no longer has.
+- **Found on the way:**
+  - **The hand-lifted graph was nearly right:** of 86 `requires` edges, D3 found two
+    stale. Hand lifting goes stale within days; extraction doesn't.
+  - **27 D2, all one shape:** slices importing the kernel, which ADR 0034 §6 allows and the
+    model declares only as `requires` on `core.api`. One message per pair of elements
+    reads well; 27 of them say one thing. Whether intent is one connection between the
+    layers (operations → core, which covers every slice by the ancestor rule) or one per
+    slice is the project owner's call, and the first test of D2's noise (ADR 0031).
+  - **"Which graph" was the hard part of D10:** element-level paths over-report, since a
+    path may enter an element through one file and leave through another. Places
+    (element, file) and a file loaded whole gave the error/warning line import-linter
+    draws, without the core knowing Python.
+  - **Fast enough:** `check` on pernocta, 1,817 imports, takes about 1.6 s with them.
+  - **The MCP server held format 0.17.0** a third time; the model changed through `unlink`.

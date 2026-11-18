@@ -306,7 +306,11 @@ class _Builder:
         ]
 
     def _status(self, key: str) -> str:
-        found = [f for f in self.project.findings if f.code == "G10" and f.location.record == key]
+        found = [
+            f
+            for f in self.project.findings
+            if f.code in ("G10", "D10") and f.location.record == key  # the model, the code
+        ]
         if any(str(f.severity) == "error" for f in found):
             return "violated"
         return "possibly violated" if found else "holds"

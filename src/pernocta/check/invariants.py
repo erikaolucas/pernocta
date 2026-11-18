@@ -27,8 +27,9 @@ independent of one another; a cycle is `no_cycle`'s to report.
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
 from pernocta.model.model import Model
 from pernocta.model.names import selected_kind
@@ -38,6 +39,9 @@ from pernocta.registry import Registry
 from pernocta.sets.logic import Answer
 from pernocta.sets.names import NameSets
 from pernocta.store import LoadResult
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsRichComparison
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,47 @@ def invariant_findings(project: LoadResult, registry: Registry) -> list[Finding]
                 if not definite_only or finding.severity is Severity.ERROR:
                     findings.append(finding)
     return findings
+
+
+def in_graph(
+    kinds: NameSets, kind: str, must: frozenset[str], may: frozenset[str] | None
+) -> Answer:
+    """Whether a connection with these kinds is an edge of `kind`'s graph: YES when its
+    `must` kinds include `kind` or one refining it, UNKNOWN when only its `may` kinds can."""
+    if kinds.has(kinds.close(must), kind) is Answer.YES:
+        return Answer.YES
+    if may is None:
+        return Answer.UNKNOWN
+    possible = kinds.has(kinds.close(may), kind)
+    return Answer.NO if possible is Answer.NO else Answer.UNKNOWN
+
+
+def shortest_path[N: SupportsRichComparison](
+    starts: Sequence[N],
+    ends: Collection[N],
+    edges: Mapping[N, Iterable[N]],
+    blocked: Collection[N],
+) -> list[N] | None:
+    """A shortest path of at least one edge from a start to an end, avoiding blocked
+    nodes. A start may also be an end: then the path is a cycle."""
+    previous: dict[N, N | None] = dict.fromkeys(starts)
+    queue = deque(starts)
+    while queue:
+        current = queue.popleft()
+        for target in sorted(edges.get(current, ())):
+            if target in blocked:
+                continue
+            if target in ends:
+                path = [target, current]
+                node = previous[current]
+                while node is not None:
+                    path.append(node)
+                    node = previous[node]
+                return list(reversed(path))
+            if target not in previous:
+                previous[target] = current
+                queue.append(target)
+    return None
 
 
 def members(model: Model, refs: Iterable[str], element_kinds: NameSets) -> list[str]:
@@ -97,22 +142,13 @@ class _Checker:
             self.graphs[kind] = self._build(kind)
         return self.graphs[kind]
 
-    def _edge(self, kind: str, must: frozenset[str], may: frozenset[str] | None) -> Answer:
-        """Whether a connection with these kinds is an edge of `kind`'s graph."""
-        if self.domain.has(self.domain.close(must), kind) is Answer.YES:
-            return Answer.YES
-        if may is None:
-            return Answer.UNKNOWN
-        possible = self.domain.has(self.domain.close(may), kind)
-        return Answer.NO if possible is Answer.NO else Answer.UNKNOWN
-
     def _build(self, kind: str) -> _Graph:
         model = self.model
         edges: defaultdict[str, dict[str, bool]] = defaultdict(dict)
         for connection in model.connections.values():
             if connection.from_port not in model.ports or connection.to_port not in model.ports:
                 continue
-            answer = self._edge(kind, connection.kinds.must, connection.kinds.may)
+            answer = in_graph(self.domain, kind, connection.kinds.must, connection.kinds.may)
             if answer is not Answer.NO:
                 definite = answer is Answer.YES or edges[connection.from_port].get(
                     connection.to_port, False
@@ -208,7 +244,7 @@ class _Checker:
         definite = {s: {t: d for t, d in ts.items() if d} for s, ts in edges.items()}
         for graph, severity in ((definite, Severity.ERROR), (edges, Severity.WARNING)):
             for starts, ends in searches:
-                path = self._search(starts, ends, graph, blocked)
+                path = shortest_path(starts, ends, graph, blocked)
                 if path is not None:
                     return [self._finding(invariant, severity, path, where)]
         return []
@@ -230,7 +266,7 @@ class _Checker:
         definite = {s: {t: d for t, d in ts.items() if d} for s, ts in among.items()}
         for graph, severity in ((definite, Severity.ERROR), (among, Severity.WARNING)):
             for start in sorted(inside):
-                path = self._search([start], {start}, graph, blocked)
+                path = shortest_path([start], {start}, graph, blocked)
                 if path is not None:
                     return [self._finding(invariant, severity, path, where)]
         return []
@@ -244,34 +280,6 @@ class _Checker:
         else:
             message = f"may be violated along kind {invariant.kind!r}: {shown}"
         return Finding("G10", severity, message, where)
-
-    @staticmethod
-    def _search(
-        starts: list[str],
-        ends: set[str],
-        edges: dict[str, dict[str, bool]],
-        blocked: set[str],
-    ) -> list[str] | None:
-        """A shortest path of at least one edge from a start to an end, avoiding blocked
-        ports. A start may also be an end: then the path is a cycle."""
-        previous: dict[str, str | None] = {start: None for start in starts}
-        queue = deque(starts)
-        while queue:
-            current = queue.popleft()
-            for target in sorted(edges.get(current, {})):
-                if target in blocked:
-                    continue
-                if target in ends:
-                    path = [target, current]
-                    node = previous[current]
-                    while node is not None:
-                        path.append(node)
-                        node = previous[node]
-                    return list(reversed(path))
-                if target not in previous:
-                    previous[target] = current
-                    queue.append(target)
-        return None
 
     def _show(self, port: str) -> str:
         return self.model.port_path(port) or port

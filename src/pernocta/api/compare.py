@@ -560,14 +560,14 @@ def _invariants(
 
 
 def _statuses(project: ProjectResult | None) -> dict[str, str]:
-    """Each invariant of the model as G10 grades it: `violated`, `possibly violated`, or
-    `holds` when no path breaks it."""
+    """Each invariant of the model as G10, on the model, and D10, on the code, grade it:
+    `violated`, `possibly violated`, or `holds` when no path breaks it."""
     if project is None:
         return {}
     found = {key: "holds" for key in project.project.model.invariants}
     for finding in project.findings:
         record = finding.location.record
-        if finding.code != "G10" or record not in found:
+        if finding.code not in ("G10", "D10") or record not in found:
             continue
         if finding.severity is Severity.ERROR:
             found[record] = "violated"

@@ -17,12 +17,14 @@ from typing import Any
 
 from pernocta import files
 from pernocta.check.bindings import binding_findings
+from pernocta.check.edges import edge_findings
 from pernocta.check.invariants import invariant_findings
 from pernocta.check.kinds import kind_findings
 from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
 from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
+from pernocta.code.lifting import lift
 from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import GuardedBinding, GuardedEdges, load_code
@@ -98,7 +100,14 @@ def load_project(
         project.config.root, project.config.pack_config, packs, schemes, edges
     )
     findings.extend(index_findings)
-    findings.extend(binding_findings(project, pernocta_dir, index))
+    found, ownership = binding_findings(project, pernocta_dir, index)
+    findings.extend(found)
+    extracted = lift(index, ownership)
+    findings.extend(
+        edge_findings(
+            project, registry.registry, pernocta_dir, project.config.root, extracted, ownership
+        )
+    )
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
     return ProjectResult(project, tuple(packs), registry.registry, ordered, index)
 

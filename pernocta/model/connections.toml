@@ -735,15 +735,6 @@ type = { exact = "custom.operation" }
 phase = "run"
 
 [[connection]]
-id = "C-TYS2W4WC"
-from = "P-3KJMP92K"
-to = "P-2H6XASBX"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-description = "For `Stats`; every other name comes through `pernocta.api`."
-
-[[connection]]
 id = "C-VCJ2WFJH"
 from = "P-JMBN58XB"
 to = "P-DVZ0S0H8"
@@ -821,14 +812,6 @@ to = "P-9N4DAJR3"
 kinds = { exact = ["data"] }
 type = { exact = "custom.pack" }
 phase = "run"
-
-[[connection]]
-id = "C-YX05QCVM"
-from = "P-5FXSVY75"
-to = "P-JB46CRNH"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-Z4SGMMES"

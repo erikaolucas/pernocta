@@ -10,6 +10,8 @@ import edges, before SCIP); the core vocabulary (core-architecture step 3c) gain
 connection kind `requires`; [ADR 0004](0004-bindings.md) (a TypeScript binding form).
 **Amended:** 2026-11-13 (project owner): `requires` arrives first, and constructs like it
 are connection kinds (Added on implementation, below).
+**Amended:** 2026-11-17 (project owner): `asserted` is an attribute, and an import an
+invariant forbids is finding D10 (below).
 **Builds on:** [ADR 0014](0014-packs.md), [ADR 0015](0015-kinds-graphs-invariants.md),
 [ADR 0028](0028-mcp-server-first.md), [ADR 0029](0029-structural-diffs.md).
 
@@ -180,3 +182,59 @@ structure, remains phase 4.
   over the extracted graph (§5, ADR 0034 §7). The TypeScript fixture of §1 is still to be
   chosen; the pack's tests use a synthetic project. The `tree-sitter-typescript` grammar
   pernocta's tests load (0.23.2) doesn't parse TypeScript 5's `export type * from`.
+
+## Amended: `asserted` as an attribute, and D10 (2026-11-17, project owner)
+
+- **`asserted` is an attribute,** `attrs.asserted = true` on a connection, under whichever
+  kind declares it, as `external` is on elements ("attributes first"). It says the
+  dependency is declared on purpose although the code shows no import for it: code loaded
+  by path, plugins found through entry points, injected collaborators, classes named in
+  configuration, calls to another process. D3 skips a connection that has it. It is not a
+  field, and the format doesn't change for it.
+- **D10, a dependency the code has that an invariant forbids** (§5): `no_path` and
+  `no_cycle` over a kind that `requires` is, or refines, are checked on the extracted graph,
+  and a path there is D10, not G10. G10 stays the finding for the model's own graph. D10 is
+  drift, with its own fix, and is filtered and reported (SARIF) as a rule of its own; it
+  shows the path with the imports along it.
+  - **The graph is the imports alone.** Asserted connections aren't added to it: they are
+    in the model's graph already, where G10 checks them.
+  - **Grading:** a path of imports that chain file to file (each import written in the file
+    the one before it lands in, a file being loaded whole) is a fact: error. A path that
+    only connects once imports are grouped by element, entering an element through one
+    file and leaving through another, is a possible violation: warning. Info while an
+    element on the path is before `implementation` (ADR 0019).
+  - **Membership:** an element is covered when it, or an ancestor, is a member of the
+    invariant's `from`, `to` or `within`; paths through `unless_through` don't count. A
+    port stands for nothing in the extracted graph, since an import names no port.
+  - **Type-only imports** (`build`) are dependencies like the rest, as layering tools
+    usually treat them.
+- **D2 beside D10:** where one undeclared lifted edge alone completes a D10 path, D10
+  replaces its D2, whose fix, declaring the connection, would be wrong there. Undeclared
+  edges along longer paths keep their D2. ADR 0031's measurement says whether that is
+  enough.
+
+## Added on implementation: lifting, D2, D3 and D10 (2026-11-17, ADR 0034 step 6, second part)
+
+- **Ownership** (ADR 0004's rules) moved out of the binding check into
+  `pernocta.code.ownership`, so the binding check (D8) and lifting share one answer to
+  "who owns this code".
+- **Lifting** (`pernocta.code.lifting`): each import runs from a place to a place, an
+  element and a file, its source's owner and its target's. Imports of something outside
+  the project, and from or to code with no single owner, aren't lifted. Imports inside one
+  element are kept, since D10's paths run along them.
+- **D2 and D3** (`pernocta.check.edges`) as §4 says, with the gradings of record-format
+  §6. A connection covers a lifted edge between descendants of its elements, so a
+  connection between parents states the intent for everything inside them. A connection
+  that only may be `requires` makes D2 info. D3 has no finding where it can't be checked:
+  nothing the source owns has imports read (pack code outside the source roots, an
+  element with no code), or the target owns no code (an external system).
+- **D10** as amended above. The search is over places, with one extra place per element
+  that each of its places reaches and is reached from, possibly: that is the step through
+  an element from one file to another.
+- **An invariant's status** (`context_for_change`, `diff`'s invariants) counts D10 beside
+  G10: an invariant the code breaks is violated.
+- **On pernocta:** 27 D2 and 2 D3, no D10. The D2s are slices importing the kernel
+  (`store`, `model`, `check`, `problems`, …) where the model declares only their
+  `requires` on `core.api`, as ADR 0034 predicted. The D3s are two hand-lifted
+  connections the code no longer has: `text` to `check` (for `Stats`, gone since `text`
+  reads `pernocta.api`) and `core.api` to `views`.
