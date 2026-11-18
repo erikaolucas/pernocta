@@ -730,4 +730,24 @@ findings resource, which `check` now registers itself.
   (docs/TODO.md). 256 records; coupling over the declared graph fell from 26.9% to 20.2%,
   since one edge between parents now stands for many between their children, which is
   §7's open question of which elements count.
-- **Next:** coupling over the extracted graph (§7).
+
+**Step 6, done (2026-11-17):** §7's measures over both graphs, in `check --stats`,
+`status` and `diff`.
+
+- **Coupling of the imports:** propagation cost and cycles over the lifted edges
+  (`pernocta.metrics.extracted_coupling`), over the same nodes as the declared graph, so
+  the two compare. On pernocta: 25.4% over 109 edges, against 20.2% over 68 declared; the
+  same one cycle (`registry`, `store`, `code`, `requirements`).
+- **Edges between siblings,** by parent. The core doesn't know which parents are layers,
+  since `custom.layer` is pernocta's own kind, so every parent's are counted, the top level
+  too. On pernocta, in the imports: 51, all inside `pernocta.core`; none in the two layers,
+  so rule 1 holds in the code. The declared graph adds the one between the layers,
+  `operations` → `core`, whose parent is `pernocta`.
+- **Undeclared edges:** the D2 count, with the imports' coupling. On pernocta: 0.
+- **Scattering** waits, as this section says, until features are settled (§5).
+- **`status` and `diff`** report how a change moves each: a section `coupling of the
+  imports` beside `coupling`, with the edges between siblings and the undeclared edges
+  when they change. A lifted edge has no connection, so `EdgeChange.connection` may be
+  `null`.
+- **Not done:** the remaining hand-lifted connections, which wait for the project owner's
+  review (docs/TODO.md).

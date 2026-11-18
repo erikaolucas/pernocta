@@ -18,6 +18,8 @@ def check_lines(result: CheckResult, finding: FindingLine) -> list[str]:
         lines += ["", *stats_lines(result.stats)]
     if result.coupling is not None:
         lines += coupling_lines(result.coupling)
+    if result.extracted is not None:
+        lines += coupling_lines(result.extracted, "coupling of the imports")
     return lines
 
 
@@ -34,17 +36,31 @@ def stats_lines(stats: Stats) -> list[str]:
     ]
 
 
-def coupling_lines(coupling: Json) -> list[str]:
-    """Propagation cost and cycles along `requires` (ADR 0034 §7)."""
+def coupling_lines(coupling: Json, title: str = "coupling") -> list[str]:
+    """Propagation cost, cycles and edges between siblings along `requires`, and for the
+    imports the undeclared edges (ADR 0034 §7)."""
     cost = coupling["propagation_cost"]
     if cost is None:
-        return ["coupling: no elements"]
+        return [f"{title}: no elements"]
     elements = _number(coupling["elements"], "element")
     edges = _number(coupling["edges"], "requires edge")
     cycles = _number(len(coupling["cycles"]), "cycle")
-    lines = [f"coupling: propagation cost {cost:.1%} over {elements} and {edges}; {cycles}"]
-    lines += [f"  cycle: {', '.join(m['path'] or m['id'] for m in c)}" for c in coupling["cycles"]]
+    lines = [f"{title}: propagation cost {cost:.1%} over {elements} and {edges}; {cycles}"]
+    lines += [f"  cycle: {', '.join(_path(m) for m in c)}" for c in coupling["cycles"]]
+    siblings = coupling["siblings"]
+    total = sum(s["edges"] for s in siblings)
+    shown = ", ".join(
+        f"{'the top level' if s['parent'] is None else _path(s['parent'])} {s['edges']}"
+        for s in siblings
+    )
+    lines.append(f"  between siblings: {total}" + (f" ({shown})" if shown else ""))
+    if "undeclared" in coupling:
+        lines.append(f"  undeclared (D2): {coupling['undeclared']}")
     return lines
+
+
+def _path(ref: Json) -> str:
+    return ref["path"] or ref["id"]
 
 
 def _number(n: int, noun: str) -> str:

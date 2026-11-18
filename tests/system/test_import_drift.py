@@ -323,3 +323,36 @@ def test_an_invariant_over_another_kind_isnt_checked_on_the_code(project: api.Se
     domain, infra, _ = _layers(project)
     _no_path(project, domain, infra, kind="trigger")
     assert _found(project, "D10") == []
+
+
+# ---- measures (ADR 0034 §7)
+
+
+def test_coupling_of_the_imports(project: api.Session) -> None:
+    from pernocta.api import compare
+
+    domain, infra, _ = _layers(project)
+    result = project.load()
+    measured = compare.extracted_of(result)
+    assert measured is not None
+    found = compare.coupling_json(measured, result, extracted=True)
+    assert (found["elements"], found["edges"], found["undeclared"]) == (3, 3, 3)
+    assert [[r["id"] for r in c] for c in found["cycles"]] == [sorted((domain, infra))]
+    assert found["siblings"] == [{"parent": None, "edges": 3}]
+
+
+def test_a_comparison_reports_the_imports_coupling(project: api.Session) -> None:
+    from pernocta.api import compare
+    from pernocta.api.states import state
+
+    domain, infra, web = _layers(project)
+    before = state(project.load())
+    (project.dir.parent / "src/app/web/views.py").write_text("import app.infra.db\n")
+    after = state(project.load())
+    change = compare.compare(before, after).extracted
+    assert [(e.source.id, e.target.id, e.connection) for e in change.edges_added] == [
+        (web, infra, None)
+    ]
+    assert [(e.source.id, e.target.id) for e in change.edges_removed] == [(web, domain)]
+    assert change.before is not None and change.after is not None
+    assert (change.before["undeclared"], change.after["undeclared"]) == (3, 3)

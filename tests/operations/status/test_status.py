@@ -66,7 +66,8 @@ def test_what_changed(committed: tuple[api.Session, str]) -> None:
     assert sections[3] == "code changed:\n  store: src/app/store.py"
     assert sections[4] == "unmapped:\n  src/app/extra.py"
     assert sections[5] == (
-        "coupling:\n  propagation cost 50.0% → 75.0%\n  + store requires util: 1 pair more"
+        "coupling:\n  propagation cost 50.0% → 75.0%\n  edges between siblings 0 → 1\n"
+        "  + store requires util: 1 pair more"
     )
     assert sections[6].startswith("findings:\n  + src/app/extra.py:1: info D4 ")
     data = json.loads(_status(session, "--format", "json")[1])

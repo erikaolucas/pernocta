@@ -22,7 +22,8 @@ if TYPE_CHECKING:
 class CheckResult(Result):
     findings: tuple[Finding, ...]
     stats: Stats | None = None  # the whole project's, when asked for (ADR 0031 §2)
-    coupling: Json | None = None  # with the stats (ADR 0034 §7)
+    coupling: Json | None = None  # with the stats (ADR 0034 §7): the declared graph's
+    extracted: Json | None = None  # and the imports', when some were read
 
     def body(self) -> Json:
         found: Json = {
@@ -33,6 +34,8 @@ class CheckResult(Result):
             found["stats"] = stats_json(self.stats)
         if self.coupling is not None:
             found["coupling"] = self.coupling
+        if self.extracted is not None:
+            found["extracted"] = self.extracted
         return found
 
     def summary(self) -> str:
@@ -70,7 +73,9 @@ def check(
     findings = project.findings
     sizes = model_stats(project.project, project.code, findings) if stats else None
     measured = compare.coupling_of(project) if stats else None
-    coupling = None if measured is None else compare.coupling_json(measured, project.project.model)
+    coupling = None if measured is None else compare.coupling_json(measured, project)
+    lifted = compare.extracted_of(project) if stats else None
+    extracted = None if lifted is None else compare.coupling_json(lifted, project, extracted=True)
     wanted, unwanted = set(select), set(ignore)
     if wanted:
         findings = tuple(f for f in findings if f.code in wanted)
@@ -82,4 +87,4 @@ def check(
         for ref in scoped:
             records |= reading.scope(project, reading.resolve(project, ref))
         findings = tuple(f for f in findings if f.location.record in records)
-    return CheckResult(findings, sizes, coupling)
+    return CheckResult(findings, sizes, coupling, extracted)

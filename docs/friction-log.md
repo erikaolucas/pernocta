@@ -810,3 +810,20 @@ Each entry records:
     records and no warnings. Declared coupling fell from 26.9% to 20.2%: the metric counts
     the parents' edge, not the children it stands for. Layer-level intent and coupling
     over the declared graph disagree; the extracted graph won't.
+
+## 2026-11-17: measures of interconnectedness (ADR 0034, step 6 done)
+
+- **Done:** coupling over the lifted imports; edges between siblings, by parent, over both
+  graphs; the D2 count; all three in `check --stats`, `status` and `diff`. 4 new tests.
+- **Records:** 256, unchanged.
+- **Found on the way:**
+  - **The two graphs now disagree in numbers, as they should:** 20.2% declared against
+    25.4% extracted. The difference is the layer connection, one declared edge for 41
+    lifted ones; the extracted figure is the one to watch.
+  - **"Sibling slices" needed a word the core doesn't have:** a layer is pernocta's own
+    kind. Counting every parent's sibling edges answered the question without new
+    semantics: the layers show none, the core shows its 51. If a project wants only its
+    layers' counted, that is the friction-log entry that would ask for a core notion of
+    layer.
+  - **Top-level elements are siblings** of one another, so a test project of two
+    top-level elements reports one sibling edge. Correct, and a little surprising.

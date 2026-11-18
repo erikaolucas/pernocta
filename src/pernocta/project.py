@@ -24,7 +24,7 @@ from pernocta.check.requirements import requirement_findings
 from pernocta.check.templates import template_findings
 from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
-from pernocta.code.lifting import lift
+from pernocta.code.lifting import Extracted, lift
 from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry import Registry, assemble
 from pernocta.registry.code import GuardedBinding, GuardedEdges, load_code
@@ -46,6 +46,7 @@ class ProjectResult:
     registry: Registry
     findings: tuple[Finding, ...]
     code: CodeIndex | None = None  # what the packs' binding and edge schemes find (ADR 0020, 0030)
+    extracted: Extracted | None = None  # the imports, lifted to elements (ADR 0030 §4)
 
 
 def load_project(
@@ -109,7 +110,7 @@ def load_project(
         )
     )
     ordered = tuple(sorted(dict.fromkeys(findings), key=finding_order))
-    return ProjectResult(project, tuple(packs), registry.registry, ordered, index)
+    return ProjectResult(project, tuple(packs), registry.registry, ordered, index, extracted)
 
 
 def _grammar_state() -> tuple[int, frozenset[str]]:

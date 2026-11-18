@@ -47,11 +47,12 @@ written as `format` in every file and read exactly, the core API `0.1.0` and the
 revision, `Session.at` and `show <ref>@<rev>`; two states compared, all of ADR 0029 §2's
 parts, `pernocta.api.compare` and `Session.state`, and coupling, `pernocta.metrics`, in
 `check --stats`; `pernocta status`; `pernocta diff` and the MCP tool `diff`; `pernocta log`; Markdown and LikeC4 diffs to
-come); step 6 begun: import edges extracted for Python and the new TypeScript pack
-(`packs/typescript/`, format 0.18.0, pack API 0.1.0), and lifted to elements with D2, D3
-and D10 (an import an invariant forbids; `attrs.asserted` exempts a connection from D3); ADR 0030's import edges,
-D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
-ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
+come); ADR 0030's import edges and the measures of interconnectedness (step 6, done:
+imports extracted for Python and the new TypeScript pack, `packs/typescript/`, format
+0.18.0, pack API 0.1.0; lifted to elements, with D2, D3 and D10, an import an invariant
+forbids, and `attrs.asserted` exempting a connection from D3; coupling, sibling edges and
+undeclared edges over the declared and the extracted graph); next, step 7: the rest of
+ADR 0030, ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).

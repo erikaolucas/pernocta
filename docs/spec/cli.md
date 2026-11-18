@@ -111,10 +111,16 @@ warnings and info.
   elements: 25, 17 bound, 0 planned, 6 external
   unmapped: 0 files
   bound code: 17,966 lines; 4.6 records per thousand lines
-  coupling: propagation cost 27.3% over 36 elements and 83 requires edges; 1 cycle
+  coupling: propagation cost 20.2% over 37 elements and 68 requires edges; 1 cycle
     cycle: pernocta.core.registry, pernocta.core.store, pernocta.core.code, pernocta.core.requirements
+    between siblings: 52 (pernocta 1, pernocta.core 51)
+  coupling of the imports: propagation cost 25.4% over 37 elements and 109 requires edges; 1 cycle
+    cycle: pernocta.core.registry, pernocta.core.store, pernocta.core.code, pernocta.core.requirements
+    between siblings: 51 (pernocta.core 51)
+    undeclared (D2): 0
   ```
-  The last lines are the coupling along `requires` (api.md §4.2, ADR 0034 §7).
+  The last lines are the coupling along `requires`, declared and of the lifted imports
+  (api.md §4.2, ADR 0034 §7), with the edges between siblings by parent.
 - **Exit code:** 1 if any error remains, otherwise 0. Warnings and info never fail.
 - **Load errors** (the model can't be read) are printed like findings, with exit code 2.
 
@@ -176,6 +182,7 @@ unmapped:
 
 coupling:
   propagation cost 50.0% → 75.0%
+  edges between siblings 0 → 1
   + store requires util: 1 pair more
 
 findings:
@@ -186,9 +193,10 @@ findings:
   requirement's text; removed), `lifecycle`, `code changed` (elements whose bound code
   changed, by file), `unmapped` (changed files a language pack includes that no element
   binds), `bindings`, `requirements`, `invariants`, `coupling` (when it moved: the
-  propagation cost, the `requires` edges added and removed with the pairs each made
-  reachable, and cycles formed and broken, by path) and `findings` (`+` added, `-`
-  resolved). With nothing changed: `nothing changed`.
+  propagation cost, the edges between siblings, the `requires` edges added and removed with
+  the pairs each made reachable, and cycles formed and broken, by path), `coupling of the
+  imports` (the same over the lifted imports, with the undeclared edges) and `findings`
+  (`+` added, `-` resolved). With nothing changed: `nothing changed`.
 - **The comparison** is api.md §4.13.1's; JSON is the `status` result (api.md §4).
 - **Exit code:** 0, whatever changed; 2 outside a git repository, without a commit, or
   when the project doesn't load at `HEAD` (such as files of another format version).

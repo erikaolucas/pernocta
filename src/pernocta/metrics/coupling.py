@@ -1,16 +1,24 @@
-"""Coupling along `requires` (ADR 0034 §7): propagation cost and cycles.
+"""Coupling along `requires` (ADR 0034 §7): propagation cost, cycles, and edges between
+siblings, over two graphs.
 
-The graph's nodes are the system's elements: every element of the model except those
-standing for something outside it (`attrs.external`). Its edges are the connections whose
-kinds definitely include `requires`, or a kind refining it, from the element owning the
-`from` port to the element owning the `to` port. Possible edges, connections that only
-may be `requires`, aren't counted. An edge to or from an external element, or within one
-element, isn't either.
+The graphs' nodes are the system's elements: every element of the model except those
+standing for something outside it (`attrs.external`). Their edges:
+
+- **declared** (`coupling`): the connections whose kinds definitely include `requires`, or
+  a kind refining it, from the element owning the `from` port to the element owning the
+  `to` port. Possible edges, connections that only may be `requires`, aren't counted;
+- **extracted** (`extracted_coupling`): the lifted edges (`pernocta.code.lifting`), from
+  the element owning the importing code to the element owning what it imports.
+
+An edge to or from an external element, or within one element, isn't counted.
 
 - **Propagation cost** is the share of ordered pairs (*a*, *b*) where *a* reaches *b*, each
   element reaching itself (MacCormack, Rusnak and Baldwin 2006): the expected share of the
   system a change to one element can affect.
 - **Cycles** are strongly connected components of more than one element.
+- **Siblings** are the edges between two children of one parent, or two top-level
+  elements: in a layer, ADR 0034 §3's rule 1 says there are none. Which parents are layers
+  is the project's own word (a kind), so every parent's are counted.
 
 Which elements count, parents beside their children or not, is still open (ADR 0034 §7).
 """
@@ -30,11 +38,11 @@ EXTERNAL = "external"
 
 @dataclass(frozen=True, order=True)
 class Edge:
-    """A declared `requires` connection, as an edge between elements."""
+    """A `requires` edge between elements: a declared connection, or lifted imports."""
 
     source: str  # element IDs
     target: str
-    connection: str
+    connection: str | None = None  # None: lifted from imports
 
 
 @dataclass(frozen=True)
@@ -43,6 +51,7 @@ class Coupling:
     edges: tuple[Edge, ...]  # sorted
     reachable: int  # ordered pairs (a, b) where a reaches b, each element reaching itself
     cycles: tuple[tuple[str, ...], ...]  # each sorted; sorted
+    siblings: tuple[Edge, ...]  # the edges between children of one parent; sorted
 
     @property
     def propagation_cost(self) -> float | None:
@@ -54,11 +63,8 @@ class Coupling:
 
 
 def coupling(model: Model, kinds: NameSets) -> Coupling:
-    """The coupling of `model`, whose connection kinds are `kinds` (the registry's)."""
-    elements = tuple(
-        sorted(e.id for e in model.elements.values() if e.attrs.get(EXTERNAL) is not True)
-    )
-    nodes = set(elements)
+    """The declared coupling of `model`, whose connection kinds are `kinds` (the
+    registry's)."""
     edges: set[Edge] = set()
     for connection in model.connections.values():
         if kinds.has(kinds.close(connection.kinds.must), REQUIRES) is not Answer.YES:
@@ -67,12 +73,32 @@ def coupling(model: Model, kinds: NameSets) -> Coupling:
         target_port = model.ports.get(connection.to_port)
         if source_port is None or target_port is None:
             continue
-        source, target = source_port.element, target_port.element
-        if source != target and source in nodes and target in nodes:
-            edges.add(Edge(source, target, connection.id))
-    ordered = tuple(sorted(edges))
+        edges.add(Edge(source_port.element, target_port.element, connection.id))
+    return _measure(model, edges)
+
+
+def extracted_coupling(model: Model, lifted: Iterable[tuple[str, str]]) -> Coupling:
+    """The coupling of the code: `lifted` are the lifted edges, as (source, target)."""
+    return _measure(model, {Edge(source, target) for source, target in lifted})
+
+
+def _measure(model: Model, edges: Iterable[Edge]) -> Coupling:
+    elements = tuple(
+        sorted(e.id for e in model.elements.values() if e.attrs.get(EXTERNAL) is not True)
+    )
+    nodes = set(elements)
+    counted = tuple(
+        sorted(e for e in edges if e.source != e.target and e.source in nodes and e.target in nodes)
+    )
+    siblings = tuple(
+        e for e in counted if model.elements[e.source].parent == model.elements[e.target].parent
+    )
     return Coupling(
-        elements, ordered, len(reachable(elements, ordered)), _cycles(elements, ordered)
+        elements,
+        counted,
+        len(reachable(elements, counted)),
+        _cycles(elements, counted),
+        siblings,
     )
 
 

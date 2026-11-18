@@ -207,20 +207,27 @@ With `stats`, the result adds the model's size beside its code, the measure of A
 | `per_thousand_lines` | `total` per thousand `bound_lines`, to one decimal; `null` when no code is bound |
 
 With `stats`, the result also has the project's **coupling** along declared `requires`
-connections (ADR 0034 §7; `pernocta.metrics`), the whole project's too:
+connections, and **`extracted`**, the same over the imports lifted to elements (ADR 0034
+§7, ADR 0030 §4; `pernocta.metrics`), the whole project's too. `extracted` is left out
+when no import was read:
 
 ```json
-"coupling": {"elements": 36, "edges": 83, "reachable_pairs": 354, "propagation_cost": 0.2731,
-             "cycles": [[{"id": "E-…", "record_type": "element", "context": "model", "path": "pernocta.core.store"}]]}
+"coupling": {"elements": 37, "edges": 68, "reachable_pairs": 277, "propagation_cost": 0.2023,
+             "cycles": [[{"id": "E-…", "record_type": "element", "context": "model", "path": "pernocta.core.store"}]],
+             "siblings": [{"parent": {"id": "E-…", "record_type": "element", "context": "model", "path": "pernocta.core"}, "edges": 51}]},
+"extracted": {"elements": 37, "edges": 109, "reachable_pairs": 347, "propagation_cost": 0.2535,
+              "cycles": [[{}]], "siblings": [{"parent": {}, "edges": 51}], "undeclared": 0}
 ```
 
 | Key | Meaning |
 |---|---|
 | `elements` | The graph's nodes: every element of the model except external ones |
-| `edges` | Connections whose kinds definitely include `requires`, or a kind refining it, between two of those elements. Possible edges, and edges to external elements, aren't counted |
+| `edges` | In `coupling`, connections whose kinds definitely include `requires`, or a kind refining it, between two of those elements; possible edges aren't counted. In `extracted`, the lifted edges: imports from code one of them owns of code another owns. Edges to external elements aren't counted |
 | `reachable_pairs` | Ordered pairs (*a*, *b*) where *a* reaches *b*, each element reaching itself |
 | `propagation_cost` | `reachable_pairs` over the number of ordered pairs, to four places: the expected share of the system a change to one element can affect. `null` without elements |
 | `cycles` | Groups of more than one element that all reach one another, each sorted by ID |
+| `siblings` | Edges between two children of one parent, by parent (`null`: the top level), sorted by path. In a layer, ADR 0034 §3's rule 1 says there are none; which parents are layers is the project's own kind, so every parent is listed |
+| `undeclared` | In `extracted` only: the D2 findings, lifted edges no `requires` connection declares |
 
 Which elements count, parents beside their children or not, is still open.
 
@@ -571,6 +578,8 @@ Its JSON, everything sorted by ID within each record type:
   "findings": {"added": [], "resolved": []},
   "coupling": {"before": {}, "after": {}, "edges_added": [{"connection": {}, "from": {}, "to": {}, "pairs": 30}],
                "edges_removed": [], "cycles_formed": [], "cycles_broken": []},
+  "extracted": {"before": {}, "after": {}, "edges_added": [{"connection": null, "from": {}, "to": {}, "pairs": 2}],
+                "edges_removed": [], "cycles_formed": [], "cycles_broken": []},
   "scope": {"elements": [{"ref": {}, "files": ["src/quakelog/sync.py"]}], "unmapped": ["src/quakelog/extra.py"]},
   "bindings": [{"ref": {}, "binding": "python:quakelog.sync:Sync", "before": "no", "after": "yes",
                 "added": [{"file": "src/quakelog/sync.py", "symbol": "quakelog.sync:Sync"}], "removed": []}],
@@ -591,6 +600,8 @@ Its JSON, everything sorted by ID within each record type:
 - **`coupling`**: each side's (§4.2), `null` for a side without the project; the `requires`
   edges added and removed, each with the ordered pairs it makes reachable on its side that
   would not be without it; and the cycles formed and broken.
+- **`extracted`**: the same over the lifted imports, each side's `extracted` (§4.2), `null`
+  for a side where no import was read; its edges have `connection: null`.
 - **`scope`**: elements on both sides whose bound code changed, with the files it changed
   in. Only code a binding names counts: a symbol binding's definition, not the rest of its
   file. Where an element's bindings changed, only code both sides name counts, since the

@@ -39,6 +39,7 @@ _SCHEMAS: dict[str, schemas.Schema] = {
             "api": schemas.ref("ApiVersion"),
             "stats": schemas.ref("Stats"),
             "coupling": schemas.ref("Coupling"),
+            "extracted": schemas.ref("Coupling"),
         },
         findings=schemas.array(schemas.ref("Finding")),
         counts=schemas.ref("Counts"),

@@ -169,11 +169,15 @@ DEFS: dict[str, Schema] = {
     # ---- two states compared (ADR 0029 §2), and coupling (ADR 0034 §7)
     "Coupling": _object(
         "Coupling",
+        optional={"undeclared": INTEGER},
         elements=INTEGER,
         edges=INTEGER,
         reachable_pairs=INTEGER,
         propagation_cost=_nullable({"type": "number"}),
         cycles=_array(_array(_ref("RefObject"))),
+        siblings=_array(
+            _object("SiblingEdges", parent=_nullable(_ref("RefObject")), edges=INTEGER)
+        ),
     ),
     "FieldChange": _object("FieldChange", field=STRING, before={}, after={}),
     "RecordChange": _object(
@@ -188,7 +192,7 @@ DEFS: dict[str, Schema] = {
     "EdgeChange": _object_of(
         "EdgeChange",
         {
-            "connection": _ref("RefObject"),
+            "connection": _nullable(_ref("RefObject")),
             "from": _ref("RefObject"),
             "to": _ref("RefObject"),
             "pairs": INTEGER,
@@ -253,6 +257,7 @@ DEFS: dict[str, Schema] = {
             resolved=_array(_ref("Finding")),
         ),
         coupling=_ref("CouplingChange"),
+        extracted=_ref("CouplingChange"),
         scope=_ref("Scope"),
         bindings=_array(_ref("BindingChange")),
         requirements=_array(_ref("CoverageChange")),

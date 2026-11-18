@@ -85,6 +85,7 @@ def comparison_lines(c: Comparison, finding: FindingLine) -> list[str]:
         ("requirements", _requirements(c)),
         ("invariants", _invariants(c)),
         ("coupling", _coupling(c.coupling)),
+        ("coupling of the imports", _coupling(c.extracted)),
         (
             "findings",
             [f"+ {finding(f)}" for f in c.findings_added]
@@ -167,9 +168,14 @@ def _invariants(c: Comparison) -> list[str]:
 def _coupling(change: CouplingChange) -> list[str]:
     before, after = change.before, change.after
     moved = change.edges_added or change.edges_removed or change.cycles_formed
-    if not (moved or change.cycles_broken) and _cost(before) == _cost(after):
+    counts = [
+        (f"{noun} {_measure(before, key)} → {_measure(after, key)}")
+        for key, noun in (("siblings", "edges between siblings"), ("undeclared", "undeclared"))
+        if _measure(before, key) != _measure(after, key)
+    ]
+    if not (moved or change.cycles_broken or counts) and _cost(before) == _cost(after):
         return []
-    lines = [f"propagation cost {_percent(before)} → {_percent(after)}"]
+    lines = [f"propagation cost {_percent(before)} → {_percent(after)}", *counts]
     lines += [
         f"+ {_name(e.source)} requires {_name(e.target)}: {_count(e.pairs, 'pair')} more"
         for e in change.edges_added
@@ -181,6 +187,14 @@ def _coupling(change: CouplingChange) -> list[str]:
     lines += [f"cycle formed: {_members(c)}" for c in change.cycles_formed]
     lines += [f"cycle broken: {_members(c)}" for c in change.cycles_broken]
     return lines
+
+
+def _measure(coupling: Json | None, key: str) -> str:
+    """A count in one side's coupling: sibling edges summed; `none` where it has none."""
+    if coupling is None or key not in coupling:
+        return "none"
+    value = coupling[key]
+    return str(sum(s["edges"] for s in value) if key == "siblings" else value)
 
 
 def _cost(coupling: Json | None) -> float | None:

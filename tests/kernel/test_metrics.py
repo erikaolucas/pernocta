@@ -1,11 +1,12 @@
-"""Coupling along `requires` (ADR 0034 §7): propagation cost and cycles."""
+"""Coupling along `requires` (ADR 0034 §7): propagation cost, cycles and edges between
+siblings, over declared connections and over lifted imports."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from pernocta import api
-from pernocta.metrics import Edge, coupling, reachable
+from pernocta.metrics import Edge, coupling, extracted_coupling, reachable
 from tests.support.records import add
 
 REQUIRES = {"kinds": {"exact": ["requires"]}, "type": {"exact": "nothing"}}
@@ -14,7 +15,7 @@ REQUIRES = {"kinds": {"exact": ["requires"]}, "type": {"exact": "nothing"}}
 def _element(session: api.Session, name: str, **fields: object) -> str:
     key = add(session, "element", {"name": name, **fields})
     for port, direction in (("needs", "produces"), ("offers", "consumes")):
-        add(session, "port", {"element": name, "name": port, "direction": direction, **REQUIRES})
+        add(session, "port", {"element": key, "name": port, "direction": direction, **REQUIRES})
     return key
 
 
@@ -56,3 +57,31 @@ def test_a_model_without_elements(tmp_path: Path) -> None:
     measured = coupling(project.project.model, project.registry.kind_domain("connection"))
     assert (measured.elements, measured.reachable, measured.cycles) == ((), 0, ())
     assert measured.propagation_cost is None
+
+
+def test_edges_between_siblings(tmp_path: Path) -> None:
+    api.init(tmp_path)
+    session = api.open_project(tmp_path)
+    layer = _element(session, "layer")
+    one = _element(session, "one", parent=layer)
+    two = _element(session, "two", parent=layer)
+    other = _element(session, "other")
+    sideways = _requires(session, "layer.one", "layer.two")
+    _requires(session, "layer.two", "other")  # a child and a top-level element: not siblings
+    top = _requires(session, "layer", "other")
+    project = session.load()
+    measured = coupling(project.project.model, project.registry.kind_domain("connection"))
+    assert set(measured.siblings) == {Edge(one, two, sideways), Edge(layer, other, top)}
+
+
+def test_coupling_of_lifted_imports(tmp_path: Path) -> None:
+    api.init(tmp_path)
+    session = api.open_project(tmp_path)
+    a, b, c = (_element(session, n) for n in ("a", "b", "c"))
+    outside = _element(session, "outside", attrs={"external": True})
+    model = session.load().project.model
+    measured = extracted_coupling(model, [(a, b), (b, a), (b, c), (c, outside), (a, a)])
+    assert measured.edges == tuple(sorted((Edge(a, b), Edge(b, a), Edge(b, c))))
+    assert measured.cycles == (tuple(sorted((a, b))),)
+    assert measured.reachable == 3 + 3 + 1
+    assert len(measured.siblings) == 3

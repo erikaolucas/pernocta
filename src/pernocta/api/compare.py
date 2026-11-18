@@ -10,7 +10,9 @@ sorted:
   requirements, each change with its fields before and after;
 - **lifecycle**: elements whose `lifecycle_status` changed;
 - **findings** added and resolved, compared without lines, which shift with every edit;
-- **coupling** (`pernocta.metrics`) on both sides, and the `requires` edges that moved it;
+- **coupling** (`pernocta.metrics`) on both sides, and the `requires` edges that moved it:
+  over the declared connections, and over the imports lifted to elements (`extracted`),
+  with the undeclared edges (D2);
 - **scope**: the elements on both sides whose bound code changed, and the changed files a
   language pack includes that no element binds;
 - **bindings** an element has on both sides that start or stop resolving, or name other
@@ -31,7 +33,7 @@ from pernocta.api.results import Json, Ref, finding_json
 from pernocta.api.states import Bound, State, Unit
 from pernocta.authoring import NAMED, STEMS
 from pernocta.code.index import glob_regex
-from pernocta.metrics import Coupling, Edge, coupling, reachable
+from pernocta.metrics import Coupling, Edge, coupling, extracted_coupling, reachable
 from pernocta.model.model import Model
 from pernocta.problems import Finding, Severity
 from pernocta.project import ProjectResult
@@ -87,14 +89,14 @@ class EdgeChange:
     """A `requires` edge added or removed, and the ordered pairs of elements it makes
     reachable on its side: those that would not be without it."""
 
-    connection: Ref
+    connection: Ref | None  # None: lifted imports
     source: Ref
     target: Ref
     pairs: int
 
     def json(self) -> Json:
         return {
-            "connection": self.connection.object(),
+            "connection": None if self.connection is None else self.connection.object(),
             "from": self.source.object(),
             "to": self.target.object(),
             "pairs": self.pairs,
@@ -219,6 +221,7 @@ class Comparison:
     findings_added: tuple[Finding, ...]
     findings_resolved: tuple[Finding, ...]
     coupling: CouplingChange
+    extracted: CouplingChange
     scope: Scope
     bindings: tuple[BindingChange, ...]
     requirements: tuple[CoverageChange, ...]
@@ -241,6 +244,7 @@ class Comparison:
                 "resolved": [finding_json(f) for f in self.findings_resolved],
             },
             "coupling": self.coupling.json(),
+            "extracted": self.extracted.json(),
             "scope": self.scope.json(),
             "bindings": [c.json() for c in self.bindings],
             "requirements": [c.json() for c in self.requirements],
@@ -258,6 +262,7 @@ def compare(base: State, head: State) -> Comparison:
         found,
         resolved,
         _coupling(old, new),
+        _coupling(old, new, extracted=True),
         _scope(base, head),
         _bindings(base, head),
         _coverage(old, new),
@@ -375,30 +380,52 @@ def _take(
 
 
 def coupling_of(project: ProjectResult) -> Coupling:
+    """Coupling over the declared `requires` connections."""
     return coupling(project.project.model, project.registry.kind_domain("connection"))
 
 
-def coupling_json(measured: Coupling, model: Model) -> Json:
-    """One state's coupling, as `check --stats`, `status` and `diff` give it."""
-    return {
+def extracted_of(project: ProjectResult) -> Coupling | None:
+    """Coupling over the imports lifted to elements; None when no import was read."""
+    extracted = project.extracted
+    if extracted is None or not extracted.read:
+        return None
+    return extracted_coupling(project.project.model, extracted.edges())
+
+
+def coupling_json(measured: Coupling, project: ProjectResult, extracted: bool = False) -> Json:
+    """One state's coupling, as `check --stats`, `status` and `diff` give it. The extracted
+    graph's says how many of its edges are undeclared (D2)."""
+    model = project.project.model
+    parents = Counter(model.elements[e.source].parent for e in measured.siblings)
+    found: Json = {
         "elements": len(measured.elements),
         "edges": len(measured.edges),
         "reachable_pairs": measured.reachable,
         "propagation_cost": measured.propagation_cost,
         "cycles": [[_element(model, e).object() for e in c] for c in measured.cycles],
+        "siblings": [
+            {"parent": None if p is None else _element(model, p).object(), "edges": n}
+            for p, n in sorted(parents.items(), key=lambda pn: model.path(pn[0] or "") or "")
+        ],
     }
+    if extracted:
+        found["undeclared"] = sum(1 for f in project.findings if f.code == "D2")
+    return found
 
 
-def _coupling(base: ProjectResult | None, head: ProjectResult | None) -> CouplingChange:
-    before = coupling_of(base) if base else None
-    after = coupling_of(head) if head else None
+def _coupling(
+    base: ProjectResult | None, head: ProjectResult | None, extracted: bool = False
+) -> CouplingChange:
+    measure = extracted_of if extracted else coupling_of
+    before = measure(base) if base else None
+    after = measure(head) if head else None
     old_edges = set(before.edges) if before else set[Edge]()
     new_edges = set(after.edges) if after else set[Edge]()
     old_cycles = set(before.cycles) if before else set[tuple[str, ...]]()
     new_cycles = set(after.cycles) if after else set[tuple[str, ...]]()
     return CouplingChange(
-        before=coupling_json(before, _model(base)) if before else None,
-        after=coupling_json(after, _model(head)) if after else None,
+        before=coupling_json(before, base, extracted) if before and base else None,
+        after=coupling_json(after, head, extracted) if after and head else None,
         edges_added=_edge_changes(after, _model(head), new_edges - old_edges),
         edges_removed=_edge_changes(before, _model(base), old_edges - new_edges),
         cycles_formed=tuple(_cycle(_model(head), c) for c in sorted(new_cycles - old_cycles)),
@@ -417,7 +444,9 @@ def _edge_changes(
         without = reachable(measured.elements, (e for e in measured.edges if e != edge))
         changes.append(
             EdgeChange(
-                reading.reference(model, "model", "connection", edge.connection),
+                None
+                if edge.connection is None
+                else reading.reference(model, "model", "connection", edge.connection),
                 _element(model, edge.source),
                 _element(model, edge.target),
                 len(everything - without),
