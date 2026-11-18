@@ -784,8 +784,10 @@ Each entry records:
 - **Done:** ADR 0030 amended (`asserted` an attribute, D10 its own finding, project owner);
   `pernocta.code.ownership` out of the binding check; `pernocta.code.lifting`; D2, D3 and
   D10 in `pernocta.check.edges`; D10 in invariants' status. 12 new tests.
-- **Records:** 270: two hand-lifted connections removed, `text` → `check` and `core.api`
-  → `views`, which D3 found the code no longer has.
+- **Records:** 256: two hand-lifted connections removed, `text` → `check` and `core.api`
+  → `views`, which D3 found the code no longer has; the layer connection and its two
+  ports, and `core.api` → `core.sets`, added; the slices' 18 connections into the core
+  removed.
 - **Found on the way:**
   - **The hand-lifted graph was nearly right:** of 86 `requires` edges, D3 found two
     stale. Hand lifting goes stale within days; extraction doesn't.
@@ -800,3 +802,11 @@ Each entry records:
     draws, without the core knowing Python.
   - **Fast enough:** `check` on pernocta, 1,817 imports, takes about 1.6 s with them.
   - **The MCP server held format 0.17.0** a third time; the model changed through `unlink`.
+  - **One connection between the layers cleared 26 D2s** (project owner's choice): the
+    ancestor rule made intent cheap to state. Its ports, owned by the parents, are S7
+    (info), "not yet delegated to a child", which reads oddly for a port meant for every
+    child; worth watching if layer-level intent becomes common. Records: 274.
+  - **Then the 18 slice connections into the core went** (project owner), leaving 256
+    records and no warnings. Declared coupling fell from 26.9% to 20.2%: the metric counts
+    the parents' edge, not the children it stands for. Layer-level intent and coupling
+    over the declared graph disagree; the extracted graph won't.

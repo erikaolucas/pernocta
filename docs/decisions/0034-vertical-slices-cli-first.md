@@ -717,6 +717,17 @@ findings resource, which `check` now registers itself.
 - **On pernocta:** 27 D2, every one a slice importing the kernel, which §6 allows and the
   model doesn't yet say; 2 D3, hand-lifted connections the code no longer has. No D10:
   "slices never require slices" holds in the code too.
-- **Next:** declaring the slices' use of the kernel as intent, and removing the
-  hand-lifted connections (§6), which the project owner decides; then coupling over the
-  extracted graph (§7).
+- **The slices' use of the kernel is one connection** (project owner), `C-7FXEZQD2` from
+  `pernocta.operations:requires` to `pernocta.core:provides`: any child of operations may
+  require any child of core. A connection between parents covers the lifted edges between
+  their descendants (ADR 0030 §4), so it resolved all 26 of those D2s; its two ports are
+  owned by the parents, S7 (info), which is what they mean. The 27th D2, `core.api` →
+  `core.sets` from `compare`, is declared like the other dependencies inside the kernel.
+  `check` has no warnings.
+- **The slices' connections into the core are removed** (project owner): 18, the 13
+  slices' `requires` on `core.api` and `export_likec4`'s five on the kernel, all covered
+  by the layer's. The other hand-lifted connections wait for a review by hand
+  (docs/TODO.md). 256 records; coupling over the declared graph fell from 26.9% to 20.2%,
+  since one edge between parents now stands for many between their children, which is
+  §7's open question of which elements count.
+- **Next:** coupling over the extracted graph (§7).

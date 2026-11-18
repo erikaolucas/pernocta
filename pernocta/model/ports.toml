@@ -70,6 +70,15 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 
 [[port]]
+id = "P-1RGMH7JX"
+element = "E-T4A62MJY"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+description = "What the operation slices need from below the layer: the API and the kernel."
+
+[[port]]
 id = "P-2CESX9AY"
 element = "E-VYXPTMAK"
 name = "domains"
@@ -127,6 +136,15 @@ name = "provides"
 direction = "consumes"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
+
+[[port]]
+id = "P-4Z54HJYC"
+element = "E-E2EZQJ99"
+name = "provides"
+direction = "consumes"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
+description = "The core as a whole, for what may require any of its children."
 
 [[port]]
 id = "P-5FXSVY75"

@@ -61,14 +61,6 @@ phase = "run"
 description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
 
 [[connection]]
-id = "C-29GPQH2G"
-from = "P-067P1DVB"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-2FMXT18H"
 from = "P-HWM4J795"
 to = "P-9P4ZBQBQ"
@@ -76,14 +68,6 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
 phase = "run"
 description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
-
-[[connection]]
-id = "C-34YDBRHT"
-from = "P-JQBBHPNJ"
-to = "P-TEWRWRVZ"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-3AQTFY4A"
@@ -99,14 +83,6 @@ from = "P-CMVZGH6M"
 to = "P-FM2AARRH"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
-
-[[connection]]
-id = "C-3VAV1CY1"
-from = "P-TYW38ASF"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-3YJWXN1F"
@@ -132,14 +108,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-4HYPEH0F"
-from = "P-QHYYQKGA"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-4M0AC2BF"
 from = "P-EJ502CP8"
 to = "P-Z4E0VP03"
@@ -151,14 +119,6 @@ phase = "run"
 id = "C-5H9YF3V9"
 from = "P-WPFGPQD0"
 to = "P-N2BSVX7K"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-5JSK7A6V"
-from = "P-32CQQHDJ"
-to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -187,17 +147,18 @@ kinds = { exact = ["data", "trigger"] }
 description = "Runs `likec4 start` on the export, and writes it again as the model changes."
 
 [[connection]]
-id = "C-7KRGNPW5"
-from = "P-P805B2DD"
-to = "P-N2BSVX7K"
+id = "C-7FXEZQD2"
+from = "P-1RGMH7JX"
+to = "P-4Z54HJYC"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+description = "Slices use the API and the kernel (ADR 0034 §6): any child of operations may require any child of core. Intent, stated once for the layer; the imports are the evidence."
 
 [[connection]]
-id = "C-7S4D8F7N"
-from = "P-AVDV56CP"
-to = "P-DVZ0S0H8"
+id = "C-7KRGNPW5"
+from = "P-P805B2DD"
+to = "P-N2BSVX7K"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -263,14 +224,6 @@ phase = "load"
 id = "C-95C46E5Y"
 from = "P-5FXSVY75"
 to = "P-K90JKBG7"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-9AAQVN31"
-from = "P-6WQNCY41"
-to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -342,22 +295,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-CSJMY6E6"
-from = "P-H6WE8943"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-CZJ86Q6F"
-from = "P-CMVZGH6M"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-D5Z0TRYB"
 from = "P-KFP9TWJ7"
 to = "P-486J8R5B"
@@ -374,14 +311,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-F2AYWHDR"
-from = "P-D699G9VA"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-F9WR9133"
 from = "P-KFP9TWJ7"
 to = "P-XWSFTM3C"
@@ -389,14 +318,6 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
 description = "Through `semver.py`, which registry binds."
-
-[[connection]]
-id = "C-FB0TVA7B"
-from = "P-CYHW4JE1"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-FGV04SBT"
@@ -535,14 +456,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-MB4CRBF3"
-from = "P-JQBBHPNJ"
-to = "P-K90JKBG7"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-MCAAP10X"
 from = "P-JE15EJ5W"
 to = "P-GENGRV51"
@@ -562,14 +475,6 @@ phase = "load"
 id = "C-MV4QA9WF"
 from = "P-AAKVSW2F"
 to = "P-486J8R5B"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
-id = "C-MVA15K1X"
-from = "P-JQBBHPNJ"
-to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
@@ -647,14 +552,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-PTK4B6JE"
-from = "P-JKPWWRYJ"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-Q5D5X1WV"
 from = "P-M0B6WKDA"
 to = "P-8EAFMEE2"
@@ -685,14 +582,6 @@ to = "P-TX4TFB3E"
 kinds = { exact = ["data"] }
 type = { exact = "custom.grammar" }
 phase = "run"
-
-[[connection]]
-id = "C-S2B8C557"
-from = "P-JQBBHPNJ"
-to = "P-486J8R5B"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-S97B09D9"
@@ -733,14 +622,6 @@ to = "P-DTCFSR06"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.operation" }
 phase = "run"
-
-[[connection]]
-id = "C-VCJ2WFJH"
-from = "P-JMBN58XB"
-to = "P-DVZ0S0H8"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
 
 [[connection]]
 id = "C-VFE6PAWD"
@@ -790,14 +671,6 @@ type = { exact = "nothing" }
 phase = "load"
 
 [[connection]]
-id = "C-XBQTZ61F"
-from = "P-JQBBHPNJ"
-to = "P-2H6XASBX"
-kinds = { exact = ["requires"] }
-type = { exact = "nothing" }
-phase = "load"
-
-[[connection]]
 id = "C-Y99Y4GZ7"
 from = "P-WPFGPQD0"
 to = "P-XWSFTM3C"
@@ -829,12 +702,13 @@ kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 
 [[connection]]
-id = "C-ZTDN4M4W"
-from = "P-JQBBHPNJ"
-to = "P-JB46CRNH"
+id = "C-ZEQVHMMS"
+from = "P-5FXSVY75"
+to = "P-8EAFMEE2"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+description = "Comparing two states reads kind intervals' answers (`Answer`)."
 
 [[connection]]
 id = "C-ZX572AC7"
