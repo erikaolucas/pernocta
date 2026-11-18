@@ -16,6 +16,7 @@ from typing import cast
 import pytest
 import tree_sitter
 import tree_sitter_python
+import tree_sitter_typescript
 
 from pernocta import api, format_version
 from pernocta.code import grammars
@@ -101,10 +102,16 @@ def empty_project(tmp_path: Path) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def _python_grammar() -> Iterator[None]:
-    """The Python grammar from the `tree-sitter-python` wheel: tests never fetch grammars."""
+def _grammars() -> Iterator[None]:
+    """The Python, TypeScript and TSX grammars from their wheels: tests never fetch grammars."""
     previous = grammars.use(
-        grammars.Preloaded({"python": tree_sitter.Language(tree_sitter_python.language())})
+        grammars.Preloaded(
+            {
+                "python": tree_sitter.Language(tree_sitter_python.language()),
+                "typescript": tree_sitter.Language(tree_sitter_typescript.language_typescript()),
+                "tsx": tree_sitter.Language(tree_sitter_typescript.language_tsx()),
+            }
+        )
     )
     yield
     grammars.use(previous)

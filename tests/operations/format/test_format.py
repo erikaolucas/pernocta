@@ -81,7 +81,7 @@ def test_stale_blocks_are_reported_and_formatted(example: api.Session) -> None:
 
 
 def test_format_adds_a_missing_block(fresh: api.Session) -> None:
-    text = "---\nformat: 0.17.0\nid: R-AAAAAAAA\ntitle: a\nkind: functional\n---\n\nBody.\n"
+    text = "---\nformat: 0.18.0\nid: R-AAAAAAAA\ntitle: a\nkind: functional\n---\n\nBody.\n"
     path = _write(fresh, "R-AAAAAAAA-a.md", text)
     assert "RL2" in _codes(fresh)
     format_project(fresh, actor=PERSON)

@@ -36,6 +36,7 @@ from pernocta.code.bindings import (
     Resolution,
     SourceFile,
 )
+from pernocta.code.edges import EdgeScheme, Import
 from pernocta.code.syntax import Grammar
 from pernocta.model.records import Capability, DomainDef
 from pernocta.problems import Finding, Location, Severity
@@ -45,7 +46,7 @@ from pernocta.sets.logic import Answer
 from pernocta.sets.ranges import KeyScheme, RangeDomain
 from pernocta.store.packs import CODE_DIR, Pack
 
-API_VERSION = "0.0.0"  # the pack API (pack-api.md, ADR 0035)
+API_VERSION = "0.1.0"  # the pack API (pack-api.md, ADR 0035)
 PACKAGE = "pernocta_packs"
 PUBLIC_API = "pernocta.packapi"
 # Standard-library modules pack code may not import: networking, processes, native code,
@@ -131,6 +132,7 @@ class Registrar:
         self._declared = declared
         self.domains: dict[str, Domain[Any]] = {}
         self.bindings: dict[str, BindingScheme] = {}
+        self.edge_schemes: dict[str, EdgeScheme] = {}
         self.provided: dict[str, set[Capability]] = {}
         self.problems: list[str] = []
         self._grammars: dict[str, Grammar] = {}
@@ -139,7 +141,7 @@ class Registrar:
         """The Tree-sitter grammar `name`, which one of the pack's domains declares. It is
         loaded when first used, and raises LookupError while it isn't fetched."""
         if name not in self._grammars:
-            declared = {d.grammar for d in self._declared.values() if d.grammar is not None}
+            declared = {g for d in self._declared.values() for g in d.grammars}
             refusal = None
             if name not in declared:
                 refusal = f"uses grammar {name!r}, which no domain in domains.toml declares"
@@ -182,6 +184,20 @@ class Registrar:
         self.bindings[name] = scheme
         self.provided.setdefault(name, set()).add("binding")
 
+    def edges(self, name: str, scheme: EdgeScheme) -> None:
+        """The imports in the domain's files, from the module or definition that imports to
+        the symbols it names (ADR 0030 §2)."""
+        if not self._accept(name, "edges", scheme, EdgeScheme):
+            return
+        if getattr(scheme, "id", None) != name:
+            self.problems.append(
+                f"registers edges {name!r} with an object whose id is "
+                f"{getattr(scheme, 'id', None)!r}"
+            )
+            return
+        self.edge_schemes[name] = scheme
+        self.provided.setdefault(name, set()).add("edges")
+
     def _accept(self, name: str, capability: Capability, value: object, cls: type) -> bool:
         declared = self._declared.get(name)
         if declared is None:
@@ -190,7 +206,9 @@ class Registrar:
             self.problems.append(
                 f"registers {name!r} as a {capability}, which domains.toml doesn't declare"
             )
-        elif name in (self.bindings if capability == "binding" else self.domains):
+        elif name in {"binding": self.bindings, "edges": self.edge_schemes}.get(
+            capability, self.domains
+        ):
             self.problems.append(f"registers {name!r} twice")
         elif not isinstance(value, cls):
             self.problems.append(
@@ -327,11 +345,39 @@ class GuardedBinding(BindingScheme):
 # ---- loading
 
 
+class GuardedEdges(EdgeScheme):
+    """A pack's edge scheme, with every failure turned into DomainFailure."""
+
+    def __init__(self, inner: EdgeScheme, owner: str) -> None:
+        self.inner = inner
+        self.id = inner.id
+        self.owner = owner
+
+    def imports(self, file: SourceFile) -> Sequence[Import]:
+        try:
+            found = cast(object, self.inner.imports(file))
+        except LookupError:
+            raise
+        except Exception as error:
+            raise DomainFailure(
+                f"pack {self.owner} raised {type(error).__name__} in {self.id}.imports: {error}"
+            ) from error
+        if not isinstance(found, Sequence) or not all(
+            isinstance(i, Import)
+            and isinstance(cast(object, i.targets), tuple)
+            and all(isinstance(t, str) for t in cast(tuple[object, ...], i.targets))
+            for i in cast(Sequence[object], found)
+        ):
+            raise DomainFailure(f"pack {self.owner}: {self.id}.imports didn't return imports")
+        return cast(Sequence[Import], found)
+
+
 @dataclass(frozen=True)
 class CodeResult:
     implementations: Mapping[str, Domain[Any]]  # domain name → guarded implementation
     findings: tuple[Finding, ...] = ()
     bindings: Mapping[str, GuardedBinding] = field(default_factory=dict[str, GuardedBinding])
+    edges: Mapping[str, GuardedEdges] = field(default_factory=dict[str, "GuardedEdges"])
 
 
 _loaded: dict[str, Registrar] = {}  # package name → what its entry function registered
@@ -373,42 +419,44 @@ def load_code(pack: Pack) -> CodeResult:
         name: GuardedBinding(scheme, manifest.id)
         for name, scheme in sorted(registrar.bindings.items())
     }
-    return CodeResult(implementations, tuple(findings), bindings)
+    edges = {
+        name: GuardedEdges(scheme, manifest.id)
+        for name, scheme in sorted(registrar.edge_schemes.items())
+    }
+    return CodeResult(implementations, tuple(findings), bindings, edges)
 
 
 def _grammar_findings(pack: Pack) -> list[Finding]:
     """K15: grammars the pack's domains declare that can't be loaded now (ADR 0020 §1)."""
     findings: list[Finding] = []
-    if all(d.grammar is None for d in pack.domains.values()):
+    if all(not d.grammars for d in pack.domains.values()):
         return findings
     available = grammars.current().available()
     for name, declared in sorted(pack.domains.items()):
-        grammar = declared.grammar
-        if grammar is None or grammar in available:
-            continue
-        where = pack.locations.get(("domain", name), Location(record=name))
-        where = Location(where.file, where.line, name, "grammar")
-        if grammar not in grammars.GRAMMAR_NAMES:
-            findings.append(
-                Finding(
-                    "K15",
-                    Severity.ERROR,
-                    f"domain {name!r} reads grammar {grammar!r}, which pernocta doesn't have "
-                    f"(tree-sitter-language-pack {grammars.PACKAGE_VERSION}): what it reads "
-                    "is unknown",
-                    where,
+        for grammar in sorted(declared.grammars - available):
+            where = pack.locations.get(("domain", name), Location(record=name))
+            where = Location(where.file, where.line, name, "grammars")
+            if grammar not in grammars.GRAMMAR_NAMES:
+                findings.append(
+                    Finding(
+                        "K15",
+                        Severity.ERROR,
+                        f"domain {name!r} reads grammar {grammar!r}, which pernocta doesn't have "
+                        f"(tree-sitter-language-pack {grammars.PACKAGE_VERSION}): what it reads "
+                        "is unknown",
+                        where,
+                    )
                 )
-            )
-        else:
-            findings.append(
-                Finding(
-                    "K15",
-                    Severity.WARNING,
-                    f"domain {name!r} reads grammar {grammar!r}, which isn't fetched, so what "
-                    "it reads is unknown: `pernocta pack fetch` fetches it",
-                    where,
+            else:
+                findings.append(
+                    Finding(
+                        "K15",
+                        Severity.WARNING,
+                        f"domain {name!r} reads grammar {grammar!r}, which isn't fetched, so what "
+                        "it reads is unknown: `pernocta pack fetch` fetches it",
+                        where,
+                    )
                 )
-            )
     return findings
 
 

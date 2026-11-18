@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:0.17.0:views",
-  "title": "pernocta model file views.toml (format 0.17.0)",
+  "$id": "urn:pernocta:schema:0.18.0:views",
+  "title": "pernocta model file views.toml (format 0.18.0)",
   "type": "object",
   "properties": {
     "format": {
-      "const": "0.17.0"
+      "const": "0.18.0"
     },
     "view": {
       "type": "array",

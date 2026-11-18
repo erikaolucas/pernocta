@@ -155,7 +155,7 @@ def test_manifest_problems() -> None:
     # A manifest of another format version is not read at all (ADR 0035).
     other = bad.replace(format_version.VERSION, "0.16.0")
     assert _problems(lambda: parse_manifest(other, Path("pack.toml"))) == [
-        "pack.toml.format: format 0.16.0: this pernocta reads only format 0.17.0 (ADR 0035)"
+        "pack.toml.format: format 0.16.0: this pernocta reads only format 0.18.0 (ADR 0035)"
     ]
 
 

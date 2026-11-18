@@ -302,6 +302,8 @@ def _some_capability(record: DomainDef) -> str | None:
         return "a domain declares at least one capability"
     if "type_source" in record.capabilities and "set" not in record.capabilities:
         return "a domain with `type_source` needs `set`: its references resolve to its values"
+    if "edges" in record.capabilities and "binding" not in record.capabilities:
+        return "a domain with `edges` needs `binding`: its imports name its bindings' symbols"
     return None
 
 
@@ -314,7 +316,11 @@ DOMAIN = RecordSpec(
     fields=(
         FieldSpec("name", Text(pattern=names.REGISTRY_NAME, what="a domain name"), required=True),
         FieldSpec("capabilities", SetOf(Choice(*CAPABILITIES)), required=True),
-        FieldSpec("grammar", Text(pattern=r"[a-z][a-z0-9_]*", what="a grammar name")),
+        FieldSpec(
+            "grammars",
+            SetOf(Text(pattern=r"[a-z][a-z0-9_]*", what="a grammar name")),
+            default=frozenset[str](),
+        ),
         FieldSpec("description", DESCRIPTION),
     ),
     validate=_some_capability,

@@ -1,13 +1,16 @@
 # pernocta pack file. Format: docs/spec/record-format.md.
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[domain]]
 name = "python"
 capabilities = [
   "binding",
+  "edges",
 ]
-grammar = "python"
+grammars = [
+  "python",
+]
 description = "Python symbols, for bindings."
 
 [[domain]]

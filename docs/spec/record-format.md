@@ -1,6 +1,6 @@
-# pernocta file formats, format 0.17.0
+# pernocta file formats, format 0.18.0
 
-> **Status: draft, format 0.17.0 (2026-11-17).** This is the concrete format that ADRs
+> **Status: draft, format 0.18.0 (2026-11-17).** This is the concrete format that ADRs
 > [0001](../decisions/0001-source-of-truth.md), [0002](../decisions/0002-structure-format.md),
 > [0003](../decisions/0003-ids.md), [0004](../decisions/0004-bindings.md),
 > [0005](../decisions/0005-directory-layout.md),
@@ -33,6 +33,14 @@
 **Versions** ([ADR 0035](../decisions/0035-versions.md)): every file in this format says
 its version, a semver string, and pernocta reads only its own (§10). Draft revision *N*
 below is format `0.N.0`; files written before 0.17.0 carry no version and are not read.
+
+**0.18.0 changes** ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md) §1–§2):
+- Domains gain the capability `edges` (§3.10): the pack's code lists each file's imports. A
+  domain with `edges` has `binding` too, since its imports name its bindings' symbols.
+- A domain's `grammar` becomes `grammars`, a set (§3.10): the TypeScript pack reads `.ts`
+  files with `typescript` and `.tsx` files with `tsx`.
+- `pack.toml`'s `[code] api` is `"0.1.0"`, the pack API with `edges` (pack-api.md §10).
+- `tools/migrate_0_18.py` migrated the repository's files.
 
 **0.17.0 changes** ([ADR 0035](../decisions/0035-versions.md)):
 - Every file in this format has `format = "0.17.0"`: model, template and pack data files
@@ -685,8 +693,8 @@ A domain a pack declares, and what the pack's code implements for it
 | Field | Kind | Req. | Meaning |
 |---|---|---|---|
 | `name` | registry name | yes | In the pack's namespace |
-| `capabilities` | set of `set`, `version_scheme`, `type_source`, `binding` | yes | At least one (below) |
-| `grammar` | grammar name | | The Tree-sitter grammar the pack's code reads files with, for this domain: a language name of `tree-sitter-language-pack` (`python`, `rust`), [ADR 0020](../decisions/0020-reading-code.md). Pack code may use only the grammars its domains declare, and `pernocta pack fetch` fetches them |
+| `capabilities` | set of `set`, `version_scheme`, `type_source`, `binding`, `edges` | yes | At least one (below) |
+| `grammars` | set of grammar names | | The Tree-sitter grammars the pack's code reads files with, for this domain: language names of `tree-sitter-language-pack` (`python`, `typescript`, `tsx`), [ADR 0020](../decisions/0020-reading-code.md). Pack code may use only the grammars its domains declare, and `pernocta pack fetch` fetches them |
 | `description` | string | | |
 
 | Capability | The pack's code provides |
@@ -695,8 +703,9 @@ A domain a pack declares, and what the pack's code implements for it
 | `version_scheme` | Parsing and ordering versions, so `domain:<range>` becomes an interval (§2.4) |
 | `type_source` | Reading `domain:@<path>#<fragment>` from a type-source file ([ADR 0011](../decisions/0011-type-sources.md)) |
 | `binding` | Use as a binding scheme in `binds` (§2.5): listing definitions, existence and containment ([ADR 0004](../decisions/0004-bindings.md)) |
+| `edges` | Listing each file's imports, from the module or definition that imports to the symbols it names ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md) §2, pack-api.md §10). Needs `binding` |
 
-One prefix form, `<domain>:`, covers all four.
+One prefix form, `<domain>:`, covers all of them.
 - A `version_scheme` domain's values are ranges, whose set algebra the core supplies, so it
   counts as `set` too.
 - `type_source` needs `set`: a reference resolves to a value of the domain.
@@ -770,7 +779,7 @@ exactly one byte representation.
 | # | Rule |
 |---|---|
 | C1 | UTF-8 without a byte-order mark; LF line endings; a final newline; no tabs; no trailing whitespace |
-| C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md.` Then the format version, `format = "0.17.0"`, and one blank line before the records, if any (§10). No other comments anywhere |
+| C2 | The file starts with exactly these two comment lines, then one blank line: `# pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).` and `# Format: docs/spec/record-format.md.` Then the format version, `format = "0.18.0"`, and one blank line before the records, if any (§10). No other comments anywhere |
 | C3 | Records appear as `[[<type>]]` blocks, sorted by key (`id` or `name`) in code-point order, separated by exactly one blank line |
 | C4 | Inside a record: fields in the order of §3, one per line, as `key = value`; then the dotted tables, each in the order of §3 and sorted by key within it (`affected_by.<kind>`, `attrs.<key>`). Fields equal to their default, and dotted entries with nothing in them, are omitted (§2.2) |
 | C5 | Keys are bare (`[A-Za-z0-9_-]+`) where possible, otherwise basic-quoted |
@@ -817,7 +826,7 @@ Two outcomes are distinguished:
 | A requirement that no element or invariant satisfies | finding **D6** coverage gap (info) |
 | A binding that names nothing: a symbol its language pack resolves to no definition, or a `path` glob that matches no file ([ADR 0020](../decisions/0020-reading-code.md) §5) | finding **D1**, graded by the element's `lifecycle_status` ([ADR 0019](../decisions/0019-lifecycle-status.md) §2): info from `proposed` to `design` and when `decommissioned`, error from `implementation` to `deprecated`, warning when not stated. When the pack can't tell (a file it couldn't read completely), at most a warning. A binding nothing can check is D9 instead |
 | A file a language pack's `include` takes, whose top-level definitions some element's bindings don't cover, unless `[unmapped] exclude` names it | finding **D4** unmapped code (info), once per file |
-| A binding nothing can check: its domain's pack declares the `binding` capability but has no working implementation of it (K11, K12), or its grammar can't be loaded (K15). A binding to a domain no pack declares is K6 or D7 | finding **D9** (error severity), once per binding |
+| A binding nothing can check: its domain's pack declares the `binding` capability but has no working implementation of it (K11, K12), or its grammars can't be loaded (K15). A binding to a domain no pack declares is K6 or D7 | finding **D9** (error severity), once per binding |
 | Code two elements' bindings tie for, by [ADR 0004](../decisions/0004-bindings.md)'s resolution: a symbol binding beats a path binding, the innermost bound definition wins, then the most specific glob | finding **D8** ambiguous binding (warning), once per group of tied elements |
 | A requirement's `references` entry, or a relative link in its body, to a file that doesn't exist or lies outside the project, or to a heading a Markdown file doesn't have (§7.4) | finding **D7** broken reference (error severity) |
 | A kind's icon that isn't a graphics-only SVG (§9.3), or that leads outside its owner's root | finding **K1** (error severity); the icon isn't used |
@@ -835,7 +844,7 @@ Two outcomes are distinguished:
 | A pack listed in `[packs]` whose names nothing in the project uses | finding **K13** (info) |
 | A kind that inherits different defaults for one attribute from different ancestors, and declares none itself | finding **K14** (error severity), where the ancestors meet |
 | A `[pack.<id>]` table its pack refuses (§8), including an `include` that isn't a list of relative globs | finding **K16** (error severity) |
-| A domain's `grammar` that pernocta doesn't have, or that isn't fetched ([ADR 0020](../decisions/0020-reading-code.md) §1) | finding **K15**: error severity for a grammar pernocta doesn't have, warning for one not fetched (`pernocta pack fetch`). What the pack reads with it is *unknown* |
+| A grammar in a domain's `grammars` that pernocta doesn't have, or that isn't fetched ([ADR 0020](../decisions/0020-reading-code.md) §1) | finding **K15**: error severity for a grammar pernocta doesn't have, warning for one not fetched (`pernocta pack fetch`). What the pack reads with it is *unknown* |
 | A connection's kinds that don't lie within one of its ports' kinds (§2.3) | finding **G1** |
 | A port or connection of a kind a project convention covers (§8), without the kinds it requires | finding **G4** |
 | A `templates` entry naming a template record nothing defines, an instance naming a template nothing defines, or either naming a pack not listed in `[packs]` | finding **D7** (error severity). A pack that is listed but unavailable makes the entry *unknown* instead |
@@ -877,7 +886,7 @@ preserving everything else byte for byte.
 
 | Key | Kind | Req. |
 |---|---|---|
-| `format` | the format version, `0.17.0` (§10) | yes |
+| `format` | the format version, `0.18.0` (§10) | yes |
 | `id` | `R-` ID | yes |
 | `title` | string (natural language) | yes |
 | `kind` | `functional`, `quality`, `constraint`, `external` | yes |
@@ -947,7 +956,7 @@ where they apply, without the model-file header.
 
 | Key | Kind | Meaning |
 |---|---|---|
-| `format` | string, required | The format version (§10): `"0.17.0"` |
+| `format` | string, required | The format version (§10): `"0.18.0"` |
 | `[project] name` | name | |
 | `[project] root` | path | Project root, relative to `pernocta/`. Default `".."` |
 | `[packs]` | table: pack ID → version range | The packs this project uses directly (§9.1). Their dependencies are resolved automatically |
@@ -1022,7 +1031,7 @@ Written by the pack's author.
 
 | Key | Kind | Req. | Meaning |
 |---|---|---|---|
-| `format` | string | yes | The format version (§10): `"0.17.0"` |
+| `format` | string | yes | The format version (§10): `"0.18.0"` |
 | `id` | pack ID | yes | The pack's namespace (§2.1) |
 | `version` | semver version | yes | [semver 2.0.0](https://semver.org) |
 | `title` | string | yes | |
@@ -1033,7 +1042,7 @@ Written by the pack's author.
 | `[requires]` | table: pack ID → version range | | Other packs this one uses |
 
 ```toml
-format = "0.17.0"
+format = "0.18.0"
 id = "testkit"
 version = "0.1.0"
 title = "Test kit"
@@ -1084,7 +1093,7 @@ pack lock`), by resolving afresh:
 ```toml
 # pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[pack]]
 id = "testkit"
@@ -1114,7 +1123,7 @@ hash = "sha256:…"
   front matter, `pernocta.toml` and integration manifests follow when the core reads those
   files.
 - **Every file in this format says its version** ([ADR 0035](../decisions/0035-versions.md)):
-  `format`, a [semver 2.0.0](https://semver.org) string, now `"0.17.0"`. pernocta reads
+  `format`, a [semver 2.0.0](https://semver.org) string, now `"0.18.0"`. pernocta reads
   exactly its own version: a file with none, or with any other, older or newer, is not read.
   - **Any change** to what a file may contain or what it means raises the version: a field,
     a record type, a file's name or layout, the canonical form (§5), the core vocabulary, or

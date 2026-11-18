@@ -67,7 +67,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
     (root / "pack.toml").write_text(
         textwrap.dedent(
             """\
-            format = "0.17.0"
+            format = "0.18.0"
             id = "pyprobe"
             version = "0.1.0"
             title = "Probe"
@@ -75,7 +75,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
 
             [code]
             entry = "probe:register"
-            api = "0.0.0"
+            api = "0.1.0"
             """
         ),
         "utf-8",
@@ -84,7 +84,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
         "# pernocta pack file. Format: docs/spec/record-format.md.\n\n"
         f"{format_version.LINE}\n"
         f'[[domain]]\nname = "pyprobe.names"\ncapabilities = [\n  "set",\n]\n'
-        f'grammar = "{grammar}"\n',
+        f'grammars = [\n  "{grammar}",\n]\n',
         "utf-8",
     )
     (root / "code" / "probe.py").write_text(code, "utf-8")

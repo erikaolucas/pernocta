@@ -1,0 +1,11 @@
+# pernocta's TypeScript pack: bindings to TypeScript and JavaScript code, and their imports (ADR 0030).
+format = "0.18.0"
+id = "typescript"
+version = "0.1.0"
+title = "TypeScript"
+description = "Bindings to TypeScript and JavaScript modules, exports and members, and the imports between them, read with Tree-sitter."
+license = "MIT"
+
+[code]
+entry = "typescript_code:register"
+api = "0.1.0"

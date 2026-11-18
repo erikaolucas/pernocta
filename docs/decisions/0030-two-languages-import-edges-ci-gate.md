@@ -147,3 +147,36 @@ structure, remains phase 4.
   functions), and `text` importing `pernocta.check` for `Stats`, past the API. A
   `no_cycle` invariant over `requires` would report the first three, once there is a
   decision about them.
+
+## Added on implementation: import edges (2026-11-17, ADR 0034 step 6, first part)
+
+- **Format 0.18.0** (ADR 0035): the capability `edges`, which needs `binding`, since an
+  import names its domain's bindings' symbols; and a domain's `grammar` became `grammars`,
+  a set, so the TypeScript pack can read `.ts` with `typescript` and `.tsx` with `tsx`
+  (project owner). The pack API is 0.1.0. `tools/migrate_0_18.py` migrated the
+  repository's files.
+- **§2's `imports(file)`** is an `EdgeScheme`, registered with `pack.edges(name, scheme)`
+  (pack-api.md §10). An `Import` has a `source` (the module or definition it is written
+  in), `targets` (what it may name, most specific first), the `specifier` as written, a
+  `range` and a `phase` (`load`, `run`, `build`), the phases the hand-lifted connections
+  already used. The pack lists what a name could be; the core takes the first target the
+  binding scheme resolves in the project, and none means outside it. A name a module only
+  re-exports falls back to the module.
+- **The code index** reads each included file once, for definitions and imports, and keeps
+  the imports by file, with the files whose imports are unknown.
+- **Python** (`packs/python/`): `import` and `from … import`, relative imports from the
+  file's package, `run` inside functions, `build` under `if TYPE_CHECKING:`, from the
+  class, function or method they are written in. On pernocta itself: 1,817 imports in 132
+  files.
+- **TypeScript** (`packs/typescript/`, new): bindings `typescript:<module>[#<export>[.<member>]]`
+  as §1 says, with a module path that names no file naming its directory's `index`;
+  definitions are the module, its exports, exported namespaces' members and exported
+  classes' members. Imports: `import`, `import … = require()`, `export … from`, `require()`
+  and `import()`, with type-only imports `build`. Specifiers resolve relative to the file
+  and through `[pack.typescript] paths` and `base_url`, which play tsconfig's part; reading
+  `tsconfig.json` itself needs the core to give packs a file besides the one they read, and
+  waits. A `.js`-style extension is read as the module it compiles from.
+- **Not yet:** lifting to elements, D2, D3 and `asserted` (§4); invariants and coupling
+  over the extracted graph (§5, ADR 0034 §7). The TypeScript fixture of §1 is still to be
+  chosen; the pack's tests use a synthetic project. The `tree-sitter-typescript` grammar
+  pernocta's tests load (0.23.2) doesn't parse TypeScript 5's `export type * from`.

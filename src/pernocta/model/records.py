@@ -44,8 +44,8 @@ LIFECYCLE: tuple[LifecycleStatus, ...] = (
 )
 SHAPES: tuple[Shape, ...] = ("no_path", "no_cycle")
 # What a pack's code implements for a domain (ADR 0014 §4).
-Capability = Literal["set", "version_scheme", "type_source", "binding"]
-CAPABILITIES: tuple[Capability, ...] = ("set", "version_scheme", "type_source", "binding")
+Capability = Literal["set", "version_scheme", "type_source", "binding", "edges"]
+CAPABILITIES: tuple[Capability, ...] = ("set", "version_scheme", "type_source", "binding", "edges")
 
 ALL_PHASES: frozenset[Phase] = frozenset({"build", "load", "run"})
 
@@ -262,7 +262,7 @@ class DomainDef:
 
     name: str
     capabilities: frozenset[Capability]
-    grammar: str | None = None  # the Tree-sitter grammar its code reads (ADR 0020 §1)
+    grammars: frozenset[str] = frozenset()  # the Tree-sitter grammars its code reads (ADR 0020 §1)
     description: str | None = None
 
 

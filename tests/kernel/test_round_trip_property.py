@@ -190,8 +190,12 @@ domains = st.builds(
     DomainDef,
     name=st.just("pk") | registry.map(lambda name: f"pk.{name}"),
     capabilities=st.frozensets(st.sampled_from(CAPABILITIES), min_size=1).filter(
-        lambda caps: "type_source" not in caps or "set" in caps  # type sources need a set
+        lambda caps: (
+            ("type_source" not in caps or "set" in caps)  # type sources need a set
+            and ("edges" not in caps or "binding" in caps)
+        )  # edges name bindings' symbols
     ),
+    grammars=st.frozensets(st.sampled_from(["python", "tsx", "typescript"]), max_size=2),
     description=st.none() | text,
 )
 

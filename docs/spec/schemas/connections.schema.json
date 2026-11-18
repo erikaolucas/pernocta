@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:0.17.0:connections",
-  "title": "pernocta model file connections.toml (format 0.17.0)",
+  "$id": "urn:pernocta:schema:0.18.0:connections",
+  "title": "pernocta model file connections.toml (format 0.18.0)",
   "type": "object",
   "properties": {
     "format": {
-      "const": "0.17.0"
+      "const": "0.18.0"
     },
     "connection": {
       "type": "array",

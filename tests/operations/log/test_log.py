@@ -37,7 +37,7 @@ def history(tmp_path: Path) -> tuple[api.Session, list[str]]:
     commits.append(commit_all(root, "change util's code"))
     elements = session.dir / "model" / "elements.toml"
     current = elements.read_text("utf-8")
-    old = current.replace('format = "0.17.0"\n\n', "").replace("Keeps items.", "Keeps things.")
+    old = current.replace('format = "0.18.0"\n\n', "").replace("Keeps items.", "Keeps things.")
     elements.write_text(old, "utf-8")
     commits.append(commit_all(root, "an older format"))
     elements.write_text(current.replace("Keeps items.", "Keeps things."), "utf-8")

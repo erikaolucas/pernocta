@@ -28,6 +28,7 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
     "tree-sitter-python>=0.25.0",
+    "tree-sitter-typescript>=0.23",
     "types-defusedxml>=0.7.0.20260504",
 ]
 

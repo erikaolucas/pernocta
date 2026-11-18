@@ -185,7 +185,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
     (root / "pack.toml").write_text(
         textwrap.dedent(
             """\
-            format = "0.17.0"
+            format = "0.18.0"
             id = "pyprobe"
             version = "0.1.0"
             title = "Probe"
@@ -193,7 +193,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
 
             [code]
             entry = "probe:register"
-            api = "0.0.0"
+            api = "0.1.0"
             """
         ),
         "utf-8",
@@ -202,7 +202,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
         "# pernocta pack file. Format: docs/spec/record-format.md.\n\n"
         f"{format_version.LINE}\n"
         f'[[domain]]\nname = "pyprobe.names"\ncapabilities = [\n  "set",\n]\n'
-        f'grammar = "{grammar}"\n',
+        f'grammars = [\n  "{grammar}",\n]\n',
         "utf-8",
     )
     (root / "code" / "probe.py").write_text(code, "utf-8")
@@ -211,7 +211,7 @@ def _pack(tmp_path: Path, grammar: str, code: str = CODE) -> Path:
 
 def test_pack_code_reads_code_through_the_pack_api(tmp_path: Path, python: None) -> None:
     pack = load_pack(_pack(tmp_path, "python")).pack
-    assert pack.domains["pyprobe.names"].grammar == "python"
+    assert pack.domains["pyprobe.names"].grammars == {"python"}
     loaded = load_code(pack)
     assert loaded.findings == ()
     names = loaded.implementations["pyprobe.names"]
@@ -228,7 +228,7 @@ def test_a_grammar_that_isnt_fetched_makes_answers_unknown(
     (finding,) = loaded.findings
     assert (finding.code, str(finding.severity)) == ("K15", "warning")
     assert "pernocta pack fetch" in finding.message
-    assert finding.location.field == "grammar"
+    assert finding.location.field == "grammars"
     with pytest.raises(DomainFailure, match="isn't available"):
         loaded.implementations["pyprobe.names"].parse("store")
 

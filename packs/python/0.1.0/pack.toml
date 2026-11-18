@@ -1,5 +1,5 @@
 # pernocta's Python pack: bindings to Python code (ADR 0004, ADR 0020).
-format = "0.17.0"
+format = "0.18.0"
 id = "python"
 version = "0.1.0"
 title = "Python"
@@ -8,4 +8,4 @@ license = "MIT"
 
 [code]
 entry = "python_code:register"
-api = "0.0.0"
+api = "0.1.0"

@@ -14,6 +14,7 @@ import tree_sitter_python
 from pernocta import api
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, SourceFile
+from pernocta.code.edges import Import
 from pernocta.packapi.testing import check_pack
 from pernocta.registry.code import load_code
 from pernocta.store.packs import load_pack
@@ -105,6 +106,86 @@ def test_resolve() -> None:
         {"src/app/store.py": "syntax errors"},
     )
     assert scheme.resolve("app.store:Gone", partial).answer.value == "unknown"
+
+
+IMPORTS = """\
+\"\"\"Imports of every kind.\"\"\"
+from __future__ import annotations
+import os
+import app.util as u, json
+from . import util
+from .util import first, second as two
+from .. import above
+from app.store import *
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.store import Store
+else:
+    import collections
+
+
+class Cache:
+    from app import util as nested
+
+    def load(self):
+        import pickle
+
+        def inner():
+            from app.util import second
+"""
+
+
+def _imports(path: str, source: str) -> list[Import]:
+    scheme = load_code(load_pack(PACK).pack).edges["python"]
+    return list(scheme.imports(SourceFile(path, source.encode(), {"roots": ["src"]})))
+
+
+def test_imports() -> None:
+    found = [
+        (i.source, i.targets, i.specifier, i.phase) for i in _imports("src/app/mod.py", IMPORTS)
+    ]
+    module, cache = "app.mod", "app.mod:Cache"
+    assert found == [
+        (module, ("os",), "os", "load"),
+        (module, ("app.util",), "app.util", "load"),
+        (module, ("json",), "json", "load"),
+        (module, ("app:util", "app.util", "app"), ".", "load"),
+        (module, ("app.util:first", "app.util.first", "app.util"), ".util", "load"),
+        (module, ("app.util:second", "app.util.second", "app.util"), ".util", "load"),
+        (module, ("above",), "..", "load"),  # the top level, from a top-level package
+        (module, ("app.store",), "app.store", "load"),  # `*`
+        (module, ("typing:TYPE_CHECKING", "typing.TYPE_CHECKING", "typing"), "typing", "load"),
+        (module, ("app.store:Store", "app.store.Store", "app.store"), "app.store", "build"),
+        (module, ("collections",), "collections", "load"),
+        (cache, ("app:util", "app.util", "app"), "app", "load"),
+        (f"{cache}.load", ("pickle",), "pickle", "run"),
+        # `inner` isn't a definition, so its import is `load`'s.
+        (f"{cache}.load", ("app.util:second", "app.util.second", "app.util"), "app.util", "run"),
+    ]
+    first = _imports("src/app/mod.py", IMPORTS)[0]
+    assert (first.range.start.line, first.range.end.line) == (3, 3)
+
+
+def test_relative_imports_from_a_package() -> None:
+    package = _imports("src/app/sub/__init__.py", "from . import x\nfrom .. import y\n")
+    assert [i.targets for i in package] == [
+        ("app.sub:x", "app.sub.x", "app.sub"),
+        ("app:y", "app.y", "app"),
+    ]
+    beyond = _imports("src/app/__init__.py", "from ... import z\n")
+    assert [i.targets for i in beyond] == [()]  # above the top level
+
+
+def test_import_targets_resolve_in_the_project(project: api.Session) -> None:
+    code = project.dir.parent / "src" / "app"
+    (code / "uses.py").write_text(
+        "import sqlite3\nfrom app.store import Store\nfrom app import util\n", "utf-8"
+    )
+    index = project.load().code
+    assert index is not None
+    imports = index.imports["python"].imports["src/app/uses.py"]
+    assert [index.target("python", i) for i in imports] == [None, "app.store:Store", "app.util"]
 
 
 # ---- drift in a project
@@ -237,10 +318,10 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
         ("D9", "error"),
         ("K15", "warning"),
     ]
-    assert "grammar 'python' can't be loaded" in found[0].message
+    assert "grammars 'python' can't be loaded" in found[0].message
     assert built in {f.location.record for f in found}
 
-    # A pack whose code doesn't implement the binding capability: K11, and D9.
+    # A pack whose code implements neither of its capabilities: K11 for each, and D9.
     packs = project.dir.parent / "packs"
     shutil.copytree(PACKS, packs)
     (packs / "python" / "0.1.0" / "code" / "python_code.py").write_text(
@@ -251,7 +332,7 @@ def test_bindings_nothing_can_check_are_d9(project: api.Session) -> None:
     session = api.open_project(project.dir, packs)
     locked(session)
     codes = sorted(f.code for f in session.load().findings if f.code in ("D9", "K11"))
-    assert codes == ["D9", "D9", "K11"]
+    assert codes == ["D9", "D9", "K11", "K11"]  # `binding` and `edges`
 
 
 # ---- the model's size beside its code (ADR 0031 §2)

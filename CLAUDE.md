@@ -47,7 +47,8 @@ written as `format` in every file and read exactly, the core API `0.1.0` and the
 revision, `Session.at` and `show <ref>@<rev>`; two states compared, all of ADR 0029 §2's
 parts, `pernocta.api.compare` and `Session.state`, and coupling, `pernocta.metrics`, in
 `check --stats`; `pernocta status`; `pernocta diff` and the MCP tool `diff`; `pernocta log`; Markdown and LikeC4 diffs to
-come); ADR 0030's import edges,
+come); step 6 begun: import edges extracted for Python and the new TypeScript pack
+(`packs/typescript/`, format 0.18.0, pack API 0.1.0), lifting and D2/D3 next; ADR 0030's import edges,
 D2 and D3, and the measures of interconnectedness (step 6); then the rest of ADR 0030,
 ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
@@ -87,7 +88,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   [structure-format.md](docs/spec/structure-format.md) (the structure model: elements, ports,
   relations, templates), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
-  [record-format.md](docs/spec/record-format.md) (the file formats, version 0.17.0: model records,
+  [record-format.md](docs/spec/record-format.md) (the file formats, version 0.18.0: model records,
   bindings, requirements, `pernocta.toml`, packs, integration manifests) and
   [pack-api.md](docs/spec/pack-api.md) (how pack code implements domains) and
   [api.md](docs/spec/api.md) (the core API every frontend uses; version 0.1.0 until the first
@@ -118,7 +119,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   pernocta's own TOML records, one file per record type, sorted by ID
   ([ADR 0002](docs/decisions/0002-structure-format.md)); LikeC4 is not used.
 - Three versions, all semver ([ADR 0035](docs/decisions/0035-versions.md)): the format
-  (`0.17.0`), the core API (`0.1.0`) and the pack API (`0.0.0`). Every file in pernocta's
+  (`0.18.0`), the core API (`0.1.0`) and the pack API (`0.1.0`). Every file in pernocta's
   format says its `format`, and only that exact version is read: no compatibility between
   versions yet. Any change to the format raises its minor version, with a migration script
   in `tools/`.

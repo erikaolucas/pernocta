@@ -25,7 +25,7 @@ from pernocta.code import grammars
 from pernocta.code.index import CodeIndex, build_index
 from pernocta.problems import Finding, Location, Severity, finding_order
 from pernocta.registry import Registry, assemble
-from pernocta.registry.code import GuardedBinding, load_code
+from pernocta.registry.code import GuardedBinding, GuardedEdges, load_code
 from pernocta.registry.directory import Installed, PackIndex, default_packs_dir, scan
 from pernocta.registry.lock import Locked, read_lock, tree_hash, write_lock
 from pernocta.registry.resolve import project_requirements, resolve
@@ -43,7 +43,7 @@ class ProjectResult:
     packs: tuple[Pack, ...]
     registry: Registry
     findings: tuple[Finding, ...]
-    code: CodeIndex | None = None  # what the packs' binding schemes find (ADR 0020)
+    code: CodeIndex | None = None  # what the packs' binding and edge schemes find (ADR 0020, 0030)
 
 
 def load_project(
@@ -60,6 +60,7 @@ def load_project(
     packs: list[Pack] = []
     implementations: dict[str, Domain[Any]] = {}
     schemes: dict[str, GuardedBinding] = {}
+    edges: dict[str, GuardedEdges] = {}
     for pack_id, installed in selection.chosen.items():
         try:
             digest = tree_hash(installed.root)
@@ -84,6 +85,7 @@ def load_project(
         code = files.memo(("load_code", root, digest, grammar_state), partial(load_code, pack))
         implementations.update(code.implementations)
         schemes.update(code.bindings)
+        edges.update(code.edges)
         findings.extend(code.findings)
     findings.extend(_directory_problems(index, project.config.packs, selection.chosen.values()))
     registry = assemble(project, packs, frozenset(explained), index.ids, implementations)
@@ -93,7 +95,7 @@ def load_project(
     findings.extend(invariant_findings(project, registry.registry))
     findings.extend(requirement_findings(project))
     index, index_findings = build_index(
-        project.config.root, project.config.pack_config, packs, schemes
+        project.config.root, project.config.pack_config, packs, schemes, edges
     )
     findings.extend(index_findings)
     findings.extend(binding_findings(project, pernocta_dir, index))

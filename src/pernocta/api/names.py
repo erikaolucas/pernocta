@@ -182,7 +182,7 @@ def _domain(project: ProjectResult, name: str) -> Json:
     return {
         "capabilities": sorted(entry.record.capabilities),
         "implemented": implemented,
-        "grammar": entry.record.grammar,
+        "grammars": sorted(entry.record.grammars),
         "unusable": None if code is None else code.unusable.get(name),
     }
 

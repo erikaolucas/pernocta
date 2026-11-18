@@ -1,0 +1,15 @@
+# pernocta pack file. Format: docs/spec/record-format.md.
+
+format = "0.18.0"
+
+[[domain]]
+name = "typescript"
+capabilities = [
+  "binding",
+  "edges",
+]
+grammars = [
+  "tsx",
+  "typescript",
+]
+description = "TypeScript and JavaScript symbols, as `<module path>[#<export>[.<member>]]`, the module path from the project root without its extension (ADR 0030 §1)."

@@ -1,5 +1,5 @@
 ---
-format: 0.17.0
+format: 0.18.0
 id: R-3FC8JVSW
 title: What happens to events deleted upstream
 kind: functional

@@ -707,3 +707,6 @@ findings resource, which `check` now registers itself.
 - **On this repository:** 54 commits; `log` lists the 13 that changed records, and 46 for
   `pernocta.core`, each in about 1.2 to 1.5 s.
 - **Markdown output for `diff` is skipped for now** (docs/TODO.md), with LikeC4 after it.
+
+**Step 6, first part (2026-11-17):** import edges extracted, for Python and TypeScript (ADR
+0030 §1–§2, its "Added on implementation"). Lifting them to elements, D2 and D3 come next.

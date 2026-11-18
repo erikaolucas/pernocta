@@ -81,7 +81,7 @@ there:
 
 ```
 <dir>/pernocta/
-  pernocta.toml     # format = "0.17.0", [project] name, and an empty [packs]
+  pernocta.toml     # format = "0.18.0", [project] name, and an empty [packs]
   .gitignore        # ".cache/"
   model/            # empty
   packs.lock        # empty: no packs yet, so nothing unpinned (K9)

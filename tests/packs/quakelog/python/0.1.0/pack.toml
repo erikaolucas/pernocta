@@ -1,5 +1,5 @@
 # A stand-in for a real pack, for pernocta's end-to-end tests.
-format = "0.17.0"
+format = "0.18.0"
 id = "python"
 version = "0.1.0"
 title = "Python (test stand-in)"
@@ -12,4 +12,4 @@ c4 = ">=0.1.0 <1.0.0"
 # Its binding code is a copy of packs/python/0.1.0/code/ (tests/test_python_pack.py).
 [code]
 entry = "python_code:register"
-api = "0.0.0"
+api = "0.1.0"

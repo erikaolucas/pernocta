@@ -1,5 +1,5 @@
 ---
-format: 0.17.0
+format: 0.18.0
 id: R-38JSYHRG
 title: Missing values are stored as NULL, never coerced
 kind: constraint

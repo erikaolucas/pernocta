@@ -64,7 +64,7 @@ def test_get_types_and_domains(example: api.Session) -> None:
     assert request["origin"]["owner"] == "messaging"
     assert any(_by(u, "context") == "custom" for u in request["uses"])
     python = example.get("domain:python").to_json()
-    assert python["record"]["grammar"] == "python"
+    assert python["record"]["grammars"] == ["python"]
     assert python["neighbourhood"]["implemented"] == ["binding"]
     json_domain = example.get("domain:json").neighbourhood
     assert json_domain["implemented"] == []  # the stand-in has no code (K11)

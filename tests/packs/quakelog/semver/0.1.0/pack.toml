@@ -1,5 +1,5 @@
 # A stand-in for a real pack, for pernocta's end-to-end tests.
-format = "0.17.0"
+format = "0.18.0"
 id = "semver"
 version = "0.1.0"
 title = "Semantic versions (test stand-in)"

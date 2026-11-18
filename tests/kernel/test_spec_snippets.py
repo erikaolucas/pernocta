@@ -39,7 +39,7 @@ def _requirement_stubs(snippet: str, project: Path) -> None:
         body = "".join(f"\n## {slug.replace('-', ' ').capitalize()}\n" for slug in sorted(slugs))
         (project / "requirements").mkdir(exist_ok=True)
         (project / "requirements" / f"{key}-stub.md").write_text(
-            f"---\nformat: 0.17.0\nid: {key}\ntitle: Stub\nkind: functional\n---\n{body}",
+            f"---\nformat: 0.18.0\nid: {key}\ntitle: Stub\nkind: functional\n---\n{body}",
             encoding="utf-8",
         )
 

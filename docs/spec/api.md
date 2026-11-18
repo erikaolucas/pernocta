@@ -146,7 +146,7 @@ Operations planned for later versions, so that today's shapes leave room for the
 
 ### 4.1 `init`
 
-Creates `<dir>/pernocta/` with `pernocta.toml` (`format = "0.17.0"`, `[project] name`, an empty
+Creates `<dir>/pernocta/` with `pernocta.toml` (`format = "0.18.0"`, `[project] name`, an empty
 `[packs]`), `.gitignore`, an empty `model/` and an empty `packs.lock`; reads and changes
 nothing else. Raises `AlreadyExists` if `<dir>/pernocta/` exists, and `UsageError` for a
 name that isn't snake_case.
@@ -649,7 +649,7 @@ a git repository, `UsageError`.
 | every name | `origin` (`owner`, `version`, `file`, `line`; all `null` for the core) and `uses`: each place that names it, as `{by, owner, location}`, where `by` is a reference object to the record that uses it (an element, a port, a kind's `refines`, …) or `null` (the configuration's `[conventions.kinds]`) |
 | a kind | `sorts`; `refines`, `refined_by`, `includes`, `included_by` and `ancestors` (every element kind's include `unit`); `attrs`, as declared and inherited, with `type`, `default` and `declared_by`; and `icon`: `{uri, from}`, `from` being the kind whose icon it is, or `null` |
 | a type | `refines`, `refined_by`, and `definition` |
-| a domain | `capabilities`, those `implemented` by its pack's code, `grammar`, and `unusable`: why its bindings can't be checked, if they can't (D9) |
+| a domain | `capabilities`, those `implemented` by its pack's code, `grammars`, and `unusable`: why its bindings can't be checked, if they can't (D9) |
 
 **Writing them.** The project's own kinds and types, named `custom.…`, are written with
 `create`, `update` and `remove` (§4.9) as `kind` and `type`, keyed by `name` rather than

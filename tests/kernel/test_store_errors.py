@@ -132,7 +132,7 @@ def test_config_errors(tmp_path: Path) -> None:
         ModelStore(project).load()
     # A file of another format version is not read any further (ADR 0035).
     assert [problem.message for problem in error.value.problems] == [
-        "format 2: this pernocta reads only format 0.17.0 (ADR 0035)"
+        "format 2: this pernocta reads only format 0.18.0 (ADR 0035)"
     ]
     config.write_text(format_version.LINE + "[model.shards]\nprotocol = 1\n", encoding="utf-8")
     with pytest.raises(LoadError) as error:

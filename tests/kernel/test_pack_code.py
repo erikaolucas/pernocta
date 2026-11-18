@@ -181,8 +181,8 @@ def test_relative_imports_and_packapi_are_allowed(tmp_path: Path) -> None:
     ("changes", "message"),
     [
         (
-            {"pack_toml": 'api = "0.0.0"→api = "0.1.0"'},
-            "pack testkit uses pack API 0.1.0; this pernocta implements only 0.0.0 (ADR 0035)",
+            {"pack_toml": 'api = "0.1.0"→api = "0.2.0"'},
+            "pack testkit uses pack API 0.2.0; this pernocta implements only 0.1.0 (ADR 0035)",
         ),
         (
             {"pack_toml": "testkit_code:register→testkit_code:missing"},

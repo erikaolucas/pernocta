@@ -1,6 +1,6 @@
 # pernocta pack file. Format: docs/spec/record-format.md.
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[kind]]
 name = "python.distribution"

@@ -755,3 +755,26 @@ Each entry records:
     matching by definition would parse at every commit; not until the friction log asks.
   - **Markdown for `diff` was put aside** by the project owner, with the command line's
     syntax to revisit (docs/TODO.md).
+
+## 2026-11-17: import edges (ADR 0034, step 6)
+
+- **Done:** format 0.18.0 (`edges`, `grammars`) and pack API 0.1.0; `EdgeScheme` and
+  `Import`; imports in the code index; Python imports; a TypeScript pack with bindings and
+  imports. 16 new tests.
+- **Records:** 272: `typescript_pack`, its three ports and three connections.
+- **Found on the way:**
+  - **One field couldn't hold TypeScript:** a domain declared one grammar, and TypeScript
+    needs two. A capability had to be added anyway, so `grammars` came in the same version.
+    ADR 0035's rule cost one migration script for both.
+  - **Targets as guesses, resolved by the project,** kept each pack's work per file: a
+    pack can't know whether `from a.b import c` names a module or a name, and doesn't have
+    to. The fallback to the module catches re-exports, which syntax can't follow.
+  - **On pernocta:** 1,817 imports; the phases match the hand-lifted connections' idea of
+    `load`, `run` and `build`. Pack code under `packs/` is outside the Python source roots,
+    so its imports are unknown; that is right for a pack, which is its own project.
+  - **A grammar version gap:** `export type * from` (TypeScript 5) is a syntax error for
+    the grammar the tests use. A pack can't do better than its grammar; worth a look at the
+    language pack's grammar, which `pack fetch` gives users.
+  - **The MCP server held the old format** again after 0.18.0. The model was changed
+    through the command line. A server that reloads its code, or at least says its format
+    is older than the project's, keeps coming up.

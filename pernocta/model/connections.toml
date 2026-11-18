@@ -1,7 +1,7 @@
 # pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
 # Format: docs/spec/record-format.md.
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[connection]]
 id = "C-056FH5PG"
@@ -18,6 +18,13 @@ to = "P-TEWRWRVZ"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-0TZ82HE9"
+from = "P-DN566JQX"
+to = "P-R19ADSXK"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[connection]]
 id = "C-0Y5K6M7H"
@@ -60,6 +67,15 @@ to = "P-DVZ0S0H8"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
 phase = "load"
+
+[[connection]]
+id = "C-2FMXT18H"
+from = "P-HWM4J795"
+to = "P-9P4ZBQBQ"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.domain_call" }
+phase = "run"
+description = "Pack code runs in the same process, guarded: a failure is a finding (K11, K12), not a crash."
 
 [[connection]]
 id = "C-34YDBRHT"
@@ -750,6 +766,13 @@ kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.grammar" }
 phase = "run"
 description = "`pernocta pack fetch`."
+
+[[connection]]
+id = "C-WHY5BTY9"
+from = "P-MGJG55TE"
+to = "P-3YPSZZ72"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack_api_call" }
 
 [[connection]]
 id = "C-WKF2PDJD"

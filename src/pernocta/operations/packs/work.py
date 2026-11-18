@@ -60,9 +60,7 @@ def fetch(session: Session) -> FetchResult:
     """Download the grammars the project's packs read: the one operation that uses the
     network (ADR 0020 §1)."""
     project = session.load()
-    wanted = sorted(
-        {d.grammar for p in project.packs for d in p.domains.values() if d.grammar is not None}
-    )
+    wanted = sorted({g for p in project.packs for d in p.domains.values() for g in d.grammars})
     source = grammars.current()
     if not isinstance(source, grammars.LanguagePack):
         raise UsageError("this session's grammars are given, not fetched")

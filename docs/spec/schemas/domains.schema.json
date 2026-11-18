@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:pernocta:schema:0.17.0:domains",
-  "title": "pernocta model file domains.toml (format 0.17.0)",
+  "$id": "urn:pernocta:schema:0.18.0:domains",
+  "title": "pernocta model file domains.toml (format 0.18.0)",
   "type": "object",
   "properties": {
     "format": {
-      "const": "0.17.0"
+      "const": "0.18.0"
     },
     "domain": {
       "type": "array",
@@ -35,16 +35,21 @@
               "set",
               "version_scheme",
               "type_source",
-              "binding"
+              "binding",
+              "edges"
             ]
           },
           "uniqueItems": true
         },
-        "grammar": {
-          "type": "string",
-          "minLength": 1,
-          "description": "a grammar name",
-          "pattern": "^(?:[a-z][a-z0-9_]*)$"
+        "grammars": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "a grammar name",
+            "pattern": "^(?:[a-z][a-z0-9_]*)$"
+          },
+          "uniqueItems": true
         },
         "description": {
           "type": "string",

@@ -1,4 +1,5 @@
-"""The code index: what the project's binding schemes find in its files (ADR 0020 §3).
+"""The code index: what the project's binding schemes find in its files (ADR 0020 §3), and
+the imports their edge schemes find (ADR 0030 §2).
 
 Built from the files on each load, and never stored: model files hold only binding strings.
 The working store (ADR 0001) will cache it, keyed by each file's content.
@@ -23,9 +24,10 @@ from typing import Any, cast
 from pernocta import files
 from pernocta.code import grammars
 from pernocta.code.bindings import Definition, DefinitionIndex, Partial, Resolution, SourceFile
+from pernocta.code.edges import Import
 from pernocta.model.names import owner_of
 from pernocta.problems import Finding, Location, Severity
-from pernocta.registry.code import GuardedBinding
+from pernocta.registry.code import GuardedBinding, GuardedEdges
 from pernocta.sets.domain import DomainFailure
 from pernocta.sets.logic import Answer
 from pernocta.store.packs import Pack
@@ -120,6 +122,14 @@ def _git_ignored(root: Path) -> frozenset[str]:
 
 
 @dataclass(frozen=True)
+class ImportIndex:
+    """Every import an edge scheme listed, by file, and the files whose imports are unknown."""
+
+    imports: Mapping[str, tuple[Import, ...]]  # by file
+    unknown: Mapping[str, str] = field(default_factory=dict[str, str])  # file → reason
+
+
+@dataclass(frozen=True)
 class CodeIndex:
     root: Path  # the project root
     schemes: Mapping[str, GuardedBinding] = field(default_factory=dict[str, GuardedBinding])
@@ -127,6 +137,16 @@ class CodeIndex:
     files: Mapping[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
     # Binding domains a pack declares that nothing can check, and why (D9).
     unusable: Mapping[str, str] = field(default_factory=dict[str, str])
+    imports: Mapping[str, ImportIndex] = field(default_factory=dict[str, ImportIndex])
+
+    def target(self, domain: str, found: Import) -> str | None:
+        """What an import names in the project: the first of its targets the domain's
+        binding scheme resolves, as a symbol; None for something outside the project."""
+        for symbol in found.targets:
+            resolution = self.resolve(f"{domain}:{symbol}")
+            if resolution is not None and resolution.answer is Answer.YES:
+                return symbol
+        return None
 
     def resolve(self, binding: str) -> Resolution | None:
         """What a symbol binding names; None when no scheme can tell (no implementation,
@@ -154,13 +174,15 @@ def build_index(
     pack_config: Mapping[str, Mapping[str, Any]],
     packs: Iterable[Pack],
     schemes: Mapping[str, GuardedBinding],
+    edges: Mapping[str, GuardedEdges] | None = None,
 ) -> tuple[CodeIndex, list[Finding]]:
-    """Read every file each scheme's pack includes."""
+    """Read every file each scheme's pack includes, for its definitions and its imports."""
     findings: list[Finding] = []
     declared = {name: d for p in packs for name, d in p.domains.items()}
     available: frozenset[str] | None = None
     usable: dict[str, GuardedBinding] = {}
     indexes: dict[str, DefinitionIndex] = {}
+    imports: dict[str, ImportIndex] = {}
     included: dict[str, tuple[str, ...]] = {}
     unusable: dict[str, str] = {}
     for name, domain in sorted(declared.items()):
@@ -169,11 +191,12 @@ def build_index(
                 f"pack {owner_of(name)} has no working binding implementation for it (K11, K12)"
             )
     for name, scheme in sorted(schemes.items()):
-        grammar = declared[name].grammar if name in declared else None
-        if grammar is not None:
+        wanted = declared[name].grammars if name in declared else frozenset[str]()
+        if wanted:
             available = grammars.current().available() if available is None else available
-            if grammar not in available:
-                unusable[name] = f"its grammar {grammar!r} can't be loaded (K15)"
+            if missing := sorted(wanted - available):
+                shown = ", ".join(repr(g) for g in missing)
+                unusable[name] = f"its grammars {shown} can't be loaded (K15)"
                 continue
         owner = owner_of(name)
         settings = pack_config.get(owner, {})
@@ -188,8 +211,11 @@ def build_index(
         files = sorted({f for g in globs for f in matching_files(root, g)})
         usable[name] = scheme
         included[name] = tuple(files)
-        indexes[name] = _read(root, files, settings, scheme)
-    return CodeIndex(root, usable, indexes, included, unusable), findings
+        edge_scheme = (edges or {}).get(name)
+        indexes[name], found = _read(root, files, settings, scheme, edge_scheme)
+        if found is not None:
+            imports[name] = found
+    return CodeIndex(root, usable, indexes, included, unusable, imports), findings
 
 
 def _include(settings: Mapping[str, Any]) -> tuple[list[str], list[str]]:
@@ -202,13 +228,32 @@ def _include(settings: Mapping[str, Any]) -> tuple[list[str], list[str]]:
 
 
 def _read(
-    root: Path, paths: list[str], settings: Mapping[str, Any], scheme: GuardedBinding
-) -> DefinitionIndex:
+    root: Path,
+    paths: list[str],
+    settings: Mapping[str, Any],
+    scheme: GuardedBinding,
+    edges: GuardedEdges | None,
+) -> tuple[DefinitionIndex, ImportIndex | None]:
     definitions: dict[str, tuple[Definition, ...]] = {}
     incomplete: dict[str, str] = {}
+    imports: dict[str, tuple[Import, ...]] = {}
+    unknown: dict[str, str] = {}
     for path in paths:
         try:
             source = files.read_bytes(root / path)
+        except OSError as error:
+            incomplete[path] = unknown[path] = str(error)
+            continue
+        file = SourceFile(path, source, settings)
+        if edges is not None:
+            # Like definitions, a file's imports depend on its content, settings and code.
+            key = ("imports", id(edges.inner), id(grammars.current()), path, files.digest(source))
+            key += (json.dumps(settings, sort_keys=True, default=str),)
+            try:
+                imports[path] = tuple(files.memo(key, partial(edges.imports, file)))
+            except (LookupError, DomainFailure) as error:
+                unknown[path] = str(error)
+        try:
             # A file's definitions depend on its content, the settings, and the scheme's
             # code, which is loaded once per process (registry/code.py).
             key = (
@@ -219,7 +264,7 @@ def _read(
                 files.digest(source),
                 json.dumps(settings, sort_keys=True, default=str),
             )
-            found = files.memo(key, partial(scheme.definitions, SourceFile(path, source, settings)))
+            found = files.memo(key, partial(scheme.definitions, file))
         except (OSError, LookupError, DomainFailure) as error:
             incomplete[path] = str(error)
             continue
@@ -227,4 +272,5 @@ def _read(
             incomplete[path] = found.reason
             found = found.definitions
         definitions[path] = tuple(sorted(found, key=lambda d: (d.range.start, d.symbol)))
-    return DefinitionIndex(definitions, incomplete)
+    found_imports = None if edges is None else ImportIndex(imports, unknown)
+    return DefinitionIndex(definitions, incomplete), found_imports

@@ -70,7 +70,7 @@ def test_a_project_that_doesnt_load_there(tmp_path: Path) -> None:
     session = example_session(root)
     config = session.dir / "pernocta.toml"
     text = config.read_text("utf-8")
-    config.write_text(text.replace('format = "0.17.0"', 'format = "0.16.0"'), "utf-8")
+    config.write_text(text.replace('format = "0.18.0"', 'format = "0.16.0"'), "utf-8")
     older = commit_all(root, "an older format")
     config.write_text(text, "utf-8")
     with pytest.raises(api.ProjectLoadError) as raised:
@@ -81,7 +81,7 @@ def test_a_project_that_doesnt_load_there(tmp_path: Path) -> None:
         assert snapshot.project is None  # a state without the project, for comparing
     with pytest.raises(api.ProjectLoadError) as raised:
         session.get(f"quakelog.sync@{older}")
-    assert "format 0.16.0: this pernocta reads only format 0.17.0" in str(raised.value.problems)
+    assert "format 0.16.0: this pernocta reads only format 0.18.0" in str(raised.value.problems)
     assert session.get("quakelog.sync").record["name"] == "sync"
 
 

@@ -1,7 +1,7 @@
 # pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
 # Format: docs/spec/record-format.md.
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[element]]
 id = "E-04TRPNH2"
@@ -319,7 +319,7 @@ phases = [
 binds = [
   "path:src/pernocta/code/**/*.py",
 ]
-description = "Reads code with Tree-sitter: grammars, syntax trees, and the index bindings resolve against (ADR 0020)."
+description = "Reads code with Tree-sitter: grammars, syntax trees, and the index bindings resolve against, with the imports packs' edge schemes find (ADR 0020, ADR 0030 §2)."
 attrs.technology = "Python package, Tree-sitter"
 
 [[element]]
@@ -444,6 +444,23 @@ binds = [
 description = "Creates a project: `pernocta init`. Needs no project to run in. Creating one is the core's (`init`), since `mcp register` creates one too."
 
 [[element]]
+id = "E-PKK20ZEX"
+kinds = { exact = ["custom.container"] }
+name = "typescript_pack"
+parent = "E-3V8Z7XSA"
+lifecycle_status = "implementation"
+language = "python"
+phases = [
+  "run",
+]
+binds = [
+  "path:packs/typescript/**/*.py",
+  "path:packs/typescript/**/*.toml",
+]
+description = "The TypeScript pack: bindings to TypeScript and JavaScript modules, exports and members, and their imports, read with Tree-sitter, installed into the packs directory (ADR 0030 §1)."
+attrs.technology = "pernocta pack: TOML and pure Python"
+
+[[element]]
 id = "E-QV0DHYRT"
 kinds = { exact = ["custom.slice"] }
 name = "new_requirement"
@@ -490,7 +507,7 @@ binds = [
   "path:packs/python/**/*.py",
   "path:packs/python/**/*.toml",
 ]
-description = "The Python pack: bindings to Python symbols, read with Tree-sitter, installed into the packs directory."
+description = "The Python pack: bindings to Python symbols, and the imports between them, read with Tree-sitter, installed into the packs directory."
 attrs.technology = "pernocta pack: TOML and pure Python"
 
 [[element]]

@@ -29,7 +29,7 @@ def test_new_requirement(fresh: api.Session) -> None:
     assert parent.file == f"requirements/{parent.id}-fetch-a-time-window-of-events.md"
     text = (fresh.dir / parent.file).read_text(encoding="utf-8")
     assert text.startswith(
-        f"---\nformat: 0.17.0\nid: {parent.id}\n"
+        f"---\nformat: 0.18.0\nid: {parent.id}\n"
         "title: 'Fetch a time window: of events'\nkind: functional\n---\n"
     )
     child = new_requirement(fresh, "At most a day", "constraint", parent.id.lower(), PERSON)

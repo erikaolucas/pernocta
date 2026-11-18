@@ -4,7 +4,7 @@ The lock is committed, so the repository, not the machine, decides what the mode
 pernocta writes it, only when asked, in one canonical form:
 
     # pernocta pack lock. Written by pernocta; do not edit by hand (ADR 0014).
-    format = "0.17.0"
+    format = "0.18.0"
 
     [[pack]]
     id = "testkit"

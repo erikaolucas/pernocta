@@ -7,7 +7,7 @@ version, older or newer, is not read. Every change to the format raises the mino
 
 from __future__ import annotations
 
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 LINE = f'format = "{VERSION}"\n'  # in TOML files, after the header and a blank line
 
 

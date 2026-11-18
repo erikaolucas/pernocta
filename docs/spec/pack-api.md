@@ -1,4 +1,4 @@
-# The pack API, version 0.0.0
+# The pack API, version 0.1.0
 
 > **Status: draft (2026-10-20, reviewed against ADRs 0015 to 0017 on 2026-10-22; reading code, §8, and bindings, §9, added 2026-10-27 with [ADR 0020](../decisions/0020-reading-code.md)).** How a pack's code plugs its domains into pernocta. The
 > decisions are [ADR 0014](../decisions/0014-packs.md) §4 and §7; the pack format is
@@ -24,7 +24,7 @@ including a template's own `version`, through version schemes (§6).
 # pack.toml
 [code]
 entry = "testkit_code:register"   # <module>:<function>, inside code/
-api = "0.0.0"                     # the version of this API the code is written against
+api = "0.1.0"                     # the version of this API the code is written against
 ```
 
 - The code is the pack's `code/` directory. It is loaded as a package of its own, with a
@@ -68,7 +68,8 @@ deferred (ADR 0014).
 | `Grammar`, `SyntaxTree`, `SyntaxNode`, `Query`, `Match` | Reading code with Tree-sitter (§8) |
 | `Position`, `Range` | Places in a file: lines and columns from 1, columns in code points (§8) |
 | `BindingScheme`, `SourceFile`, `Definition`, `Partial`, `DefinitionIndex`, `Resolution` | The binding capability (§9) |
-| `API_VERSION` | `1` |
+| `EdgeScheme`, `Import` | The edges capability (§10) |
+| `API_VERSION` | `"0.1.0"` |
 
 ## 4. The registrar
 
@@ -87,6 +88,7 @@ def register(pack: Registrar) -> None:
 | `version_scheme(name, scheme)` | a `KeyScheme` | `version_scheme`, and with it `set`: the core builds a `RangeDomain` over the scheme |
 | `grammar(name)` | nothing: returns a `Grammar` (§8) | reading files with a grammar one of the pack's domains declares |
 | `binding(name, scheme)` | a `BindingScheme` whose `id` is `name` (§9) | `binding` |
+| `edges(name, scheme)` | an `EdgeScheme` whose `id` is `name` (§10) | `edges` |
 
 - **Only what `domains.toml` declares.** Registering a name the pack doesn't declare, a
   capability its domain doesn't declare, the same name twice, the wrong kind of object, or
@@ -174,8 +176,9 @@ by a property-testing library such as Hypothesis work too.
 ## 8. Reading code
 
 The core holds the Tree-sitter machinery and its grammars; a pack says what the code means
-([ADR 0020](../decisions/0020-reading-code.md) §1). A domain declares the grammar its code
-reads files with (`grammar = "python"` in `domains.toml`, record-format §3.10), and the
+([ADR 0020](../decisions/0020-reading-code.md) §1). A domain declares the grammars its code
+reads files with (`grammars = ["python"]` in `domains.toml`, record-format §3.10; the
+TypeScript pack declares `typescript` and `tsx`), and the
 entry function asks the registrar for it:
 
 ```python
@@ -248,3 +251,42 @@ that name nothing (D1), code no binding covers (D4), and code two elements tie f
 - **Failures never stop a check:** an exception from a scheme makes what depended on it
   *unknown*, as for domains (§5).
 - Rename suggestions (ADR 0004) come later.
+
+## 10. Edges
+
+A domain with the `edges` capability, and `binding` with it, lists the imports in each file
+its project includes ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md)
+§2). Its pack registers an `EdgeScheme` for it:
+
+```python
+from pernocta.packapi import Registrar
+
+def register(pack: Registrar) -> None:
+    python = pack.grammar("python")
+    pack.binding("python", PythonBindings(python))
+    pack.edges("python", PythonImports(python))
+```
+
+The core reads each file once, asks the binding scheme for its definitions and the edge
+scheme for its imports, and keeps both in the code index. An import's target is the first
+of its `targets` that the binding scheme resolves in the project; none is something outside
+it, a library or a runtime's module.
+
+| Method | Contract |
+|---|---|
+| `imports(file)` | Required. The `Import`s in one `SourceFile`, in the order they are written. Raise `LookupError` if the file can't be read at all: its imports are *unknown*. A file with syntax errors gives the imports that could be read |
+
+- **`Import`**: `source`, the symbol of the module or definition the import is written in,
+  as a binding writes it (`app.store:Store.load`, `src/core/scene#Scene.load`); `targets`,
+  the symbols it may name, most specific first (`app.store:Store`, `app.store.Store`,
+  `app.store`), empty when nothing in the project could be meant; `specifier`, as written
+  (`app.store`, `../core`, `react`); `range`, where the import is (§8); and `phase`: `load`
+  when the module loads, `run` later (inside a function, or a dynamic import), `build` for
+  types only.
+- **Targets are guesses syntax can make,** not answers: the scheme lists what a name could
+  be, and the project's definitions decide. A name a module only re-exports is listed with
+  the module as a later target, so the import still lands on the module.
+- **Deterministic and syntactic,** as definitions are (§9): a file's imports depend only on
+  the file and the settings. Calls and references wait for SCIP (ADR 0020).
+- **Failures never stop a check:** an exception from a scheme makes the file's imports
+  *unknown*, as for domains (§5).

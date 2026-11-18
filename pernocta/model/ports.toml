@@ -1,7 +1,7 @@
 # pernocta model file. Written by pernocta; do not edit by hand (ADR 0010).
 # Format: docs/spec/record-format.md.
 
-format = "0.17.0"
+format = "0.18.0"
 
 [[port]]
 id = "P-00MJ2KY5"
@@ -76,7 +76,7 @@ name = "domains"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.domain_call" }
-description = "The binding domain `python`: resolve a symbol, list a file's definitions, and say whether one contains another."
+description = "The binding and edges domain `python`: resolve a symbol, list a file's definitions and imports, and say whether one definition contains another."
 
 [[port]]
 id = "P-2H6XASBX"
@@ -203,6 +203,15 @@ type = { exact = "custom.pack" }
 description = "The installed packs the project's lock selects."
 
 [[port]]
+id = "P-9P4ZBQBQ"
+element = "E-PKK20ZEX"
+name = "domains"
+direction = "consumes"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.domain_call" }
+description = "The binding and edges domain `typescript`: resolve a symbol, list a file's definitions and imports, and say whether one definition contains another."
+
+[[port]]
 id = "P-9Q2DKM66"
 element = "E-K35S2WPK"
 name = "requires"
@@ -301,6 +310,14 @@ name = "workspace"
 direction = "consumes"
 kinds = { exact = ["data", "trigger"] }
 type = { exact = "custom.likec4_workspace" }
+
+[[port]]
+id = "P-DN566JQX"
+element = "E-PKK20ZEX"
+name = "requires"
+direction = "produces"
+kinds = { exact = ["requires"] }
+type = { exact = "nothing" }
 
 [[port]]
 id = "P-DTCFSR06"
@@ -586,6 +603,20 @@ name = "requires"
 direction = "produces"
 kinds = { exact = ["requires"] }
 type = { exact = "nothing" }
+
+[[port]]
+id = "P-MGJG55TE"
+element = "E-PKK20ZEX"
+name = "helpers"
+direction = "produces"
+kinds = { exact = ["data", "trigger"] }
+type = { exact = "custom.pack_api_call" }
+affected_by.data = [
+  "P-9P4ZBQBQ",
+]
+affected_by.trigger = [
+  "P-9P4ZBQBQ",
+]
 
 [[port]]
 id = "P-MM7VPWTA"
