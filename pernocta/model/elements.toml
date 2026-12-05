@@ -489,9 +489,9 @@ id = "E-T4A62MJY"
 kinds = { exact = ["custom.layer"] }
 name = "operations"
 parent = "E-3V8Z7XSA"
-lifecycle_status = "proposed"
+lifecycle_status = "implementation"
 language = "python"
-description = "The operations layer: one slice per feature, each registering its operations with the API, which the interfaces present. Intended home: `src/pernocta/operations/` (ADR 0034 §4)."
+description = "The operations layer, in `src/pernocta/operations/`: one slice per feature, each registering its operations with the API, which the interfaces present (ADR 0034 §4)."
 
 [[element]]
 id = "E-VYXPTMAK"
