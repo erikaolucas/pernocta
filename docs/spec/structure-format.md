@@ -57,7 +57,10 @@
 - **SF3. Never shoehorn.** Every declaration is a set, and saying less means a larger set
   ([partial-knowledge.md](partial-knowledge.md)). Code that fits no specific building
   block is a `unit` with general ports, or is left unmapped (P9). The checker verifies
-  what is declared; it never demands more.
+  what is declared; it never demands more of a record's fields. The list of records is
+  closed (P14): a connection crossing between two siblings' subtrees needs a summary
+  connection between the siblings, and is a finding without one
+  ([ADR 0039](../decisions/0039-apis-as-types.md) §1, G11).
 - **SF4. Kinds are language-neutral** (P10).
 
 ## 2. Core concepts and how their types fit together

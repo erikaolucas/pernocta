@@ -55,9 +55,10 @@ undeclared edges over the declared and the extracted graph); next, step 7: the r
 ADR 0030, ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
 ADRs 0036 (one glossary, and no code with two meanings), 0037 (templates for
-architectures: repeated parts, closed parents, order, and seven primitives) and 0038
-(guided `init` as graded, interactive pattern matching) are accepted; 0037 and 0038 are
-not implemented yet.
+architectures: repeated parts, closed parents, order, and seven primitives), 0038 (guided
+`init` as graded, interactive pattern matching) and 0039 (APIs as types, and a parent's
+ports as summaries of its children's) are accepted; 0037 to 0039 are not implemented yet,
+and ADR 0039 §1 comes first.
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 

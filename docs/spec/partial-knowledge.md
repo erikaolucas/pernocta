@@ -26,7 +26,10 @@ Rules:
   concrete system satisfies every declaration in it.
 - **PK2. Defaults are the top set (⊤).** Saying nothing means "anything is possible". An
   element with no kinds is a `unit` of any kind; a port with no kinds may take part in any connection. This is what makes "never
-  shoehorn" (structure-format SF3) precise: under-specifying is always legitimate.
+  shoehorn" (structure-format SF3) precise: under-specifying is always legitimate. It
+  holds for a record's fields. The list of records is closed: a connection no record
+  declares is ruled out, at every level of the containment tree (FOUNDING P14,
+  [ADR 0039](../decisions/0039-apis-as-types.md) §1).
 - **PK3. Knowledge narrows sets.** Binding an element to real code, or to a documented
   external service, narrows its sets to what that implementation actually offers. Those
   narrowed sets then constrain every connection the element takes part in.

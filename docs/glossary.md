@@ -540,10 +540,10 @@ warning, or info for `basis = "open"` (§2.4).
 |---|---|---|
 | SF1 | Structure is formal: an element or connection means only what its kind, attributes and references say | structure-format §1 |
 | SF2 | Anything that can't be formalised goes in a requirement | structure-format §1 |
-| SF3 | Never shoehorn: saying less means a larger set, and checks never demand more | structure-format §1 |
+| SF3 | Never shoehorn: saying less in a record's fields means a larger set, and checks never demand more of them; the list of records is closed (P14) | structure-format §1 |
 | SF4 | Kinds are language-neutral | structure-format §1 |
 | PK1 | Legitimacy is satisfiability | partial-knowledge §1 |
-| PK2 | Defaults are the top set (⊤) | partial-knowledge §1 |
+| PK2 | Defaults are the top set (⊤), for a record's fields; the list of records is closed | partial-knowledge §1 |
 | PK3 | Knowledge narrows sets | partial-knowledge §1 |
 | PK4 | Perfect knowledge is singletons | partial-knowledge §1 |
 | PR1 | Derived bounds are never written back | partial-knowledge §4 |
@@ -637,12 +637,19 @@ project that can't be loaded.
   | D12 | A test element that verifies nothing | ADR 0032 |
   | M4 | A child of a closed template element's image that images none of the template element's children | [ADR 0037](decisions/0037-templates-for-architectures.md) |
   | M5 | An instance's `order` that doesn't list exactly the images of its ordered record | ADR 0037 |
+  | G11 | A connection crossing between two siblings' subtrees that no summary connection between the siblings holds; with the smallest summary that would | [ADR 0039](decisions/0039-apis-as-types.md) |
+  | G12 | A consuming summary port whose type the ports it summarises don't cover, or a summary connection with a `must` kind no connection under it has | ADR 0039 |
+  | G13 | A reply whose type doesn't lie within the replies to the requests it answers | ADR 0039 |
+  | G14 | A producing summary port's `affected_by` list that disagrees with the relation composed from the ports it summarises | ADR 0039 |
+
+  ADR 0039 also plans to retire S7 (a port not delegated) and S9 (an unbacked
+  `affected_by`), when a parent's ports become summaries.
 
 - **M0, M1** in quakelog's plan are milestones, not findings.
 
 ## 4. Terms not yet implemented
 
-From accepted ADRs not yet implemented (0037 and 0038): agreed, but not yet in the specs or
+From accepted ADRs not yet implemented (0037 to 0039): agreed, but not yet in the specs or
 the code. Each moves into §2 when its ADR's part is implemented, and is listed here so that
 it isn't used meanwhile in another sense.
 
@@ -671,3 +678,28 @@ it isn't used meanwhile in another sense.
 - **Boundary** (ADR 0038). The extracted edges between the directory guided `init` is
   given and the code outside it: the directory's dependencies, the definitions it exposes
   and the files that use them. Not a boundary artifact (a type source).
+- **Summary port, summary connection, lies under** ([ADR 0039](decisions/0039-apis-as-types.md)).
+  Every port a parent owns, which stands for its children's ports that cross its boundary
+  instead of waiting to be delegated; and a connection with a summary port at one end or
+  both, which bounds every connection that lies under it, between the two ends' subtrees
+  (G11). A summary is the sum of the connections under it: its kinds and its type are the
+  unions of theirs.
+- **Siblings, crosses** (ADR 0039). A connection's siblings are the two children of the
+  lowest common ancestor of its ends that contain them; a connection that isn't between
+  them crosses between their subtrees, and lies under a summary connection between the
+  siblings. Where nothing connects two siblings, nothing connects their subtrees (G11).
+  *Standard:* each level a reflexion model of the one below (Murphy, Notkin and Sullivan
+  1995); collapsing a parent's children onto it is a graph homomorphism.
+- **Summarises** (ADR 0039). The ports a summary port summarises, for one of its summary
+  connections, are those of its element's descendants at the inner ends of the
+  connections under that one; derived, never stored. Not an invariant's *members*.
+  *Standard:* UML's delegation connectors.
+- **Coverage** (ADR 0039). A consuming summary port is covered when the ports it
+  summarises together accept everything its type allows: an API's server handles every
+  operation. A summary connection is covered when every kind it must have is one that a
+  connection under it has (G12).
+  *Standard:* a function from a sum is a product of functions, (A + B) → C ≅
+  (A → C) × (B → C).
+- **Answers, replies** (ADR 0039). A reply connection names the request connection it
+  `answers`, and a pack's domain gives the `replies` to a set of requests. *Standard:* a
+  dependent function type, Π r : Request. Response(r).

@@ -162,12 +162,18 @@ requirements documentation.
 
 ### P14. Declarations denote sets
 
-*(Added by [ADR 0008](decisions/0008-declarations-denote-sets.md).)* Every element, port,
+*(Added by [ADR 0008](decisions/0008-declarations-denote-sets.md); its scope stated by
+[ADR 0039](decisions/0039-apis-as-types.md).)* Every element, port,
 connection and version in the structure layer stands for a set of allowed members, not one
 member. A model is legitimate while some concrete system satisfies all of it; saying less
 means a larger set; binding to code or to known implementations narrows the sets. Checks
 report how sure they are (safe, possible mismatch, known mismatch, impossible) instead of
 forcing a pass or fail on partial knowledge.
+
+The sets are in a record's fields: an absent type allows any payload, and absent kinds
+allow any kind. The list of records is closed: a connection the model doesn't declare is
+one it rules out, at every level of the containment tree. Where no connection joins two
+siblings, none joins anything inside them.
 
 ## 4. Non-goals
 
