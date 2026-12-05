@@ -4,6 +4,9 @@
 2026-10-30, and named the core connection kind `requires`).
 **Amended:** 2026-11-16 by [ADR 0034](0034-vertical-slices-cli-first.md): declared `requires`
 connections are intent; the 62 lifted by hand are replaced by the extracted graph (§4).
+**Amended:** 2026-12-04 by [ADR 0038](0038-init-as-pattern-matching.md): guided onboarding
+proposes structure finer than one element per package, by matching templates, without an
+LLM (§7); and calls and data flow are read from syntax, as imports are (§2).
 **Amends:** structure-format §0 D-10 (importing existing codebases is no longer
 deprioritised); [ADR 0020](0020-reading-code.md) §5 (D2 and D3 arrive on Tree-sitter
 import edges, before SCIP); the core vocabulary (core-architecture step 3c) gains the

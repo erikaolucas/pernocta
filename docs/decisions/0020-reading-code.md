@@ -4,6 +4,7 @@
 checking the package (2026-10-27): since its version 1.0 it downloads grammars on demand
 rather than bundling them.
 Amended by [ADR 0030](0030-two-languages-import-edges-ci-gate.md): D2 and D3 arrive on Tree-sitter import edges, through the `edges` pack capability, before SCIP (§5).
+Amended by [ADR 0038](0038-init-as-pattern-matching.md) (2026-12-04): calls and data flow are read from syntax too, through the same capability, without waiting for SCIP (§5).
 **Amends:**
 - FOUNDING **P10**: the core may carry language-neutral parsing machinery and grammars,
   which it applies only as packs direct (§1)

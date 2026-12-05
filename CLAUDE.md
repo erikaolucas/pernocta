@@ -54,7 +54,10 @@ forbids, and `attrs.asserted` exempting a connection from D3; coupling, sibling 
 undeclared edges over the declared and the extracted graph); next, step 7: the rest of
 ADR 0030, ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
-ADR 0036 (one glossary, and no code with two meanings) is accepted.
+ADRs 0036 (one glossary, and no code with two meanings), 0037 (templates for
+architectures: repeated parts, closed parents, order, and seven primitives) and 0038
+(guided `init` as graded, interactive pattern matching) are accepted; 0037 and 0038 are
+not implemented yet.
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
@@ -100,6 +103,9 @@ remove flow), say so before proceeding. Principles change only through an ADR.
   release) and [cli.md](docs/spec/cli.md) (the `pernocta` command line)
 - [docs/design/core-architecture.md](docs/design/core-architecture.md): preparation for the
   Python core
+- [docs/design/architecture-patterns.md](docs/design/architecture-patterns.md): 61 common
+  architectures evaluated as templates, and composed from seven primitives (the research
+  behind ADRs 0037 and 0038)
 - `portfolio/`: test projects (`mtbf` extracted from an existing repo; `quakelog` built
   forward)
 

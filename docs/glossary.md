@@ -635,5 +635,39 @@ project that can't be loaded.
   | D5 | An orphaned element: bound, but connected to nothing | [the phase 2 plan](phases/phase-2-engine-cli-mcp.md) |
   | D11 | A requirement or section that no test verifies | [ADR 0032](decisions/0032-tests-verify.md) |
   | D12 | A test element that verifies nothing | ADR 0032 |
+  | M4 | A child of a closed template element's image that images none of the template element's children | [ADR 0037](decisions/0037-templates-for-architectures.md) |
+  | M5 | An instance's `order` that doesn't list exactly the images of its ordered record | ADR 0037 |
 
 - **M0, M1** in quakelog's plan are milestones, not findings.
+
+## 4. Terms not yet implemented
+
+From accepted ADRs not yet implemented (0037 and 0038): agreed, but not yet in the specs or
+the code. Each moves into §2 when its ADR's part is implemented, and is listed here so that
+it isn't used meanwhile in another sense.
+
+- **Repeated record, image reference** ([ADR 0037](decisions/0037-templates-for-architectures.md)).
+  A template record whose multiplicity allows more than one image; and, in a copy of a
+  template invariant, a reference to a template record that stands for all its images in
+  the copy's instance, including images added later.
+- **Closed** (ADR 0037). A template element whose images have no children but images of
+  its own template children (M4).
+- **Per-image invariant** (ADR 0037). A template invariant checked once for each image of
+  one repeated element: its references inside that element stand for that image's parts,
+  and a reference to the element itself for its other images. *Standard:* a universally
+  quantified variable used in several places of one formula; dependency-cruiser's `$1`.
+- **Ordered, position** (ADR 0037). A repeated element whose images form a sequence, kept
+  in its instance's `order`, with invariants by position.
+- **Primitive** (ADR 0037). One of the small templates of the architecture pack (layers,
+  pipeline, independent parts, hub, gateway, modules, inversion), which compose into
+  architectures. *Standard:* architectural style (Shaw and Garlan 1996).
+- **Candidate** ([ADR 0038](decisions/0038-init-as-pattern-matching.md)). A template that
+  guided `init` matches to the children of one parent, graded by the edges it explains
+  and those that would break it. *Standard:* architecture recovery; inexact graph
+  matching.
+- **Channel** (ADR 0038). A concurrency primitive, such as a queue, an event bus or a
+  thread's target, that extraction treats as a node of its own, named by where it is
+  created. *Standard:* allocation-site abstraction (points-to analysis).
+- **Boundary** (ADR 0038). The extracted edges between the directory guided `init` is
+  given and the code outside it: the directory's dependencies, the definitions it exposes
+  and the files that use them. Not a boundary artifact (a type source).
