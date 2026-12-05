@@ -827,3 +827,43 @@ Each entry records:
     layer.
   - **Top-level elements are siblings** of one another, so a test project of two
     top-level elements reports one sibling edge. Correct, and a little surprising.
+
+## 2026-11-20: one glossary, and ADRs 0036 to 0039 (no slice step)
+
+- **Done:** discussions on 2026-11-18 and 2026-11-20, without a slice step.
+  - **ADR 0036 accepted:** one glossary; structure-format's SF1–SF4 and
+    partial-knowledge's PK1–PK4; ADR 0032's findings renumbered D11 and D12; D3 renamed
+    *unsupported connection*; *relation* only in its mathematical sense; FOUNDING §7
+    replaced by a pointer.
+  - **Proposed:** ADR 0037 (templates for architectures: repeated parts, closed parents,
+    order, and seven primitives), ADR 0038 (guided `init` as graded, interactive pattern
+    matching) and ADR 0039 (APIs as types, and summary connections between parents).
+  - The research note composes each of its 61 architectures from the seven primitives.
+  - Six passages in record-format, structure-format and types that predated `requires`
+    fixed: they made a dependency a `data` connection from the provider to the
+    dependant. And types §4 called an uncovered import info, where D2 is a warning.
+- **Time:** about two minutes on the model.
+- **Records:** 256, unchanged; 10.7 per thousand lines. `pernocta.operations` was still
+  `proposed`, four days after step 4 put its slices in `src/pernocta/operations/`. It is
+  now `implementation`, with its description brought up to date.
+- **Couldn't say:**
+  - **pernocta's two layers as two instances of one template** (project owner,
+    2026-11-18). A template record has exactly one image in an instance (M1), so "any
+    number of slices, none requiring another" stays a model invariant over the kind
+    `custom.slice`. ADR 0037 §1–§3.
+  - **One connection between the layers that stands for every slice:** its ports are
+    still S7, "not yet delegated to a child". ADR 0039 §1.
+- **Found on the way:**
+  - **Codes with two meanings:** K1–K4 and S1–S4 were rules and findings at once, and D10
+    had been given twice, by ADR 0032 and by step 6. The project owner couldn't tell what
+    K3 meant. A test now checks the glossary's findings against record-format §6, and
+    codes that proposed ADRs plan are reserved in the glossary.
+  - **Nothing flagged an element left `proposed`** once its code existed. The same holds
+    for `pernocta.interfaces`, whose intended home, `src/pernocta/interfaces/`, doesn't
+    exist yet: its code is still in `cli/` and `mcpserver/` (ADR 0034 §4). A parent that
+    is `proposed` while all its children are `implementation` could be a finding, if
+    this happens again.
+  - **Specs fall behind ADRs:** ADR 0030 changed what a dependency is on 2026-11-10, and
+    three specs kept the old reading until someone read them.
+- **Findings:** the same two S7 infos on the layer connection's ports, and nothing else.
+- **Agent:** `context_for_change`, `list` and `update` over MCP, for the one element.
