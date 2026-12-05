@@ -4,6 +4,8 @@
 [ADR 0028](0028-mcp-server-first.md) to [ADR 0031](0031-measurement-before-features.md):
 implemented when the friction log records the first requirement a person wanted a test
 linked to, and not before.
+**Amended:** 2026-11-20 by [ADR 0036](0036-vocabulary.md): its findings are D11 and D12,
+since D10 became forbidden dependency (ADR 0030, amended 2026-11-17).
 
 ## Context
 
@@ -28,7 +30,7 @@ that evidence more than people do: it is how they know they are done.
    `pernocta/.cache/`, derived and uncommitted. Verification is then graded (P14):
    *verified* (every verifying test passed in the latest run), *failing*, *unverified*
    (no test), or *stale* (the test or the code it verifies changed after the run).
-4. **Coverage findings:** D10, a requirement or section no test verifies (info); D11, a
+4. **Coverage findings:** D11, a requirement or section no test verifies (info); D12, a
    test element that verifies nothing (info).
 5. **`context_for_change`** (ADR 0028 §2) includes the verifying tests and their state, so
    an agent runs them first.
@@ -39,7 +41,7 @@ that evidence more than people do: it is how they know they are done.
 
 ## Consequences
 
-- `packs/testing/`; record-format: `verifies`, D10, D11; cli `verify`; the reverse-link
+- `packs/testing/`; record-format: `verifies`, D11, D12; cli `verify`; the reverse-link
   writer extended.
 - **Measured by** (ADR 0031): requirements with a verifying test as a share of accepted
   requirements on quakelog and pernocta, and whether agents run the verifying tests before

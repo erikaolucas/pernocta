@@ -9,7 +9,7 @@ pernocta must stay useful while knowledge of a system is partial: during develop
 when design decisions are still open, and wherever external parties (services, libraries,
 hardware, language and protocol versions) are not fully known or may change. Modelling
 code into precise structures before it fits them ("shoehorning") is explicitly unwanted
-(S3 in [structure-format.md](../spec/structure-format.md)).
+(SF3 in [structure-format.md](../spec/structure-format.md)).
 
 ## Decision
 

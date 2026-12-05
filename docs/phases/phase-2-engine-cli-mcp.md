@@ -76,10 +76,10 @@ planned, orphaned, unmapped.
 | Code | Finding | Default severity |
 |---|---|---|
 | D1 | **Dangling binding**: a bound symbol no longer exists. Suggest likely renames or moves | error |
-| D2 | **Undeclared dependency**: extracted edges between elements A and B with no authored relation | warning |
-| D3 | **Unsupported relation**: an authored relation with no extracted evidence and not marked `asserted` | warning |
+| D2 | **Undeclared dependency**: extracted edges between elements A and B with no authored connection | warning |
+| D3 | **Unsupported connection**: an authored connection with no extracted evidence and not marked `asserted` | warning |
 | D4 | **Unmapped code**: symbols or files under no element, above a configurable size threshold | info |
-| D5 | **Orphaned element**: bound, but no relations in or out | info |
+| D5 | **Orphaned element**: bound, but no connections in or out | info |
 | D6 | **Coverage gap**: an accepted requirement that no element satisfies, or a non-trivial element that satisfies nothing | info |
 | D7 | **Broken reference**: a link to a missing requirement, element or document | error |
 

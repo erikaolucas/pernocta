@@ -81,7 +81,7 @@ def consistent[T](ops: SetOps[T], bounds: Bounds[T]) -> Verdict:
 def unify[T](ops: SetOps[T], a: Bounds[T], b: Bounds[T]) -> tuple[Bounds[T], Verdict]:
     """An equality constraint: narrow `may` to the meet, widen `must` to the join.
 
-    The verdict is NO when no concrete choice satisfies both sides (K1): `must ⊄ may`, or
+    The verdict is NO when no concrete choice satisfies both sides (PK1): `must ⊄ may`, or
     `may` is empty.
     """
     may = ops.meet(a.may, b.may)

@@ -22,21 +22,21 @@ thing:
 
 Rules:
 
-- **K1. Legitimacy is satisfiability.** A model is legitimate as long as at least one
+- **PK1. Legitimacy is satisfiability.** A model is legitimate as long as at least one
   concrete system satisfies every declaration in it.
-- **K2. Defaults are the top set (⊤).** Saying nothing means "anything is possible". An
+- **PK2. Defaults are the top set (⊤).** Saying nothing means "anything is possible". An
   element with no kinds is a `unit` of any kind; a port with no kinds may take part in any connection. This is what makes "never
-  shoehorn" (S3) precise: under-specifying is always legitimate.
-- **K3. Knowledge narrows sets.** Binding an element to real code, or to a documented
+  shoehorn" (structure-format SF3) precise: under-specifying is always legitimate.
+- **PK3. Knowledge narrows sets.** Binding an element to real code, or to a documented
   external service, narrows its sets to what that implementation actually offers. Those
   narrowed sets then constrain every connection the element takes part in.
-- **K4. Perfect knowledge is singletons.** A fully known system has exactly one member in
+- **PK4. Perfect knowledge is singletons.** A fully known system has exactly one member in
   every set. During development, or when external parties are involved, some sets stay
   broad, and the tools still work with what is known.
 
 The principle also gives existing pernocta ideas a precise meaning:
 
-| Idea | Meaning under K1–K4 |
+| Idea | Meaning under PK1–PK4 |
 |---|---|
 | Planned element (P9) | An element with no binding; its sets are only what has been declared |
 | Implementation conforms to structure (P1) | The bound code's actual interface is a member of the declared set |
@@ -157,7 +157,7 @@ is the main way this design could go wrong.
 
 **Equality constraints.** Where two declarations must denote the same thing, propagation
 is symmetric: both `may` bounds narrow to their meet, and both `must` bounds widen to their
-join. If the result has `must ⊄ may`, or an empty `may`, the model is **contradictory** (K1
+join. If the result has `must ⊄ may`, or an empty `may`, the model is **contradictory** (PK1
 fails), and the checker reports the smallest set of declarations that conflict. (Protocols
 and roles were the first such constraints; templates replaced them with containment,
 [ADR 0017](../decisions/0017-templates.md).)
@@ -204,7 +204,7 @@ consumer C:
 | **Safe** | `may(P) ⊆ must(C)` | Everything P could send, C definitely accepts | none |
 | **Possible mismatch** | otherwise, and `must(P) ⊆ may(C)` | Some *possible* values may be rejected | info if the gap is due to `basis open` (an obligation), warning if `external`; with witnesses |
 | **Known mismatch** | `must(P) ⊄ may(C)`, but `may(P) ∩ may(C) ≠ ∅` | Values that P *definitely* sends will be rejected, but some runs work | warning or error (configurable); with witnesses |
-| **Impossible** | `may(P) ∩ may(C) = ∅` | No value can ever pass. The model is illegitimate (K1) | error |
+| **Impossible** | `may(P) ∩ may(C) = ∅` | No value can ever pass. The model is illegitimate (PK1) | error |
 
 `unknown` from a domain is graded as **possible mismatch**, with the reason "undecidable
 in domain X".
@@ -312,7 +312,7 @@ already sitting in users' repositories. Changing them later changes the meaning 
 files. The *domains*, by contrast, are easy to add later if the domain interface (§3)
 exists from the start.
 
-**Recommendation:** adopt K1–K4, PT1–PT4, intervals and the four grades now. Ship the MVP
+**Recommendation:** adopt PK1–PK4, PT1–PT4, intervals and the four grades now. Ship the MVP
 with the finite domains (kinds) and the JSON subset; add regular
 languages, grammars and language-native type domains later. (Adopted: the four grades,
 intervals and the finite domains are implemented in `src/pernocta/sets/`; domains tied to a

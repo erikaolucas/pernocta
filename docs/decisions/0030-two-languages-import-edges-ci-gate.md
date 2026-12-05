@@ -20,7 +20,7 @@ invariant forbids is finding D10 (below).
 The core is language-agnostic (P10) and stays so. But a product is adopted one language at
 a time, and every pack, fixture and friction-log entry so far is Python. The drift findings
 that catch architecture erosion, D2 (an undeclared dependency) and D3 (an unsupported
-relation), wait for SCIP, which waits for the working store. Import edges, which
+connection), wait for SCIP, which waits for the working store. Import edges, which
 Tree-sitter gives today, are what import-linter, dependency-cruiser and Deptrac check, and
 they are enough for layering rules in Python and TypeScript.
 
@@ -74,7 +74,7 @@ only the name and that it is a connection kind.
 - **D2, undeclared dependency** (warning): a lifted edge between two elements with no
   connection of kind `requires` between them or between ancestors that expose them. Info while
   either element is before `implementation` (ADR 0019).
-- **D3, unsupported relation** (warning): a connection of kind `requires` with no lifted edge
+- **D3, unsupported connection** (warning): a connection of kind `requires` with no lifted edge
   behind it, unless the connection says `asserted = true`. Info before `implementation`.
 - **`asserted`** is a boolean on connections, the one escape hatch for wiring the code does
   not show. How runtime and configured wiring is modelled is left open on purpose, to be

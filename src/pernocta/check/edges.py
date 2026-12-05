@@ -5,7 +5,7 @@
 |---|---|
 | D2 | An undeclared dependency: a lifted edge with no `requires` connection between its |
 |    | elements or their ancestors (warning; info when a connection only may be one) |
-| D3 | An unsupported relation: a `requires` connection with no lifted edge behind it, |
+| D3 | An unsupported connection: a `requires` connection with no lifted edge behind it, |
 |    | unless it has `attrs.asserted = true` (warning; info while some of its source's |
 |    | imports are unknown) |
 | D10 | A dependency the code has that an invariant forbids: error along imports that |

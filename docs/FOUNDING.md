@@ -23,12 +23,14 @@ to the libraries, services and tools around it.
 
 ## 2. The three layers
 
+*(Amended by [ADR 0036](decisions/0036-vocabulary.md).)*
+
 Pernocta works on three kinds of object, each at a different level of abstraction.
 
 | Layer | What it holds | Example |
 |---|---|---|
 | **Requirements** | Natural-language statements of intent and constraint: what the software must do, and why | "Sessions expire after 30 minutes of inactivity." |
-| **Structure** | The elements that organise the software (components, interfaces, data types, processes, external systems) and the relations between them | `SessionStore` component, which provides the `SessionRepository` interface and depends on `Redis` |
+| **Structure** | The elements that organise the software (components, interfaces, data types, processes, external systems) and the connections between them | `SessionStore` component, which provides the `SessionRepository` interface and depends on `Redis` |
 | **Code** | The implementation: source files and the symbols in them | `src/auth/session.py::SessionStore.refresh` |
 
 The layers are connected by typed links:
@@ -37,7 +39,8 @@ The layers are connected by typed links:
 - **binds**: structure element → code symbols, modules or paths
 - **verifies**: test → requirement or element
 - **references**: requirement or element → external document
-- **relates**: structure element → structure element (depends on, provides, consumes, …)
+- **connects**: structure element → structure element, through ports (requires, triggers,
+  moves data, …)
 
 ## 3. Principles
 
@@ -199,14 +202,5 @@ low, as they grow ([ADR 0034](decisions/0034-vertical-slices-cli-first.md) §7).
 
 ## 7. Glossary
 
-| Term | Meaning |
-|---|---|
-| Element | A unit of structure: component, interface, data type, process, external system, … |
-| Binding | The link from an element to the code that implements it, anchored to symbol identity rather than line numbers |
-| Planned | An element with no binding yet |
-| Orphaned | Bound code with no connections to the rest of the structure |
-| Unmapped | Code not bound to any element |
-| Drift | A disagreement between authored structure and extracted structure |
-| Boundary artifact | A type source that defines what crosses a cross-process or cross-language connection (OpenAPI, protobuf, …) |
-| Integration | A guided connection to an external tool or service, following the P5 pattern |
-| Index | The derived, rebuildable local database of symbols, edges and findings |
+*(Replaced by [ADR 0036](decisions/0036-vocabulary.md).)* The terms, and every code
+(findings, principles, rules), are defined in one place: [glossary.md](glossary.md).

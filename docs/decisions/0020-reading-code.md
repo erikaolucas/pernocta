@@ -95,7 +95,7 @@ is, is derived from the code on each check, and cached once the working store ex
 | D8 | An ambiguous binding: two elements' bindings tie for the same code (ADR 0004's resolution, rule 4) | warning |
 
 Edges between definitions (imports, calls), undeclared dependencies (D2) and unsupported
-relations (D3) come with SCIP and the code index.
+connections (D3) come with SCIP and the code index.
 
 *Added on implementation (2026-10-27, project owner):* a binding that **nothing can
 check** is an error, **D9**, once per binding: its domain's pack has no working binding

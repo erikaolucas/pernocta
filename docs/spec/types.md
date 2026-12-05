@@ -10,7 +10,7 @@
 
 | # | Decision |
 |---|---|
-| T-1 | **Dependencies are ports and connections.** There is no `depends_on`. "A imports library B" is a connection between an *importer* port on A and an *exporter* port on B, following an import template where a pack provides one. The old `mechanism` (import, link, include, …) is that template |
+| T-1 | **Dependencies are ports and connections** (revised by [ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md) §3). There is no `depends_on`. "A imports library B" is a connection of the core kind `requires` from a port on A to a port on B. Packs may refine the kind where the mechanism matters, and give it a template; the old `mechanism` (import, link, include, …) is such a kind. What the import carries, the names it imports, may be modelled too, as a `data` connection from B to A with those names as its type (§6) |
 | T-2 | **Connections carry types** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md)). Ports say what they *can* produce or consume; a connection's own `type` says what *actually* crosses it ("A imports X and Z from B"), whether or not it follows a template. It may be only partly known (`basis` open or external) |
 | T-3 | **Templates bound the connections that follow them** (revised by [ADR 0016](../decisions/0016-connections-describe-themselves.md) and [ADR 0017](../decisions/0017-templates.md)). A template connection's `type` is an interval that each image's `type` must lie within; it is often an upper bound alone, an abstract type (`{ may = "messaging.request" }`) that many pack-provided types implement. A reply's outcomes (results, refusals, errors) are values of its one type, not separate connections |
 | T-4 | **A port has one job, in one direction, with one type** ([ADR 0013](../decisions/0013-ports-parents-isolation.md)). It either produces or consumes; a bidirectional exchange uses two ports on each side. Its type may be compound (`integer \| null`) and uncertain |
@@ -143,8 +143,10 @@ function call is possible but usually a misuse. So the code check is lifted:
 - **Code inside one element** is that element's own business.
 - **Code that reaches across element boundaries** (an import, a call) is matched against
   connections between those elements *or any of their ancestors*.
-- **An extracted dependency that no such connection covers** is an info finding, not a
-  warning. A system-level model shouldn't be flooded with every import.
+- **An extracted dependency that no such connection covers** is finding D2, an undeclared
+  dependency: a warning, or info while either element is early. One connection between
+  ancestors covers every import below them, so a system-level model needn't list every
+  import.
 
 ## 5. Type sources
 

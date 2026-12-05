@@ -34,7 +34,7 @@ input to every ADR after this one.
 
 - **A complete minimal model is elements only:** a name, a parent and a binding, with
   `satisfies` where a requirement exists. Ports, kinds, types, templates, invariants and
-  `affected_by` are opt-in refinements. A check never demands them (structure-format S3,
+  `affected_by` are opt-in refinements. A check never demands them (structure-format SF3,
   restated here as policy), and every finding on their absence is at most info.
 - **The metric is records per thousand lines of bound code,** reported by
   `pernocta check --stats` beside the counts of elements, planned, unmapped and findings.

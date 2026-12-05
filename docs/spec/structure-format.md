@@ -1,4 +1,4 @@
-# Structure model: elements, ports, templates and relations
+# Structure model: elements, ports, templates and connections
 
 > **Status: the abstract model, revised to the ADRs (2026-10-22).** This document explains
 > the structure layer: what elements, ports, connections, templates, kinds and invariants
@@ -49,16 +49,16 @@
 | **Structure** | pernocta TOML records ([record-format.md](record-format.md)) | **None** in MVP. Later only as `notes`, never authoritative. |
 | Code | Source files | n/a |
 
-- **S1. Structure is formal.** An element or relation means only what its kind, its typed
+- **SF1. Structure is formal.** An element or connection means only what its kind, its typed
   attributes and its references say. Names and titles are labels, not semantics.
-- **S2. Anything that can't be formalised goes in a requirement**, linked with `satisfies`.
+- **SF2. Anything that can't be formalised goes in a requirement**, linked with `satisfies`.
   A connection nobody has formalised yet is still recorded, with nothing but its ports:
   every check on it is then a possible mismatch until it is given kinds and a type.
-- **S3. Never shoehorn.** Every declaration is a set, and saying less means a larger set
+- **SF3. Never shoehorn.** Every declaration is a set, and saying less means a larger set
   ([partial-knowledge.md](partial-knowledge.md)). Code that fits no specific building
   block is a `unit` with general ports, or is left unmapped (P9). The checker verifies
   what is declared; it never demands more.
-- **S4. Kinds are language-neutral** (P10).
+- **SF4. Kinds are language-neutral** (P10).
 
 ## 2. Core concepts and how their types fit together
 
@@ -188,7 +188,7 @@ that leave it (record-format §3.9).
 
 Examples A–H in the workspace still connect elements directly, from before D-8 and D-11.
 They must be rewritten with explicit ports once pernocta's writer exists, and are kept for
-now only to illustrate relation kinds.
+now only to illustrate connection kinds.
 
 ## 3. Templates
 
@@ -463,12 +463,14 @@ mtbf showed both splits matter in practice. R-0A5B (layering) is a rule about
 ### 4.2 What "depends on" means
 
 **A depends on B** when A can't be built, linked, loaded, tested or developed unless B is
-present. It holds even if the code never runs. It is modelled as a `data` connection from
-the provider to the dependant, following an import, link or include template from a pack
-(or of a dependency kind a pack defines), at the level of detail that matters for the
-system. Dependencies in code (imports,
-`#include`s, link lines, package manifests) are also *extracted* into the index, and
-checked against the authored ones.
+present. It holds even if the code never runs. It is modelled as a `requires` connection
+from the dependant to the provider ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md)
+§3), at the level of detail that matters for the system; a pack may refine the kind where
+the mechanism matters. What an import carries, the names it imports, may be modelled too,
+as a `data` connection from the provider whose type is those names (record-format §4).
+Dependencies in code (imports, `#include`s, link lines, package manifests) are also
+*extracted*, lifted to the elements that own them, and checked against the declared ones
+(D2, D3).
 
 The dependency graph and the interaction graphs answer different questions, and differ
 in practice:
@@ -484,8 +486,10 @@ in practice:
 They also have different nodes. Dependencies hold between *code units*, interactions
 between *running instances*. One worker module running as four threads is one node in
 the dependency graph and four participants at runtime. Like C4, this profile lets one
-element stand for both, and handles the multiplicity with `multiplicity` on contexts. A
-stricter split is open question 3.
+element stand for both, and would count the running copies with an attribute of an
+execution context (`replicas`), once contexts exist (§8). That is not *multiplicity*,
+which counts a template record's images in one instance (glossary). A stricter split is
+open question 3.
 
 ### 4.3 Is starting an interaction just moving data?
 
@@ -507,7 +511,7 @@ and of every kind those refine. Paths continue through an element only along its
 | `data` (information flow) | a connection of kind `data` goes from a to b | Can information from a reach b? (confidentiality, provenance, the R-E1FS kind of rule) |
 | `trigger` (initiation) | a connection of kind `trigger` goes from a to b | Who causes work to happen? (failure and load propagation, polling versus push) |
 | a waiting kind, from a pack | a connection a waits for goes from b to a | Who blocks on whom? (deadlock, latency, real-time rules such as "an interrupt handler never waits") |
-| a dependency kind, from a pack | a goes into building, linking or loading b | What must exist for b to be built or loaded? |
+| `requires` (static dependency) | a needs b to be built, loaded or run | What must exist for a to be built, loaded or run? Which parts may depend on which? |
 
 Graphs are related by what one connection is: a call's request is `data` and `trigger`; its
 reply is `data`, and, where the caller blocks for it, a waiting kind too. Containment
@@ -552,7 +556,7 @@ must be at least, and at most.
 
 A building block is a pre-made, best-practice piece of structure. Following P11, each is
 defined by: what it is; its parts and roles; required attributes; invariants; implied
-relations and constraints; a verification method; and optionally an external tool.
+connections and constraints; a verification method; and optionally an external tool.
 Building blocks come from packs ([ADR 0014](../decisions/0014-packs.md)), as two kinds of
 record: a `kind` names what something is, with its refinements and attribute declarations
 ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md)); a template gives its parts, ports, connections and invariants ([ADR 0017](../decisions/0017-templates.md)).
@@ -566,11 +570,11 @@ Verification that data can't express will be pack code, once it has a declaring 
 
 - **Composite blocks are instances** of their templates, like any protocol (§3.2).
 - **Patterns carry invariants.** The `mvc` template's model doesn't depend on its view: a
-  `no_path` invariant over a dependency kind, copied into every instance.
-- **Never forced (S3).** Re-kinding upwards towards `unit` is always allowed. Re-kinding
+  `no_path` invariant over `requires`, copied into every instance.
+- **Never forced (SF3).** Re-kinding upwards towards `unit` is always allowed. Re-kinding
   downwards is checked against the block's invariants.
 
-## 7. Connection kinds and families
+## 7. Connection kinds and templates
 
 Every connection has a set of **kinds**, each of which is a graph it belongs to
 ([ADR 0015](../decisions/0015-kinds-graphs-invariants.md) §3), and may follow a **template** that says how it works (§3). The core defines
@@ -578,7 +582,7 @@ the kinds `trigger`, `data` and `requires` and no templates; packs define furthe
 of their own (a Python call, an HTTP exchange, an SQL session), each pack organised around
 one idea.
 
-### 7.1 Families a topic pack might define
+### 7.1 Exchanges a topic pack might define
 
 For example, a messaging pack could define templates for these exchanges:
 
@@ -596,17 +600,18 @@ A connection following one of these is an image of one of its connections, carri
 
 ### 7.2 Dependencies
 
-Imports, links, includes, and build, test or development requirements are `data`
-connections from the provider to the dependant (the example project's pydantic import is
-one); a topic pack for build and development dependencies defines their templates. The
-other structural uses first listed for the old `depends-on` and relation
-kinds (`owns`, `allocated_to`, `specializes`, `instantiates`, `produces`,
-`derives_from`, `replaces`) are connection kinds, defined in a pack when each is first
-needed.
+Imports, links, includes, and build, test or development requirements are `requires`
+connections from the dependant to the provider ([ADR 0030](../decisions/0030-two-languages-import-edges-ci-gate.md)
+§3), of kinds packs may refine; a topic pack for build and development dependencies
+defines their templates. What an import carries may also be a `data` connection from the
+provider, typed by the names it imports, as the example project's pydantic import is
+(record-format §4). The other structural uses first listed beside the old `depends-on` (`owns`,
+`allocated_to`, `specializes`, `instantiates`, `produces`, `derives_from`, `replaces`) are
+connection kinds, defined in a pack when each is first needed.
 
 Exchanges with three or more roles are templates with three or more children (§3.3).
 
-### 7.3 Constraint relations (not MVP, D-3)
+### 7.3 Constraints (not MVP, D-3)
 
 Since [ADR 0015](../decisions/0015-kinds-graphs-invariants.md), `forbids` with transitive scope is an **invariant** of shape
 `no_path`, and `only-via` is `no_path` with `unless_through` (record-format §3.8), checked
@@ -764,7 +769,7 @@ no record yet.
 The split from draft 0 stands:
 
 - **The shared element** holds `capacity`, `sharing`, `arbitration` and `overflow`.
-- **The access relation** holds `access`, `priority`, `weight`, `budget`, `blocking` and
+- **The access connection** holds `access`, `priority`, `weight`, `budget`, `blocking` and
   `max_hold_us`.
 - **Contexts**, through `allocated-to`, say whether two accesses can overlap at all.
 
@@ -780,8 +785,8 @@ a waiting kind, and lock-order cycles a `no_cycle` invariant. See examples C and
 - Lifecycle statuses and their policies. P9 still holds: *planned* is derived from having
   no binding (the glossary definition), so no stored status is needed for it.
 - Permissions, write policies, ownership and acceptance rules (draft 0 §9). The decision
-  that a relation's owners include both endpoints' owners is kept for later.
-- Constraint relations beyond invariants (§7.3), and the concurrency checks (§8)
+  that a connection's owners include both endpoints' owners is kept for later.
+- Constraints beyond invariants (§7.3), and the concurrency checks (§8)
 
 ## 10. Links between requirements and structure (D-6)
 

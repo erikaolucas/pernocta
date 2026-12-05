@@ -4,7 +4,7 @@
 
 **pernocta** (working name) is an LLM-assisted development tool that lets developers and
 agents work on a codebase through three linked layers: **requirements** (intent),
-**structure** (architecture elements and relations), and **code**. Its first aim is to
+**structure** (architecture elements and the connections between them), and **code**. Its first aim is to
 nudge people and agents toward good long-term systems-engineering decisions by default;
 vertical slices, in layers, are its first-class architecture
 ([ADR 0034](docs/decisions/0034-vertical-slices-cli-first.md)). The primary interface is a
@@ -54,6 +54,7 @@ forbids, and `attrs.asserted` exempting a connection from D3; coupling, sibling 
 undeclared edges over the declared and the extracted graph); next, step 7: the rest of
 ADR 0030, ADR 0032, the replay harness and the agent evaluation; and, throughout, the friction log
 and measurement ([docs/friction-log.md](docs/friction-log.md), ADR 0031).
+ADR 0036 (one glossary, and no code with two meanings) is accepted.
 Slice 2's plan and decisions are in
 [core-architecture.md §6a](docs/design/core-architecture.md#6a-slice-2-plan-agreed-2026-10-26-revised-2026-10-27-in-progress).
 
@@ -79,6 +80,8 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 ## Documents
 
 - [docs/FOUNDING.md](docs/FOUNDING.md): purpose, the three layers, principles, non-goals
+- [docs/glossary.md](docs/glossary.md): the terms, one meaning each, and every code
+  (findings, principles, rules) in one place
 - [docs/phases/phase-1-format-design.md](docs/phases/phase-1-format-design.md): file formats, ADRs, hand modelling
 - [docs/phases/phase-2-engine-cli-mcp.md](docs/phases/phase-2-engine-cli-mcp.md): core engine, CLI, MCP server, guided integration
 - [docs/phases/phase-3-gui.md](docs/phases/phase-3-gui.md): the GUI, paused by ADR 0027 and kept as history
@@ -88,7 +91,7 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 - `docs/decisions/`: ADRs, named `NNNN-short-title.md`
 - `docs/spec/`: format specification and JSON Schemas (Phase 1 output):
   [structure-format.md](docs/spec/structure-format.md) (the structure model: elements, ports,
-  relations, templates), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
+  connections, templates), [partial-knowledge.md](docs/spec/partial-knowledge.md) (set semantics, P14)
   [types.md](docs/spec/types.md) (type expressions, what connections carry) and
   [record-format.md](docs/spec/record-format.md) (the file formats, version 0.18.0: model records,
   bindings, requirements, `pernocta.toml`, packs, integration manifests) and
@@ -102,6 +105,11 @@ remove flow), say so before proceeding. Principles change only through an ADR.
 
 ## Conventions
 
+- Use terms as [docs/glossary.md](docs/glossary.md) defines them, and add a term or code
+  there in the change that introduces it; no code ever has two meanings (ADR 0036). A bare
+  code is a finding (`D10`); a rule is cited by its own prefix (`PK3`, `SF3`) or, where a
+  finding shares the prefix, with its document (`structure-format RL2`). Say what a code
+  means where it is cited. An edge between elements is a connection, never a relation.
 - Record significant decisions as ADRs before or alongside implementation.
 - The core engine is deterministic: no LLM calls in parsing, indexing, linking, drift
   detection or export.
